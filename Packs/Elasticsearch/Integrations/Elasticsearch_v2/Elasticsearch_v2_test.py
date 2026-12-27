@@ -1286,126 +1286,168 @@ def test_index_document_command(mocker):
     assert command_result.outputs_key_field == "id"
 
 
-def test_delete_document_command(mocker):
-    """
-    Given
-      - index name, id of document
-
-    When
-    - executing delete_document_command function.
-
-    Then
-     - Make sure that the returned function response is as expected with the correct format
-    """
+def patch_es_client(mocker, client_type="Elasticsearch"):
+    """Patches the client type and returns the mocked Elasticsearch client."""
     import Elasticsearch_v2
 
-    mocker.patch.object(Elasticsearch_v2.Elasticsearch, "delete", return_value=MOCK_DELETE_FROM_INDEX_RESPONSE)
-    mocker.patch.object(Elasticsearch_v2.Elasticsearch, "__init__", return_value=None)
-    command_result = Elasticsearch_v2.delete_document_command({"index_name": "my-index-000001", "id": "1"}, "")
-    expected_index_context = {
-        "id": MOCK_DELETE_FROM_INDEX_RESPONSE.get("_id", ""),
-        "index": MOCK_DELETE_FROM_INDEX_RESPONSE.get("_index", ""),
-        "version": MOCK_DELETE_FROM_INDEX_RESPONSE.get("_version", ""),
-        "result": MOCK_DELETE_FROM_INDEX_RESPONSE.get("result", ""),
-    }
-    expected_human_readable = (
-        "### Deleted document\n|ID|Index name|Version|Result|\n|---|---|---|---|\n| 1 | my-index-000001 | 2 | deleted |\n"
-    )
-
-    assert command_result.outputs == expected_index_context
-    assert command_result.readable_output == expected_human_readable
-    assert command_result.outputs_prefix == "Elasticsearch.DeletedDocument"
-    assert command_result.raw_response == MOCK_DELETE_FROM_INDEX_RESPONSE
-    assert command_result.outputs_key_field == "id"
+    mocker.patch.object(Elasticsearch_v2, "ELASTIC_SEARCH_CLIENT", new=client_type)
+    return mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder").return_value
 
 
-def test_get_document_command(mocker):
-    """
-    Given
-      - index name, id of document
+class TestDocumentCommands:
+    """Tests for es-document-get, es-document-update and es-document-delete."""
 
-    When
-    - executing get_document_command function.
+    def test_delete_document(self, mocker):
+        """
+        Given: An index name, a document ID and optional arguments.
+        When: Running es-document-delete.
+        Then: The supplied options are forwarded and only a success message is returned.
+        """
+        import Elasticsearch_v2
 
-    Then
-     - Make sure that the returned function response is as expected with the correct format
-    """
-    import Elasticsearch_v2
+        client = patch_es_client(mocker)
+        client.delete.return_value = MOCK_DELETE_FROM_INDEX_RESPONSE
 
-    mocker.patch.object(Elasticsearch_v2.Elasticsearch, "get", return_value=MOCK_GET_FROM_INDEX_RESPONSE)
-    mocker.patch.object(Elasticsearch_v2.Elasticsearch, "__init__", return_value=None)
-    command_result = Elasticsearch_v2.get_document_command({"index_name": "my-index-000001", "id": "0"}, "")
-    expected_index_context = {
-        "id": MOCK_GET_FROM_INDEX_RESPONSE.get("_id", ""),
-        "index": MOCK_GET_FROM_INDEX_RESPONSE.get("_index", ""),
-        "version": MOCK_GET_FROM_INDEX_RESPONSE.get("_version", ""),
-        "found": MOCK_GET_FROM_INDEX_RESPONSE.get("found", ""),
-    }
-    expected_human_readable = (
-        "### Retrieved document\n|ID|Index name|Version|Found|\n|---|---|---|---|\n| 0 | my-index-000001 | 1 | true |\n"
-    )
+        result = Elasticsearch_v2.delete_document_command(
+            {"index_name": "my-index-000001", "id": "1", "refresh": "wait_for", "if_seq_no": "5", "if_primary_term": "1"}, {}
+        )
 
-    assert command_result.outputs == expected_index_context
-    assert command_result.readable_output == expected_human_readable
-    assert command_result.outputs_prefix == "Elasticsearch.Document"
-    assert command_result.raw_response == MOCK_GET_FROM_INDEX_RESPONSE
-    assert command_result.outputs_key_field == "id"
+        client.delete.assert_called_once_with(
+            index="my-index-000001", id="1", params={"refresh": "wait_for", "if_seq_no": "5", "if_primary_term": "1"}
+        )
+        assert result.readable_output == "Document 1 was deleted from index my-index-000001."
+        assert result.outputs is None
+        assert result.raw_response == MOCK_DELETE_FROM_INDEX_RESPONSE
 
+    def test_get_single_document(self, mocker):
+        """
+        Given: A single document ID.
+        When: Running es-document-get.
+        Then: The get API is used and the full response, including _source, is returned.
+        """
+        import Elasticsearch_v2
 
-def test_get_multiple_documents_command(mocker):
-    """
-    Given
-      - index_name and a JSON body selector
+        client = patch_es_client(mocker)
+        client.get.return_value = MOCK_GET_FROM_INDEX_RESPONSE
 
-    When
-    - executing get_multiple_documents_command function.
+        result = Elasticsearch_v2.get_document_command(
+            {"index_name": "my-index-000001", "id": "0", "source_includes": "message, user", "realtime": "false", "version": "1"},
+            {},
+        )
 
-    Then
-     - Make sure that the returned function response is as expected with the correct format
-    """
-    import Elasticsearch_v2
+        client.get.assert_called_once_with(
+            index="my-index-000001", id="0", params={"_source_includes": "message,user", "realtime": "false", "version": "1"}
+        )
+        client.mget.assert_not_called()
+        assert result.outputs_prefix == "Elasticsearch.Document"
+        assert result.outputs == [MOCK_GET_FROM_INDEX_RESPONSE]
+        assert "|ID|Index|Version|Found|Source|" in result.readable_output
 
-    body = '{"docs": [{"_id": "1"}, {"_id": "2"}]}'
-    mget_response = {"docs": [MOCK_GET_FROM_INDEX_RESPONSE, MOCK_GET_FROM_INDEX_RESPONSE], "errors": False}
-    mocked_mget = mocker.patch.object(Elasticsearch_v2.Elasticsearch, "mget", return_value=mget_response)
-    mocker.patch.object(Elasticsearch_v2.Elasticsearch, "__init__", return_value=None)
-    command_result = Elasticsearch_v2.get_multiple_documents_command({"index_name": "my-index-000001", "body": body}, "")
+    def test_get_multiple_documents(self, mocker):
+        """
+        Given: More than one document ID, and arguments that apply only to a single document.
+        When: Running es-document-get.
+        Then: The multi-get API is used without the single-document arguments, and each document is an output entry.
+        """
+        import Elasticsearch_v2
 
-    mocked_mget.assert_called_once_with(index="my-index-000001", body=body)
-    assert command_result.outputs == mget_response
-    assert command_result.readable_output == "Retrieved 2 documents"
-    assert command_result.outputs_prefix == "Elasticsearch.Documents"
+        documents = [{**MOCK_GET_FROM_INDEX_RESPONSE, "_id": "1"}, {"_index": "my-index-000001", "_id": "2", "found": False}]
+        client = patch_es_client(mocker)
+        client.mget.return_value = {"docs": documents}
 
+        result = Elasticsearch_v2.get_document_command(
+            {"index_name": "my-index-000001", "id": "1,2", "routing": "a", "version": "1", "source_exclude_vectors": "true"}, {}
+        )
 
-def test_update_document_command(mocker):
-    """
-    Given
-      - index name, id of document, change body
+        client.mget.assert_called_once_with(index="my-index-000001", body={"ids": ["1", "2"]}, params={"routing": "a"})
+        client.get.assert_not_called()
+        assert result.outputs == documents
+        assert result.raw_response == {"docs": documents}
 
-    When
-    - executing update_document_command function.
+    def test_get_document_v8_client(self, mocker):
+        """
+        Given: The Elasticsearch v8 client.
+        When: Running es-document-get.
+        Then: The options are sent as keyword arguments and the response body is returned.
+        """
+        import Elasticsearch_v2
 
-    Then
-     - Make sure that the returned function response is as expected with the correct format
-    """
-    import Elasticsearch_v2
+        client = patch_es_client(mocker, Elasticsearch_v2.ELASTICSEARCH_V8)
+        client.get.return_value = MagicMock(body=MOCK_GET_FROM_INDEX_RESPONSE)
 
-    mocker.patch.object(Elasticsearch_v2.Elasticsearch, "update", return_value=MOCK_UPDATE_IN_INDEX_RESPONSE)
-    mocker.patch.object(Elasticsearch_v2.Elasticsearch, "__init__", return_value=None)
-    command_result = Elasticsearch_v2.update_document_command({"index_name": "test", "id": "1", "body": "{}}"}, "")
-    expected_index_context = {
-        "id": MOCK_UPDATE_IN_INDEX_RESPONSE.get("_id", ""),
-        "index": MOCK_UPDATE_IN_INDEX_RESPONSE.get("_index", ""),
-        "version": MOCK_UPDATE_IN_INDEX_RESPONSE.get("_version", ""),
-        "result": MOCK_UPDATE_IN_INDEX_RESPONSE.get("result", ""),
-    }
-    expected_human_readable = "### Updated document\n|ID|Index name|Version|Result|\n|---|---|---|---|\n| 1 | test | 2 | noop |\n"
+        result = Elasticsearch_v2.get_document_command({"index_name": "my-index-000001", "id": "0", "source": "false"}, {})
 
-    assert command_result.outputs == expected_index_context
-    assert command_result.readable_output == expected_human_readable
-    assert command_result.outputs_prefix == "Elasticsearch.UpdatedDocument"
-    assert command_result.raw_response == MOCK_UPDATE_IN_INDEX_RESPONSE
-    assert command_result.outputs_key_field == "id"
+        client.get.assert_called_once_with(index="my-index-000001", id="0", source="false")
+        assert result.outputs == [MOCK_GET_FROM_INDEX_RESPONSE]
+
+    def test_get_document_v8_client_source_exclude_vectors(self, mocker):
+        """
+        Given: The source_exclude_vectors argument, which the v8 client's get() method does not support.
+        When: Running es-document-get with a document ID that needs URL encoding.
+        Then: The request is sent directly with an encoded path and the API's parameter names.
+        """
+        import Elasticsearch_v2
+
+        client = patch_es_client(mocker, Elasticsearch_v2.ELASTICSEARCH_V9)
+        client.perform_request.return_value = MagicMock(body=MOCK_GET_FROM_INDEX_RESPONSE)
+
+        Elasticsearch_v2.get_document_command(
+            {"index_name": "my-index", "id": "a/b", "source_exclude_vectors": "true", "source_includes": "message"}, {}
+        )
+
+        client.get.assert_not_called()
+        client.perform_request.assert_called_once_with(
+            "GET",
+            "/my-index/_doc/a%2Fb",
+            params={"_source_includes": "message", "_source_exclude_vectors": "true"},
+            headers={"accept": "application/json"},
+        )
+
+    def test_update_document(self, mocker, tmp_path):
+        """
+        Given: A War Room file that contains the JSON request body.
+        When: Running es-document-update.
+        Then: The file content is sent as the request body and only a success message is returned.
+        """
+        import Elasticsearch_v2
+
+        body_file = tmp_path / "body.json"
+        body_file.write_text('{"doc": {"status": "closed"}}')
+        mocker.patch.object(demisto, "getFilePath", return_value={"path": str(body_file)})
+        client = patch_es_client(mocker)
+        client.update.return_value = MOCK_UPDATE_IN_INDEX_RESPONSE
+
+        result = Elasticsearch_v2.update_document_command({"index_name": "test", "id": "1", "entry_id": "12@34"}, {})
+
+        client.update.assert_called_once_with(index="test", id="1", body={"doc": {"status": "closed"}})
+        assert result.readable_output == "Document 1 in index test was updated."
+        assert result.outputs is None
+
+    @pytest.mark.parametrize("content", ["not json", "[1, 2]"])
+    def test_update_document_invalid_file(self, mocker, tmp_path, content):
+        """
+        Given: A file that is not a JSON object.
+        When: Running es-document-update.
+        Then: A readable error is raised and no request is sent.
+        """
+        import Elasticsearch_v2
+        from CommonServerPython import DemistoException
+
+        body_file = tmp_path / "body.json"
+        body_file.write_text(content)
+        mocker.patch.object(demisto, "getFilePath", return_value={"path": str(body_file)})
+        client = patch_es_client(mocker)
+
+        with pytest.raises(DemistoException, match="JSON"):
+            Elasticsearch_v2.update_document_command({"index_name": "test", "id": "1", "entry_id": "12@34"}, {})
+        client.update.assert_not_called()
+
+    def test_update_document_missing_entry_id(self):
+        import Elasticsearch_v2
+        from CommonServerPython import DemistoException
+
+        with pytest.raises(DemistoException, match="entry_id"):
+            Elasticsearch_v2.update_document_command({"index_name": "test", "id": "1"}, {})
 
 
 def test_get_value_by_dot_notation():
@@ -2642,11 +2684,12 @@ class TestEsKibanaCaseCommentCommands:
     def test_comment_delete_single_success(self, mocker):
         import Elasticsearch_v2
 
-        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value={})
+        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value={})
 
         result = Elasticsearch_v2.es_kibana_case_comment_delete_command({"case_id": "case-id-1", "comment_id": "comment-1"}, {})
 
-        assert "comment-1" in result.readable_output
+        assert mock_request.call_args[0] == ("DELETE", "/api/cases/case-id-1/comments/comment-1")
+        assert result.readable_output == "Comment comment-1 was deleted from case case-id-1."
 
     def test_comment_delete_missing_case_id_raises(self):
         import Elasticsearch_v2
@@ -2749,150 +2792,154 @@ MOCK_CASE_SETTINGS = {
 }
 
 
+CASE_SETTINGS_CREATE_ARGS = {
+    "owner": "cases",
+    "closure_type": "close-by-user",
+    "connector_id": "none",
+    "connector_name": "none",
+    "connector_type": ".none",
+}
+
+
+class TestEsKibanaCaseSettingsListCommand:
+    def test_list_case_settings(self, mocker):
+        """
+        Given: Multiple owners.
+        When: Running es-kibana-case-settings-list.
+        Then: The owners are sent as a list, and the ID and version needed for an update are displayed.
+        """
+        import Elasticsearch_v2
+
+        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=[MOCK_CASE_SETTINGS])
+
+        result = Elasticsearch_v2.es_kibana_case_settings_list_command({"owner": "cases,securitySolution", "space_id": "s1"}, {})
+
+        mock_request.assert_called_once_with(
+            "GET", "/api/cases/configure", space_id="s1", params={"owner": ["cases", "securitySolution"]}, proxies={}
+        )
+        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseSettings"
+        assert result.outputs == [MOCK_CASE_SETTINGS]
+        assert MOCK_CASE_SETTINGS["id"] in result.readable_output
+        assert MOCK_CASE_SETTINGS["version"] in result.readable_output
+
+    def test_list_case_settings_empty(self, mocker):
+        import Elasticsearch_v2
+
+        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=[])
+
+        assert "**No entries.**" in Elasticsearch_v2.es_kibana_case_settings_list_command({}, {}).readable_output
+
+
 class TestEsKibanaCaseSettingsCreateCommand:
-    def test_create_case_settings_from_scalars(self, mocker):
+    def test_create_case_settings(self, mocker):
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_SETTINGS)
 
-        result = Elasticsearch_v2.es_kibana_case_settings_create_command(
-            {
-                "owner": "cases",
-                "closure_type": "close-by-user",
-                "connector_id": "none",
-                "connector_name": "none",
-                "connector_type": ".none",
-            },
-            {},
-        )
+        result = Elasticsearch_v2.es_kibana_case_settings_create_command(CASE_SETTINGS_CREATE_ARGS, {})
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "POST"
-        assert call_args[0][1] == "/api/cases/configure"
-        assert call_args[1]["json_data"] == {
+        assert mock_request.call_args[0] == ("POST", "/api/cases/configure")
+        assert mock_request.call_args[1]["json_data"] == {
             "owner": "cases",
             "closure_type": "close-by-user",
             "connector": {"fields": None, "id": "none", "name": "none", "type": ".none"},
         }
         assert result.outputs == MOCK_CASE_SETTINGS
         assert result.outputs_prefix == "Elasticsearch.Kibana.CaseSettings"
-        assert "Kibana Case Settings" in result.readable_output
 
-    def test_create_case_settings_with_connector_fields_and_custom_fields(self, mocker):
+    def test_create_case_settings_optional_args(self, mocker):
+        """
+        Given: Connector fields, extract_observables and workflow_tags.
+        When: Running es-kibana-case-settings-create.
+        Then: They are sent as an object, a boolean and a list.
+        """
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_SETTINGS)
 
-        custom_fields = [{"key": "field_1", "label": "Field 1", "type": "text", "defaultValue": "value"}]
         Elasticsearch_v2.es_kibana_case_settings_create_command(
-            {
-                "owner": "cases",
-                "closure_type": "close-by-pushing",
-                "connector_id": "connector-1",
-                "connector_name": "Connector",
-                "connector_type": ".jira",
-                "connector_fields": json.dumps({"caseId": "{{caseId}}"}),
-                "custom_fields": json.dumps(custom_fields),
-            },
+            CASE_SETTINGS_CREATE_ARGS
+            | {"connector_fields": '{"issueType": "1"}', "extract_observables": "false", "workflow_tags": "a,b"},
             {},
         )
 
-        call_args = mock_request.call_args
-        assert call_args[1]["json_data"] == {
-            "owner": "cases",
-            "closure_type": "close-by-pushing",
-            "connector": {
-                "id": "connector-1",
-                "name": "Connector",
-                "type": ".jira",
-                "fields": {"caseId": "{{caseId}}"},
-            },
-            "customFields": custom_fields,
-        }
+        body = mock_request.call_args[1]["json_data"]
+        assert body["connector"]["fields"] == {"issueType": "1"}
+        assert body["extractObservables"] is False
+        assert body["workflowTags"] == ["a", "b"]
 
-    def test_create_case_settings_body_overrides_scalars(self, mocker):
-        import Elasticsearch_v2
-
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_SETTINGS)
-
-        body = {
-            "closure_type": "close-by-user",
-            "connector": {"fields": None, "id": "none", "name": "none", "type": ".none"},
-            "owner": "cases",
-        }
-        Elasticsearch_v2.es_kibana_case_settings_create_command(
-            {"body": json.dumps(body), "closure_type": "close-by-pushing"}, {}
-        )
-
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "POST"
-        assert call_args[1]["json_data"] == body
-
-    def test_create_case_settings_no_args_sends_empty_body(self, mocker):
+    @pytest.mark.parametrize("missing_arg", list(CASE_SETTINGS_CREATE_ARGS))
+    def test_create_case_settings_missing_required_arg(self, mocker, missing_arg):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_SETTINGS)
+        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request")
+        args = {name: value for name, value in CASE_SETTINGS_CREATE_ARGS.items() if name != missing_arg}
 
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.es_kibana_case_settings_create_command({}, {})
+        with pytest.raises(DemistoException, match=missing_arg):
+            Elasticsearch_v2.es_kibana_case_settings_create_command(args, {})
+        mock_request.assert_not_called()
 
+    @pytest.mark.parametrize(
+        "extra_args, error",
+        [
+            ({"connector_fields": "{bad"}, "not valid JSON"),
+            ({"connector_fields": "[1]"}, "must be a JSON object"),
+            ({"workflow_tags": ",".join(str(i) for i in range(101))}, "up to 100"),
+        ],
+    )
+    def test_create_case_settings_invalid_args(self, mocker, extra_args, error):
+        import Elasticsearch_v2
+        from CommonServerPython import DemistoException
+
+        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request")
+
+        with pytest.raises(DemistoException, match=error):
+            Elasticsearch_v2.es_kibana_case_settings_create_command(CASE_SETTINGS_CREATE_ARGS | extra_args, {})
         mock_request.assert_not_called()
 
 
 class TestEsKibanaCaseSettingsUpdateCommand:
-    def test_update_case_settings_from_scalars(self, mocker):
+    def test_update_case_settings_sends_only_supplied_fields(self, mocker):
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_SETTINGS)
 
         result = Elasticsearch_v2.es_kibana_case_settings_update_command(
-            {
-                "configuration_id": "configuration-1",
-                "closure_type": "close-by-user",
-                "connector_id": "none",
-                "connector_name": "none",
-                "connector_type": ".none",
-                "version": "WzI2LDNd",
-            },
-            {},
+            {"configuration_id": "configuration-1", "version": "WzI2LDNd", "closure_type": "close-by-pushing"}, {}
         )
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "PATCH"
-        assert call_args[0][1] == "/api/cases/configure/configuration-1"
-        assert call_args[1]["json_data"] == {
-            "closure_type": "close-by-user",
-            "connector": {"fields": None, "id": "none", "name": "none", "type": ".none"},
-            "version": "WzI2LDNd",
-        }
+        assert mock_request.call_args[0] == ("PATCH", "/api/cases/configure/configuration-1")
+        assert mock_request.call_args[1]["json_data"] == {"version": "WzI2LDNd", "closure_type": "close-by-pushing"}
         assert result.outputs == MOCK_CASE_SETTINGS
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseSettings"
-        assert "Kibana Case Settings Updated" in result.readable_output
 
-    def test_update_case_settings_missing_value_raises(self, mocker):
+    @pytest.mark.parametrize(
+        "connector_args", [{"connector_id": "1"}, {"connector_id": "1", "connector_name": "n"}, {"connector_fields": "{}"}]
+    )
+    def test_update_case_settings_partial_connector_raises(self, mocker, connector_args):
+        """
+        Given: Only some of the connector arguments.
+        When: Running es-kibana-case-settings-update.
+        Then: A readable error is raised and no request is sent.
+        """
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_SETTINGS)
+        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request")
 
-        with pytest.raises(DemistoException):
+        with pytest.raises(DemistoException, match="must be provided together"):
             Elasticsearch_v2.es_kibana_case_settings_update_command(
-                {"configuration_id": "configuration-1", "closure_type": "close-by-user"}, {}
+                {"configuration_id": "configuration-1", "version": "1"} | connector_args, {}
             )
-
         mock_request.assert_not_called()
 
-    def test_update_case_settings_missing_configuration_id_raises(self, mocker):
+    @pytest.mark.parametrize("args, missing", [({"version": "1"}, "configuration_id"), ({"configuration_id": "1"}, "version")])
+    def test_update_case_settings_missing_required_arg(self, args, missing):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_SETTINGS)
-
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.es_kibana_case_settings_update_command({"closure_type": "close-by-user"}, {})
-
-        mock_request.assert_not_called()
+        with pytest.raises(DemistoException, match=missing):
+            Elasticsearch_v2.es_kibana_case_settings_update_command(args, {})
 
 
 MOCK_CASE_ACTIVITY_ACTIONS = {
@@ -2967,29 +3014,33 @@ MOCK_CASE_ACTIVITY_ACTIONS = {
 }
 
 
-class TestEsKibanaCaseActivityFindCommand:
-    def test_find_case_activity_success(self, mocker):
+class TestEsKibanaCaseActivityListCommand:
+    def test_list_case_activity(self, mocker):
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_ACTIVITY_ACTIONS)
 
-        result = Elasticsearch_v2.es_kibana_case_activity_find_command({"case_id": "case-id-1", "page": "1", "size": "10"}, {})
+        result = Elasticsearch_v2.es_kibana_case_activity_list_command(
+            {"case_id": "case-id-1", "page": "1", "size": "10", "sort_order": "asc", "types": "comment,create_case"}, {}
+        )
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "GET"
-        assert call_args[0][1] == "/api/cases/case-id-1/user_actions/_find"
-        assert call_args[1]["params"] == {"page": "1", "perPage": "10"}
+        assert mock_request.call_args[0] == ("GET", "/api/cases/case-id-1/user_actions/_find")
+        assert mock_request.call_args[1]["params"] == {
+            "page": "1",
+            "perPage": "10",
+            "sortOrder": "asc",
+            "types": ["comment", "create_case"],
+        }
         assert result.outputs == MOCK_CASE_ACTIVITY_ACTIONS["userActions"]
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseActivity"
-        assert result.outputs_key_field == "id"
-        assert "b4cd0770-07c9-11ed-a5fd-47154cb8767e" in result.readable_output
+        assert result.outputs_prefix == "Elasticsearch.Kibana.Case.Activity"
+        assert "578608d0-03b1-11ed-920c-974bfa104448" in result.readable_output
 
-    def test_find_case_activity_missing_case_id_raises(self):
+    def test_list_case_activity_missing_case_id_raises(self):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
         with pytest.raises(DemistoException):
-            Elasticsearch_v2.es_kibana_case_activity_find_command({}, {})
+            Elasticsearch_v2.es_kibana_case_activity_list_command({}, {})
 
 
 MOCK_CASE_COMMENTS = {
@@ -3019,84 +3070,62 @@ MOCK_CASE_COMMENTS = {
 }
 
 
-class TestEsKibanaCaseCommentFindCommand:
-    def test_find_case_comments_success(self, mocker):
+class TestEsKibanaCaseCommentListCommand:
+    def test_list_case_comments(self, mocker):
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_COMMENTS)
 
-        result = Elasticsearch_v2.es_kibana_case_comment_find_command({"case_id": "case-id-1", "page": "1", "size": "10"}, {})
+        result = Elasticsearch_v2.es_kibana_case_comment_list_command({"case_id": "case-id-1", "page": "1", "size": "10"}, {})
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "GET"
-        assert call_args[0][1] == "/api/cases/case-id-1/comments/_find"
-        assert call_args[1]["params"] == {"page": "1", "perPage": "10"}
+        assert mock_request.call_args[0] == ("GET", "/api/cases/case-id-1/comments/_find")
+        assert mock_request.call_args[1]["params"] == {"page": "1", "perPage": "10"}
         assert result.outputs == MOCK_CASE_COMMENTS["comments"]
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseComment"
-        assert result.outputs_key_field == "id"
+        assert result.outputs_prefix == "Elasticsearch.Kibana.Case.Comment"
         assert "A new comment" in result.readable_output
-        assert "elastic" in result.readable_output
 
-    def test_find_case_comments_missing_case_id_raises(self):
-        import Elasticsearch_v2
-        from CommonServerPython import DemistoException
-
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.es_kibana_case_comment_find_command({"search": "bob"}, {})
-
-
-class TestEsKibanaCaseCommentGetCommand:
-    def test_get_case_comment_success(self, mocker):
+    def test_get_single_case_comment(self, mocker):
+        """
+        Given: A comment ID and the default paging arguments.
+        When: Running es-kibana-case-comment-list.
+        Then: The single comment API is used without paging parameters.
+        """
         import Elasticsearch_v2
 
-        single_comment = MOCK_CASE_COMMENTS["comments"][0]
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=single_comment)
+        comment = MOCK_CASE_COMMENTS["comments"][0]
+        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=comment)
 
-        result = Elasticsearch_v2.es_kibana_case_comment_get_command(
-            {"case_id": "case-id-1", "comment_id": "8048b460-fe2b-11ec-b15d-779a7c8bbcc3"}, {}
+        result = Elasticsearch_v2.es_kibana_case_comment_list_command(
+            {"case_id": "case-id-1", "comment_id": "comment-1", "page": "1", "size": "20"}, {}
         )
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "GET"
-        assert call_args[0][1] == "/api/cases/case-id-1/comments/8048b460-fe2b-11ec-b15d-779a7c8bbcc3"
-        assert call_args[1]["allow_not_found"] is True
-        assert result.outputs == single_comment
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseComment"
-        assert result.outputs_key_field == "id"
-        assert "A new comment" in result.readable_output
-        assert "elastic" in result.readable_output
+        mock_request.assert_called_once_with(
+            "GET", "/api/cases/case-id-1/comments/comment-1", space_id=None, proxies={}, allow_not_found=True
+        )
+        assert result.outputs == [comment]
 
-    def test_get_case_comment_not_found_returns_empty_result(self, mocker):
+    def test_get_single_case_comment_not_found(self, mocker):
         import Elasticsearch_v2
 
         mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=None)
 
-        result = Elasticsearch_v2.es_kibana_case_comment_get_command(
-            {"case_id": "case-id-1", "comment_id": "comment-missing"}, {}
-        )
+        result = Elasticsearch_v2.es_kibana_case_comment_list_command({"case_id": "case-id-1", "comment_id": "missing"}, {})
 
-        assert result.readable_output == "No comment or alert comment-missing was found for the case case-id-1."
+        assert result.readable_output == "No comment or alert missing was found for the case case-id-1."
         assert not result.outputs
 
-    def test_get_case_comment_missing_case_id_raises(self):
+    def test_list_case_comments_missing_case_id_raises(self):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
         with pytest.raises(DemistoException):
-            Elasticsearch_v2.es_kibana_case_comment_get_command({"comment_id": "8048b460-fe2b-11ec-b15d-779a7c8bbcc3"}, {})
-
-    def test_get_case_comment_missing_comment_id_raises(self):
-        import Elasticsearch_v2
-        from CommonServerPython import DemistoException
-
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.es_kibana_case_comment_get_command({"case_id": "case-id-1"}, {})
+            Elasticsearch_v2.es_kibana_case_comment_list_command({"comment_id": "1"}, {})
 
 
 MOCK_CASE_CONNECTORS = [
     {
         "actionTypeId": ".jira",
-        "config": {"apiUrl": "https://elastic.atlassian.net/", "projectKey": "ES"},
+        "config": {"apiUrl": "https://jira.example.com/", "projectKey": "ES"},
         "id": "61787f53-4eee-4741-8df6-8fe84fa616f7",
         "isDeprecated": False,
         "isMissingSecrets": False,
@@ -3107,33 +3136,25 @@ MOCK_CASE_CONNECTORS = [
 ]
 
 
-class TestEsKibanaCaseConnectorsFindCommand:
-    def test_find_case_connectors_success(self, mocker):
+class TestEsKibanaCaseConnectorListCommand:
+    def test_list_case_connectors(self, mocker):
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_CONNECTORS)
 
-        result = Elasticsearch_v2.es_kibana_case_connectors_find_command({}, {})
+        result = Elasticsearch_v2.es_kibana_case_connector_list_command({}, {})
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "GET"
-        assert call_args[0][1] == "/api/cases/configure/connectors/_find"
+        assert mock_request.call_args[0] == ("GET", "/api/cases/configure/connectors/_find")
         assert result.outputs == MOCK_CASE_CONNECTORS
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseConnector"
-        assert result.outputs_key_field == "id"
-        assert ".jira" in result.readable_output
+        assert result.outputs_prefix == "Elasticsearch.Kibana.Case.Connector"
+        assert "|ID|Name|Type|Deprecated|Referenced By Count|" in result.readable_output
 
-    def test_find_case_connectors_empty_response(self, mocker):
+    def test_list_case_connectors_empty(self, mocker):
         import Elasticsearch_v2
 
-        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value={"connectors": []})
+        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=[])
 
-        result = Elasticsearch_v2.es_kibana_case_connectors_find_command({}, {})
-
-        assert result.outputs == []
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseConnector"
-        assert ".jira" not in result.readable_output
-        assert "**No entries.**" in result.readable_output
+        assert "**No entries.**" in Elasticsearch_v2.es_kibana_case_connector_list_command({}, {}).readable_output
 
 
 MOCK_CASE_CREATORS = [
@@ -3147,32 +3168,33 @@ MOCK_CASE_CREATORS = [
 ]
 
 
-class TestEsKibanaCaseCreatorsGetCommand:
-    def test_get_case_creators_success(self, mocker):
+class TestEsKibanaCaseCreatorListCommand:
+    def test_list_case_creators_ignores_configured_space(self, mocker, requests_mock):
+        """
+        Given: An instance with a configured Space ID.
+        When: Running es-kibana-case-creator-list.
+        Then: The request is sent without a space prefix, because the endpoint has no space-scoped path.
+        """
         import Elasticsearch_v2
 
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_CASE_CREATORS)
+        mocker.patch.object(Elasticsearch_v2, "DEFAULT_SPACE_ID", "my-space")
+        mocker.patch.object(Elasticsearch_v2, "get_kibana_base_url", return_value="https://kibana.example.com")
+        mocker.patch.object(Elasticsearch_v2, "get_kibana_auth_headers", return_value={})
+        request = requests_mock.get("https://kibana.example.com/api/cases/reporters", json=MOCK_CASE_CREATORS)
 
-        result = Elasticsearch_v2.es_kibana_case_creators_get_command({}, {})
+        result = Elasticsearch_v2.es_kibana_case_creator_list_command({"owner": "cases,observability"}, {})
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "GET"
-        assert call_args[0][1] == "/api/cases/reporters"
+        assert request.last_request.qs == {"owner": ["cases", "observability"]}
         assert result.outputs == MOCK_CASE_CREATORS
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseCreators"
-        assert result.outputs_key_field is None
-        assert "jdoe" in result.readable_output
+        assert result.outputs_prefix == "Elasticsearch.Kibana.Case.Creator"
+        assert "Jane Doe" in result.readable_output
 
-    def test_get_case_creators_empty_response(self, mocker):
+    def test_list_case_creators_empty(self, mocker):
         import Elasticsearch_v2
 
-        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value={})
+        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=[])
 
-        result = Elasticsearch_v2.es_kibana_case_creators_get_command({}, {})
-
-        assert result.outputs == []
-        assert result.outputs_prefix == "Elasticsearch.Kibana.CaseCreators"
-        assert "**No entries.**" in result.readable_output
+        assert "**No entries.**" in Elasticsearch_v2.es_kibana_case_creator_list_command({}, {}).readable_output
 
 
 MOCK_KIBANA_CASES = [
@@ -3187,39 +3209,42 @@ MOCK_KIBANA_CASES = [
 ]
 
 
-class TestEsKibanaCaseByAlertGetCommand:
-    def test_get_case_by_alert_single_case(self, mocker):
+class TestEsKibanaAlertCaseListCommand:
+    def test_list_alert_cases(self, mocker):
+        """
+        Given: An alert that is linked to a case.
+        When: Running es-kibana-alert-case-list.
+        Then: Each output entry includes the alert ID, and the creation time and totals are displayed.
+        """
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=MOCK_KIBANA_CASES)
 
-        result = Elasticsearch_v2.es_kibana_case_by_alert_get_command({"alert_id": "alert-id-1"}, {})
+        result = Elasticsearch_v2.es_kibana_alert_case_list_command({"alert_id": "alert-id-1", "owner": "cases"}, {})
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "GET"
-        assert call_args[0][1] == "/api/cases/alerts/alert-id-1"
-        assert call_args[1]["allow_not_found"] is True
-        assert result.outputs == MOCK_KIBANA_CASES
-        assert result.outputs_prefix == "Elasticsearch.Kibana.Cases"
-        assert result.outputs_key_field == "id"
-        assert "Investigating suspicious activity" in result.readable_output
+        assert mock_request.call_args[0] == ("GET", "/api/cases/alerts/alert-id-1")
+        assert mock_request.call_args[1]["params"] == {"owner": ["cases"]}
+        assert result.outputs == [{**MOCK_KIBANA_CASES[0], "alert_id": "alert-id-1"}]
+        assert result.outputs_prefix == "Elasticsearch.Kibana.AlertCase"
+        assert "2020-02-19T23:06:33.798Z | 1 | 0 |" in result.readable_output
 
-    def test_get_case_by_alert_not_found_returns_empty_result(self, mocker):
+    @pytest.mark.parametrize("response", [None, []])
+    def test_list_alert_cases_not_found(self, mocker, response):
         import Elasticsearch_v2
 
-        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=None)
+        mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=response)
 
-        result = Elasticsearch_v2.es_kibana_case_by_alert_get_command({"alert_id": "alert-missing"}, {})
+        result = Elasticsearch_v2.es_kibana_alert_case_list_command({"alert_id": "missing"}, {})
 
-        assert result.readable_output == "No cases were found for the alert alert-missing."
+        assert result.readable_output == "No cases were found for the alert missing."
         assert not result.outputs
 
-    def test_get_case_by_alert_missing_alert_id_raises(self):
+    def test_list_alert_cases_missing_alert_id_raises(self):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
         with pytest.raises(DemistoException):
-            Elasticsearch_v2.es_kibana_case_by_alert_get_command({}, {})
+            Elasticsearch_v2.es_kibana_alert_case_list_command({}, {})
 
 
 MOCK_ALERTING_HEALTH_RESPONSE = {
@@ -3507,85 +3532,19 @@ class TestEsKibanaDetectionAlertStatusSetCommand:
             Elasticsearch_v2.es_kibana_detection_alert_status_set_command({}, {})
 
 
-class TestEsKibanaAlertsIndexCreateCommand:
-    def test_create_success(self, mocker):
-        import Elasticsearch_v2
-
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value={"acknowledged": True})
-
-        result = Elasticsearch_v2.es_kibana_alerts_index_create_command({}, {})
-
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "POST"
-        assert call_args[0][1] == "/api/detection_engine/index"
-        assert result.readable_output == "Creation acknowledged"
-        assert not result.outputs
-
-
 class TestEsKibanaAlertsIndexGetCommand:
-    """Tests for es_kibana_get_all_indices_command (es-kibana-alerts-index-get)."""
-
-    def test_es_kibana_alerts_index_get(self, mocker):
+    def test_get_alerts_index(self, mocker):
         import Elasticsearch_v2
 
-        response = {
-            "acknowledged": True,
-            "indices": {
-                ".kibana_8.x": {"mappings": {"properties": {"signal": {"properties": {"status": {"type": "keyword"}}}}}},
-            },
-            "settings": {"index": {"number_of_shards": "1", "number_of_replicas": "0"}},
-        }
-        proxies = {"http": "http://127.0.0.1:8080", "https": "http://127.0.0.1:8080"}
+        response = {"name": ".alerts-security.alerts-default", "index_mapping_outdated": False}
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=response)
 
-        result = Elasticsearch_v2.es_kibana_get_all_indices_command({}, proxies)
+        result = Elasticsearch_v2.es_kibana_alerts_index_get_command({"space_id": "custom-space"}, {})
 
-        mock_request.assert_called_once_with("GET", "/api/detection_engine/index", space_id=None, proxies=proxies)
+        mock_request.assert_called_once_with("GET", "/api/detection_engine/index", space_id="custom-space", proxies={})
         assert result.outputs == response
-        assert result.raw_response == response
-        assert result.outputs_prefix == "Elasticsearch.Kibana.Index"
-        assert not result.readable_output
-
-    def test_es_kibana_alerts_index_get_with_space_id(self, mocker):
-        import Elasticsearch_v2
-
-        response = {"acknowledged": True, "indices": {".kibana_8.x": {}}}
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value=response)
-
-        result = Elasticsearch_v2.es_kibana_get_all_indices_command({"space_id": "custom-space"}, {})
-
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "GET"
-        assert call_args[0][1] == "/api/detection_engine/index"
-        assert call_args[1]["space_id"] == "custom-space"
-        assert result.outputs == response
-        assert result.outputs_prefix == "Elasticsearch.Kibana.Index"
-
-    def test_es_kibana_alerts_index_get_error(self, mocker):
-        import Elasticsearch_v2
-
-        mocker.patch(
-            "Elasticsearch_v2.kibana_http_request",
-            side_effect=requests.exceptions.HTTPError("403 Forbidden: missing authorization"),
-        )
-
-        with pytest.raises(requests.exceptions.HTTPError):
-            Elasticsearch_v2.es_kibana_get_all_indices_command({"space_id": "security"}, {})
-
-
-class TestEsKibanaAlertsIndexDeleteCommand:
-    def test_delete_success(self, mocker):
-        import Elasticsearch_v2
-
-        mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value={"acknowledged": True})
-
-        result = Elasticsearch_v2.es_kibana_alerts_index_delete_command({}, {})
-
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "DELETE"
-        assert call_args[0][1] == "/api/detection_engine/index"
-        assert result.readable_output == "Deletion acknowledged"
-        assert not result.outputs
+        assert result.outputs_prefix == "Elasticsearch.Kibana.AlertsIndex"
+        assert "| .alerts-security.alerts-default | false |" in result.readable_output
 
 
 class TestEsKibanaEndpointIsolateCommand:
@@ -4260,18 +4219,28 @@ class TestEsKibanaValueListsListCommand:
         assert result.outputs == [MOCK_VALUE_LIST]
 
 
-class TestEsKibanaValueListsDeleteCommand:
-    def test_list_deletion_by_id(self, mocker):
+class TestEsKibanaValueListDeleteCommand:
+    def test_delete_value_list(self, mocker):
         import Elasticsearch_v2
 
         mock_request = mocker.patch("Elasticsearch_v2.kibana_http_request", return_value={})
 
-        result = Elasticsearch_v2.es_kibana_value_list_delete_command({"value_list_id": "value-list-id-1"}, {})
+        result = Elasticsearch_v2.es_kibana_value_list_delete_command(
+            {"value_list_id": "list-1", "delete_references": "true"}, {}
+        )
 
-        call_args = mock_request.call_args
-        assert call_args[0][0] == "DELETE"
-        assert call_args[0][1] == "/api/lists"
-        assert result.readable_output == "The value list item value-list-id-1 has been successfully deleted."
+        mock_request.assert_called_once_with(
+            "DELETE", "/api/lists", space_id=None, params={"id": "list-1", "deleteReferences": "true"}, proxies={}
+        )
+        assert result.readable_output == "Value list list-1 was deleted."
+        assert result.outputs is None
+
+    def test_delete_value_list_missing_id_raises(self):
+        import Elasticsearch_v2
+        from CommonServerPython import DemistoException
+
+        with pytest.raises(DemistoException):
+            Elasticsearch_v2.es_kibana_value_list_delete_command({}, {})
 
 
 class TestEsKibanaValueListItemGetCommand:
@@ -5309,184 +5278,121 @@ class TestFetchSecurityAlertsSubSecondCursor:
         assert incidents[0]["occurred"] == "2026-09-28T12:00:00Z"
 
 
-class TestCreateIndexCommand:
-    """Tests for create_index_command (es-index-create)."""
+class TestIndexManagementCommands:
+    """Tests for es-index-create, es-index-get and es-index-delete."""
 
-    def test_create_index_forwards_parsed_dicts(self, mocker):
+    CREATE_RESPONSE = {"acknowledged": True, "shards_acknowledged": True, "index": "my-index"}
+
+    def test_create_index_legacy_client(self, mocker):
         import Elasticsearch_v2
 
-        mocker.patch.object(Elasticsearch_v2, "ELASTIC_SEARCH_CLIENT", new="Elasticsearch")
-        mocked_builder = mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder")
-        mocked_builder().indices.create.return_value = {"acknowledged": True, "shards_acknowledged": True}
+        client = patch_es_client(mocker)
+        client.indices.create.return_value = self.CREATE_RESPONSE
 
-        args = {
-            "index": "my-index",
-            "settings": '{"number_of_shards": 1}',
-            "mappings": '{"properties": {"name": {"type": "text"}}}',
-            "aliases": '{"alias-1": {}}',
-        }
-        result = Elasticsearch_v2.create_index_command(args, {})
+        result = Elasticsearch_v2.create_index_command(
+            {"index_name": "my-index", "settings": '{"number_of_shards": 1}', "aliases": '{"alias-1": {}}', "timeout": "10s"}, {}
+        )
 
-        call_kwargs = mocked_builder().indices.create.call_args.kwargs
-        assert call_kwargs["index"] == "my-index"
-        # The JSON string arguments are parsed into dicts before reaching the client.
-        assert call_kwargs["body"] == {
-            "settings": {"number_of_shards": 1},
-            "mappings": {"properties": {"name": {"type": "text"}}},
-            "aliases": {"alias-1": {}},
-        }
+        client.indices.create.assert_called_once_with(
+            index="my-index", body={"settings": {"number_of_shards": 1}, "aliases": {"alias-1": {}}}, params={"timeout": "10s"}
+        )
         assert result.outputs_prefix == "Elasticsearch.IndexManagement"
-        assert result.outputs_key_field == "Name"
-        assert result.outputs == {"Name": "my-index", "Acknowledged": True, "ShardsAcknowledged": True}
-        assert result.raw_response == {"acknowledged": True, "shards_acknowledged": True}
+        assert result.outputs == self.CREATE_RESPONSE
+        assert "| my-index | true | true |" in result.readable_output
 
-    def test_create_index_index_only_sends_no_payload(self, mocker):
+    def test_create_index_v8_client(self, mocker):
         import Elasticsearch_v2
 
-        mocker.patch.object(Elasticsearch_v2, "ELASTIC_SEARCH_CLIENT", new="Elasticsearch")
-        mocked_builder = mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder")
-        mocked_builder().indices.create.return_value = {"acknowledged": True, "shards_acknowledged": True}
+        client = patch_es_client(mocker, Elasticsearch_v2.ELASTICSEARCH_V8)
+        client.indices.create.return_value = MagicMock(body=self.CREATE_RESPONSE)
 
-        result = Elasticsearch_v2.create_index_command({"index": "my-index"}, {})
+        result = Elasticsearch_v2.create_index_command(
+            {"index_name": "my-index", "settings": '{"number_of_replicas": 0}', "wait_for_active_shards": "1"}, {}
+        )
 
-        call_kwargs = mocked_builder().indices.create.call_args.kwargs
-        assert call_kwargs == {"index": "my-index"}
-        assert result.outputs == {"Name": "my-index", "Acknowledged": True, "ShardsAcknowledged": True}
+        client.indices.create.assert_called_once_with(
+            index="my-index", settings={"number_of_replicas": 0}, wait_for_active_shards="1"
+        )
+        assert result.raw_response == self.CREATE_RESPONSE
 
-    def test_create_index_v8_client_sends_kwargs_and_returns_response_body(self, mocker):
-        import Elasticsearch_v2
-
-        response_body = {"acknowledged": True, "shards_acknowledged": True}
-        v8_response = MagicMock()
-        v8_response.body = response_body
-        v8_response.get.side_effect = response_body.get
-
-        mocker.patch.object(Elasticsearch_v2, "ELASTIC_SEARCH_CLIENT", new=Elasticsearch_v2.ELASTICSEARCH_V8)
-        mocked_builder = mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder")
-        mocked_builder().indices.create.return_value = v8_response
-
-        args = {"index": "my-index", "settings": '{"number_of_replicas": 0}', "wait_for_active_shards": "1"}
-        result = Elasticsearch_v2.create_index_command(args, {})
-
-        call_kwargs = mocked_builder().indices.create.call_args.kwargs
-        assert call_kwargs == {
-            "index": "my-index",
-            "settings": {"number_of_replicas": 0},
-            "wait_for_active_shards": "1",
-        }
-        assert "body" not in call_kwargs
-        assert result.raw_response is response_body
-
-    def test_create_index_without_index_raises(self):
+    def test_create_index_invalid_json_raises(self):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.create_index_command({}, {})
+        with pytest.raises(DemistoException, match='"mappings" argument is not valid JSON'):
+            Elasticsearch_v2.create_index_command({"index_name": "my-index", "mappings": "{bad"}, {})
 
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.create_index_command({"index": "   "}, {})
-
-
-class TestGetIndexCommand:
-    """Tests for get_index_command (es-index-get)."""
-
-    def test_get_index_returns_one_entry_per_index(self, mocker):
+    def test_get_index(self, mocker):
+        """
+        Given: Two index names and optional arguments.
+        When: Running es-index-get.
+        Then: Each index becomes one entry that holds its name and the full index details.
+        """
         import Elasticsearch_v2
 
-        mocker.patch.object(Elasticsearch_v2, "ELASTIC_SEARCH_CLIENT", new="Elasticsearch")
-        mocked_builder = mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder")
-        response = {
-            "index-a": {
-                "aliases": {"alias-1": {}},
-                "mappings": {"properties": {}},
-                "settings": {"index": {"number_of_shards": "1"}},
-            },
-            "index-b": {},
-        }
-        mocked_builder().indices.get.return_value = response
+        details = {"aliases": {"alias-1": {}}, "mappings": {"properties": {}}, "settings": {"index": {"number_of_shards": "1"}}}
+        client = patch_es_client(mocker)
+        client.indices.get.return_value = {"index-a": details, "index-b": {}}
 
-        result = Elasticsearch_v2.get_index_command({"index": "index-a,index-b"}, {})
+        result = Elasticsearch_v2.get_index_command(
+            {"index_name": " index-a , index-b ", "expand_wildcards": "open,closed", "features": "aliases", "local": "true"}, {}
+        )
 
+        client.indices.get.assert_called_once_with(
+            index="index-a,index-b", params={"expand_wildcards": "open,closed", "features": "aliases", "local": "true"}
+        )
         assert result.outputs_prefix == "Elasticsearch.IndexManagement"
-        assert result.outputs_key_field == "Name"
-        assert result.outputs == [
-            {
-                "Name": "index-a",
-                "Aliases": {"alias-1": {}},
-                "Mappings": {"properties": {}},
-                "Settings": {"index": {"number_of_shards": "1"}},
-            },
-            {"Name": "index-b", "Aliases": {}, "Mappings": {}, "Settings": {}},
-        ]
-        assert result.raw_response == response
+        assert result.outputs == [{"name": "index-a", **details}, {"name": "index-b"}]
+        assert "alias-1" in result.readable_output
 
-    def test_get_index_forwards_joined_index_and_only_supplied_options(self, mocker):
-        import Elasticsearch_v2
-
-        mocker.patch.object(Elasticsearch_v2, "ELASTIC_SEARCH_CLIENT", new="Elasticsearch")
-        mocked_builder = mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder")
-        mocked_builder().indices.get.return_value = {"index-a": {}, "index-b": {}}
-
-        Elasticsearch_v2.get_index_command({"index": " index-a , index-b ", "expand_wildcards": "open"}, {})
-
-        call_kwargs = mocked_builder().indices.get.call_args.kwargs
-        assert call_kwargs["index"] == "index-a,index-b"
-        assert call_kwargs["expand_wildcards"] == "open"
-        assert "flat_settings" not in call_kwargs
-        assert "include_defaults" not in call_kwargs
-
-    def test_get_index_not_found_returns_none(self, mocker):
-        import Elasticsearch_v2
-
-        mocked_builder = mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder")
-        mocked_builder().indices.get.side_effect = Elasticsearch_v2.NotFoundError("404, index_not_found_exception")
-        return_error = mocker.patch.object(Elasticsearch_v2, "return_error")
-
-        result = Elasticsearch_v2.get_index_command({"index": "missing-index"}, {})
-
-        assert result is None
-        assert return_error.called
-        mocked_builder().indices.get.assert_called_once_with(index="missing-index")
-
-    def test_get_index_without_index_raises(self):
+    def test_get_index_not_found_raises(self, mocker):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.get_index_command({}, {})
+        client = patch_es_client(mocker)
+        client.indices.get.side_effect = Elasticsearch_v2.NotFoundError(404, "index_not_found_exception", {})
 
+        with pytest.raises(DemistoException, match='Index "missing" was not found'):
+            Elasticsearch_v2.get_index_command({"index_name": "missing"}, {})
 
-class TestDeleteIndexCommand:
-    """Tests for delete_index_command (es-index-delete)."""
-
-    def test_delete_index_forwards_only_supplied_options(self, mocker):
+    def test_delete_index(self, mocker):
         import Elasticsearch_v2
 
-        mocker.patch.object(Elasticsearch_v2, "ELASTIC_SEARCH_CLIENT", new="Elasticsearch")
-        mocked_builder = mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder")
-        mocked_builder().indices.delete.return_value = {"acknowledged": True}
+        client = patch_es_client(mocker)
+        client.indices.delete.return_value = {"acknowledged": True}
 
-        args = {"index": "my-index", "ignore_unavailable": "false", "expand_wildcards": "all", "timeout": "30s"}
-        result = Elasticsearch_v2.delete_index_command(args, {})
+        result = Elasticsearch_v2.delete_index_command(
+            {"index_name": "index-a,index-b", "ignore_unavailable": "false", "timeout": "30s"}, {}
+        )
 
-        call_kwargs = mocked_builder().indices.delete.call_args.kwargs
-        assert call_kwargs == {
-            "index": "my-index",
-            "expand_wildcards": "all",
-            "timeout": "30s",
-            "ignore_unavailable": False,
-        }
-        assert "allow_no_indices" not in call_kwargs
-        assert "master_timeout" not in call_kwargs
-        assert result.outputs_prefix == "Elasticsearch.IndexManagement"
-        assert result.outputs_key_field == "Name"
-        assert result.outputs == {"Name": "my-index", "Acknowledged": True}
-        assert result.raw_response == {"acknowledged": True}
+        client.indices.delete.assert_called_once_with(
+            index="index-a,index-b", params={"timeout": "30s", "ignore_unavailable": "false"}
+        )
+        assert result.readable_output == "Index index-a,index-b was deleted."
+        assert result.outputs is None
 
-    def test_delete_index_without_index_raises(self):
+    def test_delete_index_opensearch_timeout(self, mocker):
+        """
+        Given: The OpenSearch client and the timeout argument.
+        When: Running es-index-delete.
+        Then: request_timeout is also set, so the client does not use the argument as its connection timeout.
+        """
+        import Elasticsearch_v2
+
+        client = patch_es_client(mocker, Elasticsearch_v2.OPEN_SEARCH)
+        client.indices.delete.return_value = {"acknowledged": True}
+
+        Elasticsearch_v2.delete_index_command({"index_name": "index-a", "timeout": "30s"}, {})
+
+        client.indices.delete.assert_called_once_with(
+            index="index-a", params={"timeout": "30s", "request_timeout": Elasticsearch_v2.TIMEOUT}
+        )
+
+    @pytest.mark.parametrize("command", ["create_index_command", "get_index_command", "delete_index_command"])
+    @pytest.mark.parametrize("args", [{}, {"index_name": "  "}])
+    def test_missing_index_name_raises(self, command, args):
         import Elasticsearch_v2
         from CommonServerPython import DemistoException
 
-        with pytest.raises(DemistoException):
-            Elasticsearch_v2.delete_index_command({}, {})
+        with pytest.raises(DemistoException, match="index_name"):
+            getattr(Elasticsearch_v2, command)(args, {})

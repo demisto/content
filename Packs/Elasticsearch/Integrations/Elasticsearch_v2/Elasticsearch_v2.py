@@ -9,6 +9,7 @@ from CommonServerUserPython import *
 import json
 import mimetypes
 import traceback
+import urllib.parse
 import warnings
 from datetime import datetime, timedelta, UTC
 
@@ -514,6 +515,7 @@ def kibana_http_request(
     proxies: Optional[Dict[str, str]] = None,
     ok_codes: Optional[tuple] = None,
     allow_not_found: bool = False,
+    use_default_space: bool = True,
 ) -> Any:
     """
     Performs an HTTP request against the Kibana REST API.
@@ -535,6 +537,8 @@ def kibana_http_request(
         allow_not_found: When True, a 404 response is treated as "no entries found" and None is
             returned instead of raising a DemistoException. Intended for read (GET) commands where
             a missing resource should be surfaced to the user as an empty result rather than an error.
+        use_default_space: When False, the "Space ID" configuration parameter is not applied. Intended for
+            endpoints that have no space-scoped path.
 
     Returns:
         Any: The parsed JSON response, an empty dict for empty (e.g. 204) responses, or None when
@@ -544,7 +548,8 @@ def kibana_http_request(
         DemistoException: If the request fails or returns an unexpected status code.
     """
     ok_codes = ok_codes or (200, 201, 204)
-    space_id = space_id or DEFAULT_SPACE_ID
+    if use_default_space:
+        space_id = space_id or DEFAULT_SPACE_ID
     method = method.upper()
 
     url = urljoin(get_kibana_base_url(), build_kibana_path(path, space_id))
@@ -1798,134 +1803,159 @@ def index_document_command(args, proxies):
     return result
 
 
+# Query arguments that the Elasticsearch v7 and OpenSearch clients expect with a leading underscore.
+LEGACY_SOURCE_PARAMS = {
+    "source": "_source",
+    "source_excludes": "_source_excludes",
+    "source_includes": "_source_includes",
+}
+
+
+def build_es_query_params(args: Dict[str, Any], names: tuple, boolean_names: tuple = ()) -> Dict[str, str]:
+    """Collects the supplied query arguments, normalizing booleans to "true" / "false" and lists to comma-separated strings."""
+    params: Dict[str, str] = {}
+    for name in names:
+        if args.get(name) not in (None, ""):
+            params[name] = ",".join(str(value) for value in argToList(args[name]))
+    for name in boolean_names:
+        if args.get(name) not in (None, ""):
+            params[name] = str(argToBoolean(args[name])).lower()
+    return params
+
+
+def call_es_api(api_method: Any, query_params: Dict[str, str], **kwargs) -> Dict[str, Any]:
+    """
+    Calls an Elasticsearch client method and returns the response body.
+
+    The v8 and v9 clients accept query parameters as keyword arguments. The v7 and OpenSearch clients
+    accept them through "params", which also allows parameters the client version does not declare.
+    """
+    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
+        return api_method(**kwargs, **query_params).body
+
+    if query_params:
+        params: Dict[str, Any] = {LEGACY_SOURCE_PARAMS.get(name, name): value for name, value in query_params.items()}
+        if ELASTIC_SEARCH_CLIENT == OPEN_SEARCH and "timeout" in params:
+            # The OpenSearch client uses "timeout" as its connection timeout unless "request_timeout" is also set.
+            params["request_timeout"] = TIMEOUT
+        kwargs["params"] = params
+    return api_method(**kwargs)
+
+
+def parse_json_object_arg(arg_name: str, value: Any) -> Dict[str, Any]:
+    """Parses a JSON object argument, raising a readable error when it is invalid."""
+    try:
+        parsed = json.loads(value) if isinstance(value, str) else value
+    except json.JSONDecodeError as e:
+        raise DemistoException(f'The "{arg_name}" argument is not valid JSON: {e}')
+    if not isinstance(parsed, dict):
+        raise DemistoException(f'The "{arg_name}" argument must be a JSON object.')
+    return parsed
+
+
 def delete_document_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
-    index = args.get("index_name")
-    doc_id = args.get("id", "")
-    es = elasticsearch_builder(proxies)
-
-    demisto.debug(f"Deleting document with ID {doc_id} in index {index}")
-    resp = es.delete(index=index, id=doc_id)
-    deleted_context = {
-        "id": resp.get("_id", ""),
-        "index": resp.get("_index", ""),
-        "version": resp.get("_version", ""),
-        "result": resp.get("result", ""),
-    }
-    human_readable = {
-        "ID": deleted_context.get("id"),
-        "Index name": deleted_context.get("index"),
-        "Version": deleted_context.get("version"),
-        "Result": deleted_context.get("result"),
-    }
-    headers = [str(k) for k in human_readable]
-    readable_output = tableToMarkdown(name="Deleted document", t=human_readable, removeNull=True, headers=headers)
-
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        resp = resp.body
-
-    result = CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.DeletedDocument",
-        outputs=deleted_context,
-        raw_response=resp,
-        outputs_key_field="id",
-    )
-    return result
-
-
-def get_document_command(args, proxies):
-    index = args.get("index_name")
-    doc_id = args.get("id", "")
-    es = elasticsearch_builder(proxies)
-
-    demisto.debug(f"Getting document with ID {doc_id} from index {index}")
-    resp = es.get(index=index, id=doc_id)
-    retrieved_context = {
-        "id": resp.get("_id", ""),
-        "index": resp.get("_index", ""),
-        "version": resp.get("_version", ""),
-        "found": resp.get("found", ""),
-    }
-    human_readable = {
-        "ID": retrieved_context.get("id"),
-        "Index name": retrieved_context.get("index"),
-        "Version": retrieved_context.get("version"),
-        "Found": retrieved_context.get("found"),
-    }
-    headers = [str(k) for k in human_readable]
-    readable_output = tableToMarkdown(name="Retrieved document", t=human_readable, removeNull=True, headers=headers)
-
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        resp = resp.body
-
-    result = CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Document",
-        outputs=retrieved_context,
-        raw_response=resp,
-        outputs_key_field="id",
-    )
-    return result
-
-
-def get_multiple_documents_command(args, proxies):
-    index = args.get("index_name")
-    body = args.get("body")
-    es = elasticsearch_builder(proxies)
-
-    resp = es.mget(index=index, body=body)
-
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        resp = resp.body
-
-    if "docs" in resp:
-        readable = f"Retrieved {len(resp['docs'])} documents"
-    else:
-        readable = "No docs element found in response"
-
-    result = CommandResults(
-        readable_output=readable,
-        outputs_prefix="Elasticsearch.Documents",
-        outputs=resp,
-        raw_response=resp,
-        outputs_key_field="id"
-    )
-    return result
-
-
-def update_document_command(args, proxies):
+    """Deletes a single document from an index (DELETE /<index>/_doc/<id>)."""
     index = args.get("index_name")
     doc_id = args.get("id")
-    body = args.get("body")
-    es = elasticsearch_builder(proxies)
-
-    resp = es.update(index=index, id=doc_id, body=body)
-    updated_context = {
-        "id": resp.get("_id", ""),
-        "index": resp.get("_index", ""),
-        "version": resp.get("_version", ""),
-        "result": resp.get("result", ""),
-    }
-    human_readable = {
-        "ID": updated_context.get("id"),
-        "Index name": updated_context.get("index"),
-        "Version": updated_context.get("version"),
-        "Result": updated_context.get("result"),
-    }
-    headers = [str(k) for k in human_readable]
-    readable_output = tableToMarkdown(name="Updated document", t=human_readable, removeNull=True, headers=headers)
-
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        resp = resp.body
-
-    result = CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.UpdatedDocument",
-        outputs=updated_context,
-        raw_response=resp,
-        outputs_key_field="id",
+    query_params = build_es_query_params(
+        args,
+        (
+            "if_primary_term",
+            "if_seq_no",
+            "refresh",
+            "routing",
+            "timeout",
+            "version",
+            "version_type",
+            "wait_for_active_shards",
+        ),
     )
-    return result
+
+    es = elasticsearch_builder(proxies)
+    demisto.debug(f"Deleting document with ID {doc_id} in index {index}")
+    response = call_es_api(es.delete, query_params, index=index, id=doc_id)
+
+    return CommandResults(readable_output=f"Document {doc_id} was deleted from index {index}.", raw_response=response)
+
+
+def document_to_hr(document: Dict[str, Any]) -> Dict[str, Any]:
+    """Builds the human-readable row for a single document."""
+    return {
+        "ID": document.get("_id"),
+        "Index": document.get("_index"),
+        "Version": document.get("_version"),
+        "Found": document.get("found"),
+        "Source": document.get("_source"),
+    }
+
+
+def get_single_document(es: Any, index: str, doc_id: str, args: Dict[str, Any], query_params: Dict[str, str]) -> Dict[str, Any]:
+    """Retrieves one document (GET /<index>/_doc/<id>), including the arguments only this API supports."""
+    query_params = query_params | build_es_query_params(args, ("version", "version_type"), ("source_exclude_vectors",))
+
+    if "source_exclude_vectors" in query_params and ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
+        # The bundled client's get() does not declare this parameter, so the request is sent directly.
+        path = f"/{urllib.parse.quote(index, safe='')}/_doc/{urllib.parse.quote(doc_id, safe='')}"
+        params = {LEGACY_SOURCE_PARAMS.get(name, name): value for name, value in query_params.items()}
+        params["_source_exclude_vectors"] = params.pop("source_exclude_vectors")
+        return es.perform_request("GET", path, params=params, headers={"accept": "application/json"}).body
+
+    if "source_exclude_vectors" in query_params:
+        query_params["_source_exclude_vectors"] = query_params.pop("source_exclude_vectors")
+    return call_es_api(es.get, query_params, index=index, id=doc_id)
+
+
+def get_document_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    """Retrieves one document, or several documents through the multi-get API when more than one ID is provided."""
+    index = args.get("index_name", "")
+    doc_ids = [str(doc_id) for doc_id in argToList(args.get("id"))]
+    if not doc_ids:
+        raise DemistoException('The "id" argument is required.')
+    query_params = build_es_query_params(
+        args,
+        ("preference", "routing", "source", "source_excludes", "source_includes", "stored_fields"),
+        ("realtime", "refresh"),
+    )
+
+    es = elasticsearch_builder(proxies)
+    demisto.debug(f"Getting documents with IDs {doc_ids} from index {index}")
+    if len(doc_ids) == 1:
+        response = get_single_document(es, index, doc_ids[0], args, query_params)
+        documents = [response]
+    else:
+        response = call_es_api(es.mget, query_params, index=index, body={"ids": doc_ids})
+        documents = response.get("docs") or []
+
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            "Elasticsearch Documents",
+            [document_to_hr(document) for document in documents],
+            headers=["ID", "Index", "Version", "Found", "Source"],
+            removeNull=True,
+        ),
+        outputs_prefix="Elasticsearch.Document",
+        outputs=documents,
+        outputs_key_field=["_index", "_id"],
+        raw_response=response,
+    )
+
+
+def update_document_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    """Updates a document using the JSON request body stored in a War Room file (POST /<index>/_update/<id>)."""
+    index = args.get("index_name")
+    doc_id = args.get("id")
+    entry_id = args.get("entry_id")
+    if not entry_id:
+        raise DemistoException('The "entry_id" argument is required.')
+    body = get_json_body_from_entry_id(entry_id)
+    if not isinstance(body, dict):
+        raise DemistoException(f"The file for entry_id={entry_id} must contain a JSON object.")
+
+    es = elasticsearch_builder(proxies)
+    demisto.debug(f"Updating document with ID {doc_id} in index {index}")
+    response = call_es_api(es.update, {}, index=index, id=doc_id, body=body)
+
+    return CommandResults(readable_output=f"Document {doc_id} in index {index} was updated.", raw_response=response)
 
 
 def get_indices_statistics(client):
@@ -1989,202 +2019,93 @@ def get_indices_statistics_command(args, proxies):
 """INDEX MANAGEMENT commands"""
 
 
-def create_index_command(args: Dict[str, Any], proxies) -> CommandResults:
-    """
-    Creates an Elasticsearch index (PUT /<index>).
-
-    Args:
-        args(Dict[str, Any]): the command arguments. "index" is required, while "settings", "mappings",
-            "aliases" (JSON strings) and "wait_for_active_shards" are optional.
-        proxies: the proxy settings used when building the Elasticsearch client.
-
-    Returns:
-        CommandResults: the acknowledgment details of the created index.
-
-    Raises:
-        DemistoException: if the "index" argument is missing.
-
-    API reference: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html
-    """
-    index = str(args.get("index") or "").strip()
-    if not index:
-        raise DemistoException('The "index" argument is required.')
-
-    create_body: Dict[str, Any] = {}
-    for arg_name in ("settings", "mappings", "aliases"):
-        if args.get(arg_name):
-            create_body[arg_name] = safe_load_json(args[arg_name])
-
-    es = elasticsearch_builder(proxies)
-    demisto.debug(f"Creating index {index} with body: {create_body}")
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        create_kwargs: Dict[str, Any] = {"index": index, **create_body}
-        if args.get("wait_for_active_shards"):
-            create_kwargs["wait_for_active_shards"] = args["wait_for_active_shards"]
-        resp = es.indices.create(**create_kwargs)  # pylint: disable=E1123,E1120,E1125
-    else:  # Elasticsearch version v7 or below, OpenSearch (BC)
-        # In elasticsearch lib <8 the create payload is sent as a single 'body', query params via 'params'
-        create_kwargs = {"index": index}
-        if create_body:
-            create_kwargs["body"] = create_body
-        if args.get("wait_for_active_shards"):
-            create_kwargs["params"] = {"wait_for_active_shards": args["wait_for_active_shards"]}
-        resp = es.indices.create(**create_kwargs)
-
-    demisto.debug(f"Create index response: {resp}")
-    index_context = {
-        "Name": index,
-        "Acknowledged": bool(resp.get("acknowledged")),
-        "ShardsAcknowledged": bool(resp.get("shards_acknowledged")),
-    }
-    human_readable = {
-        "Index name": index_context.get("Name"),
-        "Acknowledged": index_context.get("Acknowledged"),
-        "Shards Acknowledged": index_context.get("ShardsAcknowledged"),
-    }
-    headers = [str(k) for k in human_readable]
-    readable_output = tableToMarkdown(name="Created index", t=human_readable, removeNull=True, headers=headers)
-
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        resp = resp.body
-
-    result = CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.IndexManagement",
-        outputs=index_context,
-        raw_response=resp,
-        outputs_key_field="Name",
-    )
-    return result
-
-
-def get_index_command(args: Dict[str, Any], proxies) -> Optional[CommandResults]:
-    """
-    Returns the aliases, mappings and settings of one or more Elasticsearch indices (GET /<index>).
-
-    Args:
-        args(Dict[str, Any]): the command arguments. "index" is required and accepts a comma-separated list,
-            while "expand_wildcards", "flat_settings" and "include_defaults" are optional.
-        proxies: the proxy settings used when building the Elasticsearch client.
-
-    Returns:
-        Optional[CommandResults]: one entry per retrieved index with its aliases, mappings and settings,
-            or None when the requested index was not found.
-
-    Raises:
-        DemistoException: if the "index" argument is missing.
-
-    API reference: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html
-    """
-    index_names = [str(name).strip() for name in argToList(args.get("index")) if str(name).strip()]
+def get_index_names(args: Dict[str, Any]) -> str:
+    """Returns the "index_name" argument as a normalized comma-separated string."""
+    index_names = [name for name in (str(value).strip() for value in argToList(args.get("index_name"))) if name]
     if not index_names:
-        raise DemistoException('The "index" argument is required.')
-    index = ",".join(index_names)
+        raise DemistoException('The "index_name" argument is required.')
+    return ",".join(index_names)
 
-    get_kwargs: Dict[str, Any] = {"index": index}
-    if args.get("expand_wildcards"):
-        get_kwargs["expand_wildcards"] = args["expand_wildcards"]
-    for arg_name in ("flat_settings", "include_defaults"):
-        if args.get(arg_name) is not None and str(args[arg_name]) != "":
-            get_kwargs[arg_name] = argToBoolean(args[arg_name])
+
+def create_index_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    """Creates an Elasticsearch index (PUT /<index>)."""
+    index = str(args.get("index_name") or "").strip()
+    if not index:
+        raise DemistoException('The "index_name" argument is required.')
+
+    body = {name: parse_json_object_arg(name, args[name]) for name in ("settings", "mappings", "aliases") if args.get(name)}
+    query_params = build_es_query_params(args, ("master_timeout", "timeout", "wait_for_active_shards"))
 
     es = elasticsearch_builder(proxies)
-    demisto.debug(f"Getting index {index} with args: {get_kwargs}")
+    demisto.debug(f"Creating index {index} with body: {body}")
+    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
+        response = call_es_api(es.indices.create, query_params, index=index, **body)
+    else:  # Elasticsearch version v7 or below, OpenSearch (BC) - the payload is sent as a single 'body'
+        response = call_es_api(es.indices.create, query_params, index=index, **({"body": body} if body else {}))
+
+    human_readable = {
+        "Index": response.get("index"),
+        "Acknowledged": response.get("acknowledged"),
+        "Shards Acknowledged": response.get("shards_acknowledged"),
+    }
+    return CommandResults(
+        readable_output=tableToMarkdown("Created Index", human_readable, headers=list(human_readable), removeNull=True),
+        outputs_prefix="Elasticsearch.IndexManagement",
+        outputs=response,
+        outputs_key_field="index",
+        raw_response=response,
+    )
+
+
+def get_index_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    """Returns the aliases, mappings and settings of one or more Elasticsearch indices (GET /<index>)."""
+    index = get_index_names(args)
+    query_params = build_es_query_params(
+        args,
+        ("expand_wildcards", "features", "master_timeout"),
+        ("allow_no_indices", "flat_settings", "ignore_unavailable", "include_defaults", "local"),
+    )
+
+    es = elasticsearch_builder(proxies)
+    demisto.debug(f"Getting index {index} with args: {query_params}")
     try:
-        resp = es.indices.get(**get_kwargs)
+        response = call_es_api(es.indices.get, query_params, index=index)
     except NotFoundError:
         raise DemistoException(f'Index "{index}" was not found.')
 
-    demisto.debug(f"Get index response: {resp}")
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        resp = resp.body
-
-    indices_context: List[Dict[str, Any]] = []
-    human_readable: List[Dict[str, str]] = []
-    for name, index_data in resp.items():
-        details: Dict[str, Any] = index_data or {}
-        aliases: Dict[str, Any] = details.get("aliases") or {}
-        index_context = {
-            "Name": name,
-            "Aliases": aliases,
-            "Mappings": details.get("mappings") or {},
-            "Settings": details.get("settings") or {},
+    indices = [{"name": name, **(details or {})} for name, details in response.items()]
+    human_readable = [
+        {
+            "Name": details["name"],
+            "Aliases": ", ".join(details.get("aliases") or {}),
+            "Mappings": details.get("mappings"),
+            "Settings": details.get("settings"),
         }
-        indices_context.append(index_context)
-        human_readable.append({"Index name": name, "Aliases": ", ".join(aliases.keys())})
-
-    headers = [str(k) for k in human_readable[0]] if human_readable else []
-    readable_output = tableToMarkdown(name="Indices information:", t=human_readable, removeNull=True, headers=headers)
-
-    result = CommandResults(
-        readable_output=readable_output,
+        for details in indices
+    ]
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            "Elasticsearch Indices", human_readable, headers=["Name", "Aliases", "Mappings", "Settings"], removeNull=True
+        ),
         outputs_prefix="Elasticsearch.IndexManagement",
-        outputs=indices_context,
-        raw_response=resp,
-        outputs_key_field="Name",
+        outputs=indices,
+        outputs_key_field="name",
+        raw_response=response,
     )
-    return result
 
 
-def delete_index_command(args: Dict[str, Any], proxies) -> CommandResults:
-    """
-    Deletes one or more Elasticsearch indices (DELETE /<index>).
-
-    Args:
-        args(Dict[str, Any]): the command arguments. "index" is required and accepts a comma-separated list,
-            while "ignore_unavailable", "allow_no_indices", "expand_wildcards", "master_timeout" and
-            "timeout" are optional.
-        proxies: the proxy settings used when building the Elasticsearch client.
-
-    Returns:
-        CommandResults: the acknowledgment details of the deleted index.
-
-    Raises:
-        DemistoException: if the "index" argument is missing.
-
-    API reference: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-delete-index.html
-    """
-    index_names = [str(name).strip() for name in argToList(args.get("index")) if str(name).strip()]
-    if not index_names:
-        raise DemistoException('The "index" argument is required.')
-
-    delete_kwargs: Dict[str, Any] = {"index": ",".join(index_names)}
-    if args.get("expand_wildcards"):
-        delete_kwargs["expand_wildcards"] = args["expand_wildcards"]
-    for arg_name in ("master_timeout", "timeout"):
-        if args.get(arg_name):
-            delete_kwargs[arg_name] = args[arg_name]
-    for arg_name in ("ignore_unavailable", "allow_no_indices"):
-        if args.get(arg_name) is not None and str(args[arg_name]) != "":
-            delete_kwargs[arg_name] = argToBoolean(args[arg_name])
+def delete_index_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    """Deletes one or more Elasticsearch indices (DELETE /<index>)."""
+    index = get_index_names(args)
+    query_params = build_es_query_params(
+        args, ("expand_wildcards", "master_timeout", "timeout"), ("allow_no_indices", "ignore_unavailable")
+    )
 
     es = elasticsearch_builder(proxies)
-    demisto.debug(f"Deleting index {delete_kwargs['index']} with args: {delete_kwargs}")
-    resp = es.indices.delete(**delete_kwargs)
+    demisto.debug(f"Deleting index {index} with args: {query_params}")
+    response = call_es_api(es.indices.delete, query_params, index=index)
 
-    demisto.debug(f"Delete index response: {resp}")
-    index_context = {
-        "Name": delete_kwargs["index"],
-        "Acknowledged": bool(resp.get("acknowledged")),
-    }
-    human_readable = {
-        "Index name": index_context.get("Name"),
-        "Acknowledged": index_context.get("Acknowledged"),
-    }
-    headers = [str(k) for k in human_readable]
-    readable_output = tableToMarkdown(name="Deleted index", t=human_readable, removeNull=True, headers=headers)
-
-    if ELASTIC_SEARCH_CLIENT in [ELASTICSEARCH_V9, ELASTICSEARCH_V8]:
-        resp = resp.body
-
-    result = CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.IndexManagement",
-        outputs=index_context,
-        raw_response=resp,
-        outputs_key_field="Name",
-    )
-    return result
+    return CommandResults(readable_output=f"Index {index} was deleted.", raw_response=response)
 
 
 """KIBANA CASE MANAGEMENT COMMANDS (es-kibana-case-*)"""
@@ -2577,13 +2498,11 @@ def es_kibana_case_comment_delete_command(args: Dict[str, Any], proxies) -> Comm
 
     if comment_id:
         kibana_http_request("DELETE", f"/api/cases/{case_id}/comments/{comment_id}", space_id=space_id, proxies=proxies)
-        return CommandResults(
-            readable_output=f"The comment or alert {comment_id} for the case {case_id} has been successfully deleted."
-        )
+        return CommandResults(readable_output=f"Comment {comment_id} was deleted from case {case_id}.")
 
     kibana_http_request("DELETE", f"/api/cases/{case_id}/comments", space_id=space_id, proxies=proxies)
 
-    return CommandResults(readable_output=f"The comments and alerts for the case {case_id} have been successfully deleted.")
+    return CommandResults(readable_output=f"All comments and alerts were deleted from case {case_id}.")
 
 
 def es_kibana_case_file_attach_command(args: Dict[str, Any], proxies) -> CommandResults:
@@ -2650,119 +2569,129 @@ def es_kibana_case_file_attach_command(args: Dict[str, Any], proxies) -> Command
     )
 
 
+CONNECTOR_IDENTITY_ARG_MAP = {"connector_id": "id", "connector_name": "name", "connector_type": "type"}
+MAX_WORKFLOW_TAGS = 100
+
+
+def build_case_settings_connector(args: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    Builds the connector object of a case settings request, or None when no connector argument is supplied.
+
+    Raises:
+        DemistoException: If only some of the connector ID, name and type are supplied.
+    """
+    connector = {field: args.get(arg_name) for arg_name, field in CONNECTOR_IDENTITY_ARG_MAP.items() if args.get(arg_name)}
+    if not connector and not args.get("connector_fields"):
+        return None
+    if len(connector) != len(CONNECTOR_IDENTITY_ARG_MAP):
+        raise DemistoException('The "connector_id", "connector_name" and "connector_type" arguments must be provided together.')
+
+    connector_fields = args.get("connector_fields")
+    connector["fields"] = parse_json_object_arg("connector_fields", connector_fields) if connector_fields else None
+    return connector
+
+
 def build_case_settings_body(args: Dict[str, Any]) -> Dict[str, Any]:
-    body = args.get("body")
-    if body is not None:
-        return safe_load_json(body)
-
-    body = {}
-    if args.get("closure_type") is not None:
+    """Builds the request body fields shared by the case settings create and update commands."""
+    body: Dict[str, Any] = {}
+    if args.get("closure_type"):
         body["closure_type"] = args["closure_type"]
-
-    connector: Dict[str, Any] = {}
-    connector_field_map = {"connector_id": "id", "connector_name": "name", "connector_type": "type"}
-    for arg_name, field_name in connector_field_map.items():
-        if args.get(arg_name) is not None:
-            connector[field_name] = args[arg_name]
-    if args.get("connector_fields") is not None:
-        connector_fields = args["connector_fields"]
-        connector["fields"] = json.loads(connector_fields) if isinstance(connector_fields, str) else connector_fields
-    elif connector:
-        connector["fields"] = None
-    if connector:
+    if connector := build_case_settings_connector(args):
         body["connector"] = connector
-
-    if args.get("custom_fields") is not None:
-        custom_fields = args["custom_fields"]
-        body["customFields"] = json.loads(custom_fields) if isinstance(custom_fields, str) else custom_fields
-
-    if args.get("extract_observables") is not None:
-        body["extractObservables"] = args["extract_observables"]
-
+    if args.get("extract_observables"):
+        body["extractObservables"] = argToBoolean(args["extract_observables"])
+    if workflow_tags := argToList(args.get("workflow_tags")):
+        if len(workflow_tags) > MAX_WORKFLOW_TAGS:
+            raise DemistoException(f'The "workflow_tags" argument supports up to {MAX_WORKFLOW_TAGS} tags.')
+        body["workflowTags"] = workflow_tags
     return body
 
 
-def build_case_settings_hr(response: Any) -> Dict[str, Any]:
-    """Builds the human-readable rows for a Kibana case settings response."""
-    if not isinstance(response, dict):
-        response = {}
-    custom_fields = response.get("customFields")
-    custom_field_keys = None
-    if isinstance(custom_fields, list):
-        custom_field_keys = ", ".join(str(field.get("key")) for field in custom_fields if isinstance(field, dict))
+def case_settings_to_hr(settings: Dict[str, Any]) -> Dict[str, Any]:
+    """Builds the human-readable row for a Kibana case settings object."""
     return {
-        "ID": response.get("id"),
-        "Closure type": response.get("closure_type"),
-        "Connector": get_value_by_dot_notation(response, "connector.name"),
-        "Connector type": get_value_by_dot_notation(response, "connector.type"),
-        "Custom fields": custom_field_keys,
-        "Created at": response.get("created_at"),
+        "ID": settings.get("id"),
+        "Owner": settings.get("owner"),
+        "Version": settings.get("version"),
+        "Closure Type": settings.get("closure_type"),
+        "Connector Name": get_value_by_dot_notation(settings, "connector.name"),
+        "Connector Type": get_value_by_dot_notation(settings, "connector.type"),
+        "Extract Observables": settings.get("extractObservables"),
+        "Workflow Tags": settings.get("workflowTags"),
+        "Updated At": settings.get("updated_at"),
     }
 
 
-def es_kibana_case_settings_create_command(args: Dict[str, Any], proxies) -> CommandResults:
-    space_id = args.get("space_id")
-    body = build_case_settings_body(args)
-    if "owner" not in body:
-        if args.get("owner") is not None:
-            body["owner"] = args["owner"]
-        else:
-            raise DemistoException("The owner argument must be provided")
-
-    response = kibana_http_request("POST", "/api/cases/configure", space_id=space_id, json_data=body, proxies=proxies)
-
-    hr = build_case_settings_hr(response)
-    readable_output = tableToMarkdown("Kibana Case Settings", hr, removeNull=True, headers=list(hr.keys()))
+def build_case_settings_results(title: str, response: Any) -> CommandResults:
+    """Builds the command results shared by the case settings commands."""
+    settings = response if isinstance(response, list) else [response] if response else []
+    hr_rows = [case_settings_to_hr(item) for item in settings]
     return CommandResults(
-        readable_output=readable_output,
+        readable_output=tableToMarkdown(title, hr_rows, removeNull=True, headers=list(hr_rows[0]) if hr_rows else None),
         outputs_prefix="Elasticsearch.Kibana.CaseSettings",
         outputs=response,
+        outputs_key_field="id",
         raw_response=response,
     )
 
 
+def es_kibana_case_settings_list_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    params = {"owner": argToList(args["owner"])} if args.get("owner") else {}
+    response = kibana_http_request("GET", "/api/cases/configure", space_id=args.get("space_id"), params=params, proxies=proxies)
+    return build_case_settings_results("Kibana Case Settings", response)
+
+
+def es_kibana_case_settings_create_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    for arg_name in ("owner", "closure_type", "connector_id", "connector_name", "connector_type"):
+        if not args.get(arg_name):
+            raise DemistoException(f'The "{arg_name}" argument is required.')
+    body = {"owner": args["owner"], **build_case_settings_body(args)}
+
+    response = kibana_http_request("POST", "/api/cases/configure", space_id=args.get("space_id"), json_data=body, proxies=proxies)
+    return build_case_settings_results("Kibana Case Settings Created", response)
+
+
 def case_activity_to_hr(action: Dict[str, Any]) -> Dict[str, Any]:
+    """Builds the human-readable row for a single Kibana case activity."""
     return {
         "ID": action.get("id"),
         "Type": action.get("type"),
-        "User": get_value_by_dot_notation(action, "created_by.username"),
         "Action": action.get("action"),
-        "Created at": action.get("created_at"),
+        "Comment ID": action.get("comment_id"),
+        "Created By": get_value_by_dot_notation(action, "created_by.username"),
+        "Created At": action.get("created_at"),
     }
 
 
-def es_kibana_case_activity_find_command(args: Dict[str, Any], proxies) -> CommandResults:
+def build_case_paging_params(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Maps the paging arguments to the query parameters of the Kibana case "find" APIs."""
+    param_arg_map = {"page": "page", "size": "perPage", "sort_order": "sortOrder"}
+    return {param_name: args[arg_name] for arg_name, param_name in param_arg_map.items() if args.get(arg_name)}
+
+
+def es_kibana_case_activity_list_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
     case_id = args.get("case_id")
     if not case_id:
         raise DemistoException('The "case_id" argument is required.')
-    space_id = args.get("space_id")
 
-    params: Dict[str, Any] = {}
-    param_arg_map = {
-        "page": "page",
-        "sort_order": "sortOrder",
-        "types": "types",
-        "size": "perPage",
-    }
-    for arg_name, param_name in param_arg_map.items():
-        if args.get(arg_name) is not None:
-            params[param_name] = args[arg_name]
+    params = build_case_paging_params(args)
+    if types := argToList(args.get("types")):
+        params["types"] = types
 
     response = kibana_http_request(
-        "GET", f"/api/cases/{case_id}/user_actions/_find", space_id=space_id, params=params, proxies=proxies
+        "GET", f"/api/cases/{case_id}/user_actions/_find", space_id=args.get("space_id"), params=params, proxies=proxies
     )
-    user_actions = response.get("userActions", []) if isinstance(response, dict) else response
+    user_actions = response.get("userActions") or []
 
     hr_rows = [case_activity_to_hr(action) for action in user_actions]
-    readable_output = tableToMarkdown(
-        f"Kibana Case Activity for Case {case_id}",
-        hr_rows,
-        removeNull=True,
-        headers=list(hr_rows[0].keys()) if hr_rows else None,
-    )
     return CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Kibana.CaseActivity",
+        readable_output=tableToMarkdown(
+            f"Kibana Case Activity for Case {case_id}",
+            hr_rows,
+            removeNull=True,
+            headers=list(hr_rows[0]) if hr_rows else None,
+        ),
+        outputs_prefix="Elasticsearch.Kibana.Case.Activity",
         outputs=user_actions,
         outputs_key_field="id",
         raw_response=response,
@@ -2774,188 +2703,153 @@ def case_comment_to_hr(comment: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "ID": comment.get("id"),
         "Type": comment.get("type"),
-        "Comment": comment.get("comment") or comment.get("summary"),
-        "Created by": get_value_by_dot_notation(comment, "created_by.username"),
-        "Created at": comment.get("created_at"),
-        "Updated at": comment.get("updated_at"),
+        "Comment": comment.get("comment"),
+        "Created By": get_value_by_dot_notation(comment, "created_by.username"),
+        "Created At": comment.get("created_at"),
+        "Updated At": comment.get("updated_at"),
     }
 
 
-def es_kibana_case_comment_find_command(args: Dict[str, Any], proxies) -> CommandResults:
+def es_kibana_case_comment_list_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    """Lists the comments and alerts of a case, or returns a single one when "comment_id" is provided."""
     case_id = args.get("case_id")
     if not case_id:
         raise DemistoException('The "case_id" argument is required.')
     space_id = args.get("space_id")
 
-    params: Dict[str, Any] = {}
-    param_arg_map = {
-        "sort_order": "sortOrder",
-        "page": "page",
-        "size": "perPage",
-    }
-    for arg_name, param_name in param_arg_map.items():
-        if args.get(arg_name) is not None:
-            params[param_name] = args[arg_name]
-
-    response = kibana_http_request(
-        "GET", f"/api/cases/{case_id}/comments/_find", space_id=space_id, params=params, proxies=proxies
-    )
-    comments = response.get("comments", []) if isinstance(response, dict) else response
+    if comment_id := args.get("comment_id"):
+        response = kibana_http_request(
+            "GET", f"/api/cases/{case_id}/comments/{comment_id}", space_id=space_id, proxies=proxies, allow_not_found=True
+        )
+        if not response:
+            return CommandResults(readable_output=f"No comment or alert {comment_id} was found for the case {case_id}.")
+        comments = [response]
+    else:
+        response = kibana_http_request(
+            "GET",
+            f"/api/cases/{case_id}/comments/_find",
+            space_id=space_id,
+            params=build_case_paging_params(args),
+            proxies=proxies,
+        )
+        comments = response.get("comments") or []
 
     hr_rows = [case_comment_to_hr(comment) for comment in comments]
-    readable_output = tableToMarkdown(
-        f"Kibana Case Comments for Case {case_id}",
-        hr_rows,
-        removeNull=True,
-        headers=list(hr_rows[0].keys()) if hr_rows else None,
-    )
     return CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Kibana.CaseComment",
+        readable_output=tableToMarkdown(
+            f"Kibana Case Comments for Case {case_id}",
+            hr_rows,
+            removeNull=True,
+            headers=list(hr_rows[0]) if hr_rows else None,
+        ),
+        outputs_prefix="Elasticsearch.Kibana.Case.Comment",
         outputs=comments,
         outputs_key_field="id",
         raw_response=response,
     )
 
 
-def es_kibana_case_comment_get_command(args: Dict[str, Any], proxies) -> CommandResults:
-    case_id = args.get("case_id")
-    if not case_id:
-        raise DemistoException('The "case_id" argument is required.')
-    comment_id = args.get("comment_id")
-    if not comment_id:
-        raise DemistoException('The "comment_id" argument is required.')
-    space_id = args.get("space_id")
-
-    response = kibana_http_request(
-        "GET",
-        f"/api/cases/{case_id}/comments/{comment_id}",
-        space_id=space_id,
-        proxies=proxies,
-        allow_not_found=True,
-    )
-    if not response:
-        return CommandResults(readable_output=f"No comment or alert {comment_id} was found for the case {case_id}.")
-
-    hr = case_comment_to_hr(response)
-    readable_output = tableToMarkdown(f"Kibana Case Comment {comment_id}", hr, removeNull=True, headers=list(hr.keys()))
-    return CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Kibana.CaseComment",
-        outputs=response,
-        outputs_key_field="id",
-        raw_response=response,
-    )
-
-
-def case_connector_to_hr(connector: Dict[str, Any]) -> Dict[str, Any]:
-    """Builds the human-readable row for a single Kibana case connector."""
-    return {
-        "ID": connector.get("id"),
-        "Name": connector.get("name"),
-        "Type": connector.get("actionTypeId"),
-        "Reference count": connector.get("referencedByCount"),
-    }
-
-
-def es_kibana_case_connectors_find_command(args: Dict[str, Any], proxies) -> CommandResults:
-    space_id = args.get("space_id")
-
-    response = kibana_http_request("GET", "/api/cases/configure/connectors/_find", space_id=space_id, proxies=proxies)
+def es_kibana_case_connector_list_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    response = kibana_http_request("GET", "/api/cases/configure/connectors/_find", space_id=args.get("space_id"), proxies=proxies)
     connectors = response if isinstance(response, list) else []
 
-    hr_rows = [case_connector_to_hr(connector) for connector in connectors]
-    readable_output = tableToMarkdown(
-        "Kibana Case Connectors",
-        hr_rows,
-        removeNull=True,
-        headers=list(hr_rows[0].keys()) if hr_rows else None,
-    )
+    hr_rows = [
+        {
+            "ID": connector.get("id"),
+            "Name": connector.get("name"),
+            "Type": connector.get("actionTypeId"),
+            "Deprecated": connector.get("isDeprecated"),
+            "Referenced By Count": connector.get("referencedByCount"),
+        }
+        for connector in connectors
+    ]
     return CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Kibana.CaseConnector",
+        readable_output=tableToMarkdown(
+            "Kibana Case Connectors", hr_rows, removeNull=True, headers=list(hr_rows[0]) if hr_rows else None
+        ),
+        outputs_prefix="Elasticsearch.Kibana.Case.Connector",
         outputs=connectors,
         outputs_key_field="id",
         raw_response=response,
     )
 
 
-def es_kibana_case_creators_get_command(args: Dict[str, Any], proxies) -> CommandResults:
-    space_id = args.get("space_id")
-    params: Dict[str, Any] = {}
-    if args.get("owner") is not None:
-        params["owner"] = args["owner"]
-    response = kibana_http_request("GET", "/api/cases/reporters", space_id=space_id, params=params, proxies=proxies)
+def es_kibana_case_creator_list_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    params = {"owner": argToList(args["owner"])} if args.get("owner") else {}
+    # This endpoint has no space-scoped path, so the configured space must not be applied either.
+    response = kibana_http_request("GET", "/api/cases/reporters", params=params, proxies=proxies, use_default_space=False)
     creators = response if isinstance(response, list) else []
 
-    hr_rows = [{"name": creator.get("username", None)} for creator in creators]
-    readable_output = tableToMarkdown(
-        "Kibana Case Creators",
-        hr_rows,
-        removeNull=True,
-        headers=list(hr_rows[0].keys()) if hr_rows else None,
-    )
+    hr_rows = [
+        {
+            "Username": creator.get("username"),
+            "Full Name": creator.get("full_name"),
+            "Email": creator.get("email"),
+            "Profile UID": creator.get("profile_uid"),
+        }
+        for creator in creators
+    ]
     return CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Kibana.CaseCreators",
+        readable_output=tableToMarkdown(
+            "Kibana Case Creators", hr_rows, removeNull=True, headers=list(hr_rows[0]) if hr_rows else None
+        ),
+        outputs_prefix="Elasticsearch.Kibana.Case.Creator",
         outputs=creators,
+        outputs_key_field="username",
         raw_response=response,
     )
 
 
-def es_kibana_case_by_alert_get_command(args: Dict[str, Any], proxies) -> CommandResults:
+def es_kibana_alert_case_list_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
     alert_id = args.get("alert_id")
     if not alert_id:
         raise DemistoException('The "alert_id" argument is required.')
-    space_id = args.get("space_id")
-    params: Dict[str, Any] = {}
-    if args.get("owner") is not None:
-        params["owner"] = args["owner"]
+    params = {"owner": argToList(args["owner"])} if args.get("owner") else {}
 
     response = kibana_http_request(
-        "GET", f"/api/cases/alerts/{alert_id}", space_id=space_id, params=params, proxies=proxies, allow_not_found=True
+        "GET",
+        f"/api/cases/alerts/{alert_id}",
+        space_id=args.get("space_id"),
+        params=params,
+        proxies=proxies,
+        allow_not_found=True,
     )
-    cases = [response] if isinstance(response, dict) else response if isinstance(response, list) else []
-    if not cases:
+    if not response:
         return CommandResults(readable_output=f"No cases were found for the alert {alert_id}.")
+    cases = [{**case, "alert_id": alert_id} for case in response]
 
-    hr_rows = [case_to_hr(case) for case in cases]
-    readable_output = tableToMarkdown(
-        f"Cases for Alert {alert_id}", hr_rows, removeNull=True, headers=list(hr_rows[0].keys()) if hr_rows else None
-    )
+    hr_rows = [
+        {
+            "Case ID": case.get("id"),
+            "Title": case.get("title"),
+            "Status": case.get("status"),
+            "Created At": case.get("createdAt"),
+            "Total Alerts": get_value_by_dot_notation(case, "totals.alerts"),
+            "Total Comments": get_value_by_dot_notation(case, "totals.userComments"),
+        }
+        for case in cases
+    ]
     return CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Kibana.Cases",
+        readable_output=tableToMarkdown(f"Cases for Alert {alert_id}", hr_rows, removeNull=True, headers=list(hr_rows[0])),
+        outputs_prefix="Elasticsearch.Kibana.AlertCase",
         outputs=cases,
-        outputs_key_field="id",
+        outputs_key_field=["id", "alert_id"],
         raw_response=response,
     )
 
 
-def es_kibana_case_settings_update_command(args: Dict[str, Any], proxies) -> CommandResults:
+def es_kibana_case_settings_update_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
     configuration_id = args.get("configuration_id")
     if not configuration_id:
         raise DemistoException('The "configuration_id" argument is required.')
-    space_id = args.get("space_id")
-    body = build_case_settings_body(args)
-    if "version" not in body:
-        if args.get("version") is not None:
-            body["version"] = args["version"]
-        else:
-            raise DemistoException("The version argument must be provided")
+    if not args.get("version"):
+        raise DemistoException('The "version" argument is required.')
+    body = {"version": args["version"], **build_case_settings_body(args)}
 
     response = kibana_http_request(
-        "PATCH", f"/api/cases/configure/{configuration_id}", space_id=space_id, json_data=body, proxies=proxies
+        "PATCH", f"/api/cases/configure/{configuration_id}", space_id=args.get("space_id"), json_data=body, proxies=proxies
     )
-
-    hr = build_case_settings_hr(response)
-    readable_output = tableToMarkdown("Kibana Case Settings Updated", hr, removeNull=True, headers=list(hr.keys()))
-    return CommandResults(
-        readable_output=readable_output,
-        outputs_prefix="Elasticsearch.Kibana.CaseSettings",
-        outputs=response,
-        raw_response=response,
-    )
+    return build_case_settings_results("Kibana Case Settings Updated", response)
 
 
 """KIBANA ALERTING / RULES FRAMEWORK COMMANDS (es-kibana-alerting-*, es-kibana-rule-*, es-kibana-detection-*)"""
@@ -3242,37 +3136,23 @@ def es_kibana_detection_alert_status_set_command(args: Dict[str, Any], proxies) 
     )
 
 
-"""Kibana INDEX commands"""
+"""KIBANA ALERTS INDEX COMMANDS (es-kibana-alerts-index-*)"""
 
 
-def es_kibana_alerts_index_create_command(args: Dict[str, Any], proxies) -> CommandResults:
-    space_id = args.get("space_id")
+def es_kibana_alerts_index_get_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
+    response = kibana_http_request("GET", "/api/detection_engine/index", space_id=args.get("space_id"), proxies=proxies)
 
-    response = kibana_http_request("POST", "/api/detection_engine/index", space_id=space_id, proxies=proxies)
-    result = "Creation acknowledged" if isinstance(response, dict) and response.get("acknowledged") else "Creation NOT acknowledged"
-
-    return CommandResults(readable_output=result, raw_response=response)
-
-
-def es_kibana_get_all_indices_command(args: Dict[str, Any], proxies) -> CommandResults:
-    space_id = args.get("space_id")
-
-    response = kibana_http_request("GET", "/api/detection_engine/index", space_id=space_id, proxies=proxies)
-
+    human_readable = {
+        "Name": response.get("name"),
+        "Index Mapping Outdated": response.get("index_mapping_outdated"),
+    }
     return CommandResults(
-        outputs_prefix="Elasticsearch.Kibana.Index",
+        readable_output=tableToMarkdown("Kibana Alerts Index", human_readable, headers=list(human_readable), removeNull=True),
+        outputs_prefix="Elasticsearch.Kibana.AlertsIndex",
         outputs=response,
+        outputs_key_field="name",
         raw_response=response,
     )
-
-
-def es_kibana_alerts_index_delete_command(args: Dict[str, Any], proxies) -> CommandResults:
-    space_id = args.get("space_id")
-
-    response = kibana_http_request("DELETE", "/api/detection_engine/index", space_id=space_id, proxies=proxies)
-    result = "Deletion acknowledged" if isinstance(response, dict) and response.get("acknowledged") else "Deletion NOT acknowledged"
-
-    return CommandResults(readable_output=result, raw_response=response)
 
 
 """SHARED EXCEPTION ENTRY HELPERS (used by endpoint exception list items and exception list items)"""
@@ -3997,25 +3877,19 @@ def es_kibana_value_lists_list_command(args: Dict[str, Any], proxies) -> Command
     )
 
 
-def es_kibana_value_list_delete_command(args: Dict[str, Any], proxies) -> CommandResults:
-    space_id = args.get("space_id")
-
-    params: Dict[str, Any] = {}
-    param_arg_map = {
-        "value_list_id": "id",
-        "delete_references": "deleteReferences",
-        "ignore_references": "ignoreReferences",
-    }
-    for arg_name, param_name in param_arg_map.items():
-        if args.get(arg_name) is not None:
-            params[param_name] = args[arg_name]
+def es_kibana_value_list_delete_command(args: Dict[str, Any], proxies: Any) -> CommandResults:
     value_list_id = args.get("value_list_id")
     if not value_list_id:
         raise DemistoException('The "value_list_id" argument is required.')
 
-    kibana_http_request("DELETE", "/api/lists", space_id=space_id, params=params, proxies=proxies)
+    params = {"id": value_list_id}
+    for arg_name, param_name in {"delete_references": "deleteReferences", "ignore_references": "ignoreReferences"}.items():
+        if args.get(arg_name):
+            params[param_name] = str(argToBoolean(args[arg_name])).lower()
 
-    return CommandResults(readable_output=f"The value list item {params['id']} has been successfully deleted.")
+    kibana_http_request("DELETE", "/api/lists", space_id=args.get("space_id"), params=params, proxies=proxies)
+
+    return CommandResults(readable_output=f"Value list {value_list_id} was deleted.")
 
 
 def es_kibana_value_list_item_get_command(args: Dict[str, Any], proxies) -> CommandResults:
@@ -5124,13 +4998,11 @@ def main():  # pragma: no cover
             return_results(search_esql_command(args, proxies))
         elif demisto.command() == "es-index":
             return_results(index_document_command(args, proxies))
-        elif demisto.command() == "es-delete":
+        elif demisto.command() == "es-document-delete":
             return_results(delete_document_command(args, proxies))
-        elif demisto.command() == "es-get":
+        elif demisto.command() == "es-document-get":
             return_results(get_document_command(args, proxies))
-        elif demisto.command() == "es-get-multiple":
-            return_results(get_multiple_documents_command(args, proxies))
-        elif demisto.command() == "es-update":
+        elif demisto.command() == "es-document-update":
             return_results(update_document_command(args, proxies))
         elif demisto.command() == "es-integration-health-check":
             return_results(integration_health_check(proxies))
@@ -5160,20 +5032,20 @@ def main():  # pragma: no cover
             return_results(es_kibana_case_comment_delete_command(args, proxies))
         elif demisto.command() == "es-kibana-case-file-attach":
             return_results(es_kibana_case_file_attach_command(args, proxies))
+        elif demisto.command() == "es-kibana-case-settings-list":
+            return_results(es_kibana_case_settings_list_command(args, proxies))
         elif demisto.command() == "es-kibana-case-settings-create":
             return_results(es_kibana_case_settings_create_command(args, proxies))
-        elif demisto.command() == "es-kibana-case-activity-find":
-            return_results(es_kibana_case_activity_find_command(args, proxies))
-        elif demisto.command() == "es-kibana-case-comment-find":
-            return_results(es_kibana_case_comment_find_command(args, proxies))
-        elif demisto.command() == "es-kibana-case-comment-get":
-            return_results(es_kibana_case_comment_get_command(args, proxies))
-        elif demisto.command() == "es-kibana-case-connectors-find":
-            return_results(es_kibana_case_connectors_find_command(args, proxies))
-        elif demisto.command() == "es-kibana-case-creators-get":
-            return_results(es_kibana_case_creators_get_command(args, proxies))
-        elif demisto.command() == "es-kibana-case-by-alert-get":
-            return_results(es_kibana_case_by_alert_get_command(args, proxies))
+        elif demisto.command() == "es-kibana-case-activity-list":
+            return_results(es_kibana_case_activity_list_command(args, proxies))
+        elif demisto.command() == "es-kibana-case-comment-list":
+            return_results(es_kibana_case_comment_list_command(args, proxies))
+        elif demisto.command() == "es-kibana-case-connector-list":
+            return_results(es_kibana_case_connector_list_command(args, proxies))
+        elif demisto.command() == "es-kibana-case-creator-list":
+            return_results(es_kibana_case_creator_list_command(args, proxies))
+        elif demisto.command() == "es-kibana-alert-case-list":
+            return_results(es_kibana_alert_case_list_command(args, proxies))
         elif demisto.command() == "es-kibana-case-settings-update":
             return_results(es_kibana_case_settings_update_command(args, proxies))
         elif demisto.command() == "es-kibana-alerting-health-get":
@@ -5194,12 +5066,8 @@ def main():  # pragma: no cover
             return_results(es_kibana_rule_alert_unmute_command(args, proxies))
         elif demisto.command() == "es-kibana-detection-alert-status-set":
             return_results(es_kibana_detection_alert_status_set_command(args, proxies))
-        elif demisto.command() == "es-kibana-alerts-index-create":
-            return_results(es_kibana_alerts_index_create_command(args, proxies))
         elif demisto.command() == "es-kibana-alerts-index-get":
-            return_results(es_kibana_get_all_indices_command(args, proxies))
-        elif demisto.command() == "es-kibana-alerts-index-delete":
-            return_results(es_kibana_alerts_index_delete_command(args, proxies))
+            return_results(es_kibana_alerts_index_get_command(args, proxies))
         elif demisto.command() == "es-kibana-endpoint-execute-command":
             return_results(es_kibana_endpoint_execute_command(args, proxies))
         elif demisto.command() == "es-kibana-endpoint-action-details":

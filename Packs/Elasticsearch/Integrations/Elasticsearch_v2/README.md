@@ -318,6 +318,142 @@ Indexes a document into an Elasticsearch index.
 >|---|---|---|---|
 >| 1234 | test-xsoar | 1 | created |
 
+### es-document-get
+
+***
+Retrieves one or more documents from an Elasticsearch index.
+
+#### Base Command
+
+`es-document-get`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| index_name | The name of the index that contains the documents. | Required |
+| id | A comma-separated list of document IDs to retrieve. | Required |
+| preference | The node or shard on which to perform the operation. Random by default. | Optional |
+| realtime | Whether the request is real-time as opposed to near-real-time. Default is true. Possible values are: true, false. | Optional |
+| refresh | Whether to refresh the relevant shards before retrieving the documents. Default is false. Possible values are: true, false. | Optional |
+| routing | The custom value used to route the operation to a specific shard. | Optional |
+| source | Whether to return the document source (true or false), or a comma-separated list of source fields to return. | Optional |
+| source_excludes | A comma-separated list of source fields to exclude from the response. | Optional |
+| source_exclude_vectors | Whether to exclude vector fields from the source. Default is false. Applies only when a single ID is provided. Requires Elasticsearch 9.2 or later. Possible values are: true, false. | Optional |
+| source_includes | A comma-separated list of source fields to include in the response. | Optional |
+| stored_fields | A comma-separated list of stored fields to return. | Optional |
+| version | The expected document version. The request fails if it does not match the current version. Applies only when a single ID is provided. | Optional |
+| version_type | The version type. Applies only when a single ID is provided. Possible values are: internal, external, external_gte. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Document._id | String | The document ID. |
+| Elasticsearch.Document._index | String | The name of the index that contains the document. |
+| Elasticsearch.Document._version | Number | The document version. |
+| Elasticsearch.Document._seq_no | Number | The sequence number assigned to the document. |
+| Elasticsearch.Document._primary_term | Number | The primary term assigned to the document. |
+| Elasticsearch.Document.found | Boolean | Whether the document exists. |
+| Elasticsearch.Document._source | Unknown | The document content. |
+
+#### Command Example
+
+```!es-document-get index_name=test-xsoar id="1234"```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Document": {
+            "_id": "1234",
+            "_index": "test-xsoar",
+            "_version": 1,
+            "_seq_no": 0,
+            "_primary_term": 1,
+            "found": true,
+            "_source": {
+                "name": "test"
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Elasticsearch Documents
+>
+>|ID|Index|Version|Found|Source|
+>|---|---|---|---|---|
+>| 1234 | test-xsoar | 1 | true | name: test |
+
+### es-document-update
+
+***
+Updates a document in an Elasticsearch index.
+
+#### Base Command
+
+`es-document-update`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| index_name | The name of the index that contains the document. | Required |
+| id | The ID of the document to update. | Required |
+| entry_id | The War Room entry ID of a file that contains the JSON request body. For example, {"doc": {"status": "closed"}}. | Required |
+
+#### Context Output
+
+There is no context output for this command.
+
+#### Command Example
+
+```!es-document-update index_name=test-xsoar id=1234 entry_id="12@34"```
+
+#### Human Readable Output
+
+>Document 1234 in index test-xsoar was updated.
+
+### es-document-delete
+
+***
+Deletes a document from an Elasticsearch index.
+
+#### Base Command
+
+`es-document-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| index_name | The name of the index that contains the document. | Required |
+| id | The ID of the document to delete. | Required |
+| if_primary_term | Deletes the document only if it has this primary term. | Optional |
+| if_seq_no | Deletes the document only if it has this sequence number. | Optional |
+| refresh | Whether to refresh the affected shards. Use wait_for to wait for a refresh. Default is false. Possible values are: true, false, wait_for. | Optional |
+| routing | The custom value used to route the operation to a specific shard. | Optional |
+| timeout | The period to wait for active shards. Default is 1m. | Optional |
+| version | The expected document version. The request fails if it does not match the current version. | Optional |
+| version_type | The version type. Possible values are: internal, external, external_gte. | Optional |
+| wait_for_active_shards | The number of shard copies that must be active before proceeding. Can be "all" or a positive integer. Default is 1. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
+#### Command Example
+
+```!es-document-delete index_name=test-xsoar id=1234```
+
+#### Human Readable Output
+
+>Document 1234 was deleted from index test-xsoar.
+
 ### es-integration-health-check
 
 ***
@@ -361,6 +497,160 @@ Returns Elasticsearch indices statistics and information. This command is not su
 | Elasticsearch.IndexStatistics.UUID | String | The UUID of the index. |
 | Elasticsearch.IndexStatistics.DocumentsCount | Number | The number of documents that are indexed in the index. |
 | Elasticsearch.IndexStatistics.DocumentsDeleted | Number | The number of documents that were deleted from the index. |
+
+### es-index-create
+
+***
+Creates an Elasticsearch index.
+
+#### Base Command
+
+`es-index-create`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| index_name | The name of the index to create. | Required |
+| settings | The index settings as a JSON object. For example, {"number_of_shards": 1}. | Optional |
+| mappings | The index mappings as a JSON object. | Optional |
+| aliases | The index aliases as a JSON object. | Optional |
+| master_timeout | The period to wait for a connection to the master node. Default is 30s. | Optional |
+| timeout | The period to wait for a response. Default is 30s. | Optional |
+| wait_for_active_shards | The number of shard copies that must be active before proceeding. Can be "all" or a positive integer. Default is 1. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.IndexManagement.index | String | The name of the created index. |
+| Elasticsearch.IndexManagement.acknowledged | Boolean | Whether the cluster acknowledged the request. |
+| Elasticsearch.IndexManagement.shards_acknowledged | Boolean | Whether the required number of shard copies started before the timeout. |
+
+#### Command Example
+
+```!es-index-create index_name=test-xsoar settings="{\"number_of_shards\": 1}"```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "IndexManagement": {
+            "index": "test-xsoar",
+            "acknowledged": true,
+            "shards_acknowledged": true
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Created Index
+>
+>|Index|Acknowledged|Shards Acknowledged|
+>|---|---|---|
+>| test-xsoar | true | true |
+
+### es-index-get
+
+***
+Retrieves the aliases, mappings, and settings of one or more Elasticsearch indices.
+
+#### Base Command
+
+`es-index-get`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| index_name | A comma-separated list of index names. Wildcards are supported. | Required |
+| allow_no_indices | Whether to ignore wildcard expressions that match no indices instead of returning an error. Default is true. Possible values are: true, false. | Optional |
+| expand_wildcards | A comma-separated list of the index types that wildcard expressions can match. Default is open. Possible values are: all, open, closed, hidden, none. | Optional |
+| features | A comma-separated list of the index information to return. Requires Elasticsearch 8.1 or later. Possible values are: aliases, mappings, settings. | Optional |
+| flat_settings | Whether to return the settings in flat format. Default is false. Possible values are: true, false. | Optional |
+| ignore_unavailable | Whether to ignore missing indices instead of returning an error. Default is false. Possible values are: true, false. | Optional |
+| include_defaults | Whether to return all default settings. Default is false. Possible values are: true, false. | Optional |
+| local | Whether to retrieve the information from the local node only. Default is false. Possible values are: true, false. | Optional |
+| master_timeout | The period to wait for a connection to the master node. Default is 30s. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.IndexManagement.name | String | The name of the index. |
+| Elasticsearch.IndexManagement.aliases | Unknown | The aliases of the index. |
+| Elasticsearch.IndexManagement.mappings | Unknown | The mappings of the index. |
+| Elasticsearch.IndexManagement.settings | Unknown | The settings of the index. |
+
+#### Command Example
+
+```!es-index-get index_name=test-xsoar```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "IndexManagement": [
+            {
+                "name": "test-xsoar",
+                "aliases": {
+                    "test-alias": {}
+                },
+                "mappings": {},
+                "settings": {
+                    "index": {
+                        "number_of_shards": "1"
+                    }
+                }
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Elasticsearch Indices
+>
+>|Name|Aliases|Settings|
+>|---|---|---|
+>| test-xsoar | test-alias | index: {"number_of_shards": "1"} |
+
+### es-index-delete
+
+***
+Deletes one or more Elasticsearch indices.
+
+#### Base Command
+
+`es-index-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| index_name | A comma-separated list of index names to delete. | Required |
+| allow_no_indices | Whether to ignore wildcard expressions that match no indices instead of returning an error. Default is true. Possible values are: true, false. | Optional |
+| expand_wildcards | A comma-separated list of the index types that wildcard expressions can match. Default is open,closed. Possible values are: all, open, closed, hidden, none. | Optional |
+| ignore_unavailable | Whether to ignore missing indices instead of returning an error. Default is false. Possible values are: true, false. | Optional |
+| master_timeout | The period to wait for a connection to the master node. Default is 30s. | Optional |
+| timeout | The period to wait for a response. Default is 30s. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
+#### Command Example
+
+```!es-index-delete index_name=test-xsoar```
+
+#### Human Readable Output
+
+>Index test-xsoar was deleted.
 
 ### es-esql-search
 
@@ -859,6 +1149,55 @@ Set the status of one or more detection alerts.
 >|Total|Updated|
 >|---|---|
 >| 2 | 2 |
+
+### es-kibana-alerts-index-get
+
+***
+Retrieves the name and mapping status of the Elastic Security alerts index.
+
+#### Base Command
+
+`es-kibana-alerts-index-get`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.AlertsIndex.name | String | The name of the alerts index. |
+| Elasticsearch.Kibana.AlertsIndex.index_mapping_outdated | Boolean | Whether the index mapping is outdated. |
+
+#### Command Example
+
+```!es-kibana-alerts-index-get```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "AlertsIndex": {
+                "name": ".alerts-security.alerts-default",
+                "index_mapping_outdated": false
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Alerts Index
+>
+>|Name|Index Mapping Outdated|
+>|---|---|
+>| .alerts-security.alerts-default | false |
 
 ### es-kibana-endpoint-execute-command
 
@@ -1754,7 +2093,7 @@ Update a case comment or alert.
 ### es-kibana-case-comment-delete
 
 ***
-Deletes all comments and alerts from a case, or a single comment or alert when comment_id is provided.
+Deletes a single comment or alert from a case when comment_id is provided; otherwise deletes all comments and alerts from the case.
 
 #### Base Command
 
@@ -1766,7 +2105,7 @@ Deletes all comments and alerts from a case, or a single comment or alert when c
 | --- | --- | --- |
 | space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
 | case_id | The identifier for the case. To retrieve case IDs, use `es-kibana-case-list`. | Required |
-| comment_id | The identifier of the comment or alert to delete. When not provided, all comments and alerts for the case are deleted. | Optional |
+| comment_id | The identifier of the comment or alert to delete. When not provided, all comments and alerts are deleted. | Optional |
 
 #### Context Output
 
@@ -1784,7 +2123,81 @@ There is no context output for this command.
 
 #### Human Readable Output
 
->The comments and alerts for the case 1234 have been successfully deleted.
+>All comments and alerts were deleted from case 1234.
+
+### es-kibana-case-comment-list
+
+***
+Retrieves the comments and alerts of a case, or a single comment or alert when comment_id is provided.
+
+#### Base Command
+
+`es-kibana-case-comment-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+| case_id | The identifier for the case. To retrieve case IDs, use `es-kibana-case-list`. | Required |
+| comment_id | The identifier of a comment or alert. When provided, only that comment is returned and the paging arguments are ignored. | Optional |
+| page | The page number to return. Default is 1. | Optional |
+| size | The number of items to return per page. Can be an integer between 1 and 100. Default is 20. | Optional |
+| sort_order | The sort order of the results. Default is desc. Possible values are: asc, desc. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.Case.Comment.id | String | The comment or alert ID. |
+| Elasticsearch.Kibana.Case.Comment.type | String | The comment type. |
+| Elasticsearch.Kibana.Case.Comment.comment | String | The comment text. |
+| Elasticsearch.Kibana.Case.Comment.owner | String | The application that owns the case. |
+| Elasticsearch.Kibana.Case.Comment.version | String | The comment version. |
+| Elasticsearch.Kibana.Case.Comment.created_by.username | String | The user who created the comment. |
+| Elasticsearch.Kibana.Case.Comment.created_at | Date | The time the comment was created. |
+| Elasticsearch.Kibana.Case.Comment.updated_by.username | String | The user who last updated the comment. |
+| Elasticsearch.Kibana.Case.Comment.updated_at | Date | The time the comment was last updated. |
+
+#### Command Example
+
+```!es-kibana-case-comment-list case_id="1234"```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "Case": {
+                "Comment": [
+                    {
+                        "id": "5678",
+                        "type": "user",
+                        "comment": "A new comment",
+                        "owner": "cases",
+                        "version": "WzIzLDFd",
+                        "created_by": {
+                            "username": "elastic"
+                        },
+                        "created_at": "2024-01-15T10:00:00.000Z",
+                        "updated_by": null,
+                        "updated_at": null
+                    }
+                ]
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Case Comments for Case 1234
+>
+>|ID|Type|Comment|Created By|Created At|
+>|---|---|---|---|---|
+>| 5678 | user | A new comment | elastic | 2024-01-15T10:00:00.000Z |
 
 ### es-kibana-case-file-attach
 
@@ -1837,6 +2250,531 @@ Attach a file to a case.
 #### Human Readable Output
 
 >File successfully attached to case 1234.
+
+### es-kibana-case-activity-list
+
+***
+Retrieves the user activity of a case.
+
+#### Base Command
+
+`es-kibana-case-activity-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+| case_id | The identifier for the case. To retrieve case IDs, use `es-kibana-case-list`. | Required |
+| types | A comma-separated list of activity types to return. Possible values are: action, alert, assignees, attachment, bulkAttachments, comment, connector, create_case, description, pushed, settings, severity, status, tags, title, user, workflow. | Optional |
+| page | The page number to return. Default is 1. | Optional |
+| size | The number of items to return per page. Can be an integer between 1 and 100. Default is 20. | Optional |
+| sort_order | The sort order of the results. Default is desc. Possible values are: asc, desc. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.Case.Activity.id | String | The activity ID. |
+| Elasticsearch.Kibana.Case.Activity.type | String | The activity type. |
+| Elasticsearch.Kibana.Case.Activity.action | String | The action that was performed. |
+| Elasticsearch.Kibana.Case.Activity.comment_id | String | The ID of the related comment. |
+| Elasticsearch.Kibana.Case.Activity.owner | String | The application that owns the case. |
+| Elasticsearch.Kibana.Case.Activity.payload | Unknown | The details of the activity. |
+| Elasticsearch.Kibana.Case.Activity.version | String | The activity version. |
+| Elasticsearch.Kibana.Case.Activity.created_by.username | String | The user who performed the action. |
+| Elasticsearch.Kibana.Case.Activity.created_at | Date | The time the action was performed. |
+
+#### Command Example
+
+```!es-kibana-case-activity-list case_id="1234"```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "Case": {
+                "Activity": [
+                    {
+                        "id": "5678",
+                        "type": "comment",
+                        "action": "create",
+                        "comment_id": "9012",
+                        "owner": "cases",
+                        "payload": {
+                            "comment": {
+                                "comment": "A new comment",
+                                "owner": "cases",
+                                "type": "user"
+                            }
+                        },
+                        "version": "WzM1ODg4LDFa",
+                        "created_by": {
+                            "username": "elastic"
+                        },
+                        "created_at": "2024-01-15T10:00:00.000Z"
+                    }
+                ]
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Case Activity for Case 1234
+>
+>|ID|Type|Action|Comment ID|Created By|Created At|
+>|---|---|---|---|---|---|
+>| 5678 | comment | create | 9012 | elastic | 2024-01-15T10:00:00.000Z |
+
+### es-kibana-case-connector-list
+
+***
+Retrieves the connectors that are available for cases.
+
+#### Base Command
+
+`es-kibana-case-connector-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.Case.Connector.id | String | The connector ID. |
+| Elasticsearch.Kibana.Case.Connector.name | String | The connector name. |
+| Elasticsearch.Kibana.Case.Connector.actionTypeId | String | The connector type. |
+| Elasticsearch.Kibana.Case.Connector.config | Unknown | The connector configuration. |
+| Elasticsearch.Kibana.Case.Connector.isDeprecated | Boolean | Whether the connector is deprecated. |
+| Elasticsearch.Kibana.Case.Connector.isMissingSecrets | Boolean | Whether the connector is missing secrets. |
+| Elasticsearch.Kibana.Case.Connector.isPreconfigured | Boolean | Whether the connector is preconfigured. |
+| Elasticsearch.Kibana.Case.Connector.referencedByCount | Number | The number of saved objects that reference the connector. |
+
+#### Command Example
+
+```!es-kibana-case-connector-list```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "Case": {
+                "Connector": [
+                    {
+                        "id": "61787f53",
+                        "name": "my-Jira",
+                        "actionTypeId": ".jira",
+                        "config": {
+                            "projectKey": "ES"
+                        },
+                        "isDeprecated": false,
+                        "isMissingSecrets": false,
+                        "isPreconfigured": false,
+                        "referencedByCount": 0
+                    }
+                ]
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Case Connectors
+>
+>|ID|Name|Type|Deprecated|Referenced By Count|
+>|---|---|---|---|---|
+>| 61787f53 | my-Jira | .jira | false | 0 |
+
+### es-kibana-case-creator-list
+
+***
+Retrieves the users who created cases. The Space ID instance parameter does not apply to this command.
+
+#### Base Command
+
+`es-kibana-case-creator-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| owner | A comma-separated list of applications by which to filter the response. Possible values are: cases, observability, securitySolution. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.Case.Creator.username | String | The username of the case creator. |
+| Elasticsearch.Kibana.Case.Creator.full_name | String | The full name of the case creator. |
+| Elasticsearch.Kibana.Case.Creator.email | String | The email address of the case creator. |
+| Elasticsearch.Kibana.Case.Creator.profile_uid | String | The profile UID of the case creator. |
+
+#### Command Example
+
+```!es-kibana-case-creator-list owner=securitySolution```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "Case": {
+                "Creator": [
+                    {
+                        "username": "jdoe",
+                        "full_name": "Jane Doe",
+                        "email": "jdoe@example.com",
+                        "profile_uid": "u_1234"
+                    }
+                ]
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Case Creators
+>
+>|Username|Full Name|Email|Profile UID|
+>|---|---|---|---|
+>| jdoe | Jane Doe | jdoe@example.com | u_1234 |
+
+### es-kibana-alert-case-list
+
+***
+(Preview API) Retrieves the cases that are linked to an alert.
+
+#### Base Command
+
+`es-kibana-alert-case-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+| alert_id | The identifier of the alert. | Required |
+| owner | A comma-separated list of applications by which to filter the response. Possible values are: cases, observability, securitySolution. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.AlertCase.id | String | The case ID. |
+| Elasticsearch.Kibana.AlertCase.alert_id | String | The alert ID provided in the command. |
+| Elasticsearch.Kibana.AlertCase.title | String | The case title. |
+| Elasticsearch.Kibana.AlertCase.description | String | The case description. |
+| Elasticsearch.Kibana.AlertCase.status | String | The case status. |
+| Elasticsearch.Kibana.AlertCase.createdAt | Date | The time the case was created. |
+| Elasticsearch.Kibana.AlertCase.totals.alerts | Number | The number of alerts in the case. |
+| Elasticsearch.Kibana.AlertCase.totals.userComments | Number | The number of user comments in the case. |
+
+#### Command Example
+
+```!es-kibana-alert-case-list alert_id="alert-1"```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "AlertCase": [
+                {
+                    "id": "1234",
+                    "alert_id": "alert-1",
+                    "title": "security_case",
+                    "description": "Investigating suspicious activity",
+                    "status": "open",
+                    "createdAt": "2024-01-15T10:00:00.000Z",
+                    "totals": {
+                        "alerts": 1,
+                        "userComments": 0
+                    }
+                }
+            ]
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Cases for Alert alert-1
+>
+>|Case ID|Title|Status|Created At|Total Alerts|Total Comments|
+>|---|---|---|---|---|---|
+>| 1234 | security_case | open | 2024-01-15T10:00:00.000Z | 1 | 0 |
+
+### es-kibana-case-settings-list
+
+***
+Retrieves the case settings.
+
+#### Base Command
+
+`es-kibana-case-settings-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+| owner | A comma-separated list of applications by which to filter the response. Possible values are: cases, observability, securitySolution. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.CaseSettings.id | String | The identifier of the case settings. |
+| Elasticsearch.Kibana.CaseSettings.owner | String | The application that owns the case settings. |
+| Elasticsearch.Kibana.CaseSettings.version | String | The version of the case settings. |
+| Elasticsearch.Kibana.CaseSettings.closure_type | String | Whether a case is automatically closed when it is pushed to external systems. |
+| Elasticsearch.Kibana.CaseSettings.connector.id | String | The identifier of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.name | String | The name of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.type | String | The type of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.fields | Unknown | The fields of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.extractObservables | Boolean | Whether observables are automatically extracted. |
+| Elasticsearch.Kibana.CaseSettings.workflowTags | Unknown | The workflow tags. |
+| Elasticsearch.Kibana.CaseSettings.customFields | Unknown | The custom fields configuration. |
+| Elasticsearch.Kibana.CaseSettings.templates | Unknown | The case templates. |
+| Elasticsearch.Kibana.CaseSettings.mappings | Unknown | The field mappings of the connector. |
+| Elasticsearch.Kibana.CaseSettings.created_at | Date | The time the case settings were created. |
+| Elasticsearch.Kibana.CaseSettings.created_by.username | String | The user who created the case settings. |
+| Elasticsearch.Kibana.CaseSettings.updated_at | Date | The time the case settings were last updated. |
+| Elasticsearch.Kibana.CaseSettings.updated_by.username | String | The user who last updated the case settings. |
+
+#### Command Example
+
+```!es-kibana-case-settings-list owner=securitySolution```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "CaseSettings": [
+                {
+                    "id": "4a97a440",
+                    "owner": "securitySolution",
+                    "version": "WzIwNzMsMV0=",
+                    "closure_type": "close-by-user",
+                    "connector": {
+                        "id": "none",
+                        "name": "none",
+                        "type": ".none",
+                        "fields": null
+                    },
+                    "extractObservables": true,
+                    "workflowTags": [
+                        "soc-triage"
+                    ],
+                    "created_at": "2024-07-01T17:07:17.767Z",
+                    "updated_at": "2024-07-02T10:00:00.000Z"
+                }
+            ]
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Case Settings
+>
+>|ID|Owner|Version|Closure Type|Connector Name|Connector Type|Extract Observables|Workflow Tags|Updated At|
+>|---|---|---|---|---|---|---|---|---|
+>| 4a97a440 | securitySolution | WzIwNzMsMV0= | close-by-user | none | .none | true | soc-triage | 2024-07-02T10:00:00.000Z |
+
+### es-kibana-case-settings-create
+
+***
+Creates the case settings.
+
+#### Base Command
+
+`es-kibana-case-settings-create`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+| owner | The application that owns the case settings. Possible values are: cases, observability, securitySolution. | Required |
+| closure_type | Whether a case is automatically closed when it is pushed to external systems (close-by-pushing) or not (close-by-user). Possible values are: close-by-pushing, close-by-user. | Required |
+| connector_id | The identifier of the default connector. Use "none" for no default connector. To retrieve connector IDs, use `es-kibana-case-connector-list`. | Required |
+| connector_name | The name of the default connector. Use "none" for no default connector. | Required |
+| connector_type | The type of the default connector. Use ".none" for no default connector. Possible values are: .cases-webhook, .jira, .none, .resilient, .servicenow, .servicenow-sir, .swimlane. | Required |
+| connector_fields | The connector fields as a JSON object. Sent as null when not provided. | Optional |
+| extract_observables | Whether to automatically extract observables from case comments and events. Applies to Elastic Security cases only. Possible values are: true, false. | Optional |
+| workflow_tags | A comma-separated list of workflow tags. Up to 100 tags are supported. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.CaseSettings.id | String | The identifier of the case settings. |
+| Elasticsearch.Kibana.CaseSettings.owner | String | The application that owns the case settings. |
+| Elasticsearch.Kibana.CaseSettings.version | String | The version of the case settings. |
+| Elasticsearch.Kibana.CaseSettings.closure_type | String | Whether a case is automatically closed when it is pushed to external systems. |
+| Elasticsearch.Kibana.CaseSettings.connector.id | String | The identifier of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.name | String | The name of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.type | String | The type of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.fields | Unknown | The fields of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.extractObservables | Boolean | Whether observables are automatically extracted. |
+| Elasticsearch.Kibana.CaseSettings.workflowTags | Unknown | The workflow tags. |
+| Elasticsearch.Kibana.CaseSettings.customFields | Unknown | The custom fields configuration. |
+| Elasticsearch.Kibana.CaseSettings.templates | Unknown | The case templates. |
+| Elasticsearch.Kibana.CaseSettings.mappings | Unknown | The field mappings of the connector. |
+| Elasticsearch.Kibana.CaseSettings.created_at | Date | The time the case settings were created. |
+| Elasticsearch.Kibana.CaseSettings.created_by.username | String | The user who created the case settings. |
+| Elasticsearch.Kibana.CaseSettings.updated_at | Date | The time the case settings were last updated. |
+| Elasticsearch.Kibana.CaseSettings.updated_by.username | String | The user who last updated the case settings. |
+
+#### Command Example
+
+```!es-kibana-case-settings-create owner=securitySolution closure_type="close-by-user" connector_id=none connector_name=none connector_type=".none"```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "CaseSettings": {
+                "id": "4a97a440",
+                "owner": "securitySolution",
+                "version": "WzIwNzMsMV0=",
+                "closure_type": "close-by-user",
+                "connector": {
+                    "id": "none",
+                    "name": "none",
+                    "type": ".none",
+                    "fields": null
+                },
+                "extractObservables": true,
+                "workflowTags": [
+                    "soc-triage"
+                ],
+                "created_at": "2024-07-01T17:07:17.767Z",
+                "updated_at": "2024-07-02T10:00:00.000Z"
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Case Settings Created
+>
+>|ID|Owner|Version|Closure Type|Connector Name|Connector Type|Extract Observables|Workflow Tags|Updated At|
+>|---|---|---|---|---|---|---|---|---|
+>| 4a97a440 | securitySolution | WzIwNzMsMV0= | close-by-user | none | .none | true | soc-triage | 2024-07-02T10:00:00.000Z |
+
+### es-kibana-case-settings-update
+
+***
+Updates the case settings.
+
+#### Base Command
+
+`es-kibana-case-settings-update`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+| configuration_id | The identifier of the case settings. To retrieve it, use `es-kibana-case-settings-list`. | Required |
+| version | The current version of the case settings. To retrieve it, use `es-kibana-case-settings-list`. | Required |
+| closure_type | Whether a case is automatically closed when it is pushed to external systems (close-by-pushing) or not (close-by-user). Possible values are: close-by-pushing, close-by-user. | Optional |
+| connector_id | The identifier of the default connector. Use "none" for no default connector. To retrieve connector IDs, use `es-kibana-case-connector-list`. Must be provided together with the other connector ID, name, and type arguments. | Optional |
+| connector_name | The name of the default connector. Use "none" for no default connector. Must be provided together with the other connector ID, name, and type arguments. | Optional |
+| connector_type | The type of the default connector. Use ".none" for no default connector. Must be provided together with the other connector ID, name, and type arguments. Possible values are: .cases-webhook, .jira, .none, .resilient, .servicenow, .servicenow-sir, .swimlane. | Optional |
+| connector_fields | The connector fields as a JSON object. Sent as null when not provided. | Optional |
+| extract_observables | Whether to automatically extract observables from case comments and events. Applies to Elastic Security cases only. Possible values are: true, false. | Optional |
+| workflow_tags | A comma-separated list of workflow tags. Up to 100 tags are supported. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Elasticsearch.Kibana.CaseSettings.id | String | The identifier of the case settings. |
+| Elasticsearch.Kibana.CaseSettings.owner | String | The application that owns the case settings. |
+| Elasticsearch.Kibana.CaseSettings.version | String | The version of the case settings. |
+| Elasticsearch.Kibana.CaseSettings.closure_type | String | Whether a case is automatically closed when it is pushed to external systems. |
+| Elasticsearch.Kibana.CaseSettings.connector.id | String | The identifier of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.name | String | The name of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.type | String | The type of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.connector.fields | Unknown | The fields of the default connector. |
+| Elasticsearch.Kibana.CaseSettings.extractObservables | Boolean | Whether observables are automatically extracted. |
+| Elasticsearch.Kibana.CaseSettings.workflowTags | Unknown | The workflow tags. |
+| Elasticsearch.Kibana.CaseSettings.customFields | Unknown | The custom fields configuration. |
+| Elasticsearch.Kibana.CaseSettings.templates | Unknown | The case templates. |
+| Elasticsearch.Kibana.CaseSettings.mappings | Unknown | The field mappings of the connector. |
+| Elasticsearch.Kibana.CaseSettings.created_at | Date | The time the case settings were created. |
+| Elasticsearch.Kibana.CaseSettings.created_by.username | String | The user who created the case settings. |
+| Elasticsearch.Kibana.CaseSettings.updated_at | Date | The time the case settings were last updated. |
+| Elasticsearch.Kibana.CaseSettings.updated_by.username | String | The user who last updated the case settings. |
+
+#### Command Example
+
+```!es-kibana-case-settings-update configuration_id=4a97a440 version="WzIwNzMsMV0=" closure_type="close-by-user"```
+
+#### Context Example
+
+```json
+{
+    "Elasticsearch": {
+        "Kibana": {
+            "CaseSettings": {
+                "id": "4a97a440",
+                "owner": "securitySolution",
+                "version": "WzIwNzMsMV0=",
+                "closure_type": "close-by-user",
+                "connector": {
+                    "id": "none",
+                    "name": "none",
+                    "type": ".none",
+                    "fields": null
+                },
+                "extractObservables": true,
+                "workflowTags": [
+                    "soc-triage"
+                ],
+                "created_at": "2024-07-01T17:07:17.767Z",
+                "updated_at": "2024-07-02T10:00:00.000Z"
+            }
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Kibana Case Settings Updated
+>
+>|ID|Owner|Version|Closure Type|Connector Name|Connector Type|Extract Observables|Workflow Tags|Updated At|
+>|---|---|---|---|---|---|---|---|---|
+>| 4a97a440 | securitySolution | WzIwNzMsMV0= | close-by-user | none | .none | true | soc-triage | 2024-07-02T10:00:00.000Z |
 
 ### es-kibana-endpoint-exception-list-item-create
 
@@ -2630,6 +3568,36 @@ Retrieves details of a value list (the list container).
 >|---|---|---|---|
 >| 1234 | trusted-ips | List of trusted IP addresses | 2024-01-15T10:00:00.000Z |
 
+### es-kibana-value-list-delete
+
+***
+Deletes a value list and all of its items.
+
+#### Base Command
+
+`es-kibana-value-list-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
+| value_list_id | The identifier of the value list to delete. To retrieve value list IDs, use `es-kibana-value-lists-list`. | Required |
+| delete_references | Whether to delete the exception items that reference the value list. Default is false. Possible values are: true, false. | Optional |
+| ignore_references | Whether to delete the value list without checking for references to it. Default is false. Possible values are: true, false. | Optional |
+
+#### Context Output
+
+There is no context output for this command.
+
+#### Command Example
+
+```!es-kibana-value-list-delete value_list_id=1234```
+
+#### Human Readable Output
+
+>Value list 1234 was deleted.
+
 ### es-kibana-value-list-item-get
 
 ***
@@ -2939,1009 +3907,6 @@ Import value list items from a TXT or CSV file.
 >|Value list item ID|List ID|Value|Creation date|
 >|---|---|---|---|
 >| 5678 | 1234 | 10.0.0.1 | 2024-01-15T10:00:00.000Z |
-
-### es-update
-
-***
-Updates a document in an Elasticsearch index.
-
-#### Base Command
-
-`es-update`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| index_name | The name of the index in which to update. | Required |
-| id | The ID of the document to be updated. | Required |
-| body | The message body acting as the definition for the requested changes. | Required |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.UpdatedDocument.id | String | The ID of the updated document. |
-| Elasticsearch.UpdatedDocument.index | String | The name of the index from which the document was updated. |
-| Elasticsearch.UpdatedDocument.version | Number | The version number of the updated document. |
-| Elasticsearch.UpdatedDocument.result | String | The result of the update operation. |
-
-#### Command Example
-
-```!es-update index_name=test-xsoar id=1234 body="{\"doc\":{\"name\":\"new name\"}}"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "UpdatedDocument": {
-            "id": "1234",
-            "index": "test-xsoar",
-            "version": 2,
-            "result": "updated"
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Updated document
->
->|ID|Index name|Version|Result|
->|---|---|---|---|
->| 1234 | test-xsoar | 2 | updated |
-
-### es-get-multiple
-
-***
-Retrieves multiple documents from Elasticsearch.
-
-#### Base Command
-
-`es-get-multiple`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| index_name | The name of the index from which to retrieve the documents. | Optional |
-| body | The message body acting as a selector for the documents. | Required |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Documents | Unknown | The retrieved documents. |
-
-#### Command Example
-
-```!es-get-multiple index_name=test-xsoar body="{\"docs\":[{\"_id\":\"1234\"},{\"_id\":\"5678\"}]}"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Documents": {
-            "docs": [
-                {"_index": "test-xsoar", "_id": "1234", "_version": 1, "found": true, "_source": {"name": "test"}},
-                {"_index": "test-xsoar", "_id": "5678", "_version": 1, "found": true, "_source": {"name": "test2"}}
-            ]
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->Retrieved 2 documents
-
-### es-get
-
-***
-Retrieves a document from an Elasticsearch index.
-
-#### Base Command
-
-`es-get`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| index_name | The name of the index from which to retrieve the document. | Required |
-| id | The ID of the document to be retrieved. | Required |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Document.id | String | The ID of the retrieved document. |
-| Elasticsearch.Document.index | String | The name of the index from which the document was retrieved. |
-| Elasticsearch.Document.version | Number | The version number of the retrieved document. |
-| Elasticsearch.Document.found | String | Whether the requested document has been found. |
-
-#### Command Example
-
-```!es-get index_name=test-xsoar id=1234```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Document": {
-            "id": "1234",
-            "index": "test-xsoar",
-            "version": 1,
-            "found": true
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Retrieved document
->
->|ID|Index name|Version|Found|
->|---|---|---|---|
->| 1234 | test-xsoar | 1 | true |
-
-### es-delete
-
-***
-Deletes a document from an Elasticsearch index.
-
-#### Base Command
-
-`es-delete`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| index_name | The name of the index from which to delete. | Required |
-| id | The ID of the document to be deleted. | Required |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.DeletedDocument.id | String | The ID of the deleted document. |
-| Elasticsearch.DeletedDocument.index | String | The name of the index from which the document was deleted. |
-| Elasticsearch.DeletedDocument.version | Number | The version number of the deleted document. |
-| Elasticsearch.DeletedDocument.result | String | The result of the delete operation. |
-
-#### Command Example
-
-```!es-delete index_name=test-xsoar id=1234```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "DeletedDocument": {
-            "id": "1234",
-            "index": "test-xsoar",
-            "version": 3,
-            "result": "deleted"
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Deleted document
->
->|ID|Index name|Version|Result|
->|---|---|---|---|
->| 1234 | test-xsoar | 3 | deleted |
-
-### es-kibana-case-activity-find
-
-***
-Find the activity (user actions) for a case.
-
-#### Base Command
-
-`es-kibana-case-activity-find`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-| case_id | The identifier for the case. To retrieve case IDs, use `es-kibana-case-list`. | Required |
-| page | The page from which to start. ES default is 1. | Optional |
-| sort_order | The sort order for the result. ES default is desc. | Optional |
-| types | The types of user actions to return. | Optional |
-| size | Number of results to return per page. ES default is 20, maximum is 100. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.CaseActivity.id | String | The action ID. |
-| Elasticsearch.Kibana.CaseActivity.type | String | The action type. |
-| Elasticsearch.Kibana.CaseActivity.user | String | The username of the user who performed the action. |
-| Elasticsearch.Kibana.CaseActivity.action | String | A description of the action that was performed. |
-| Elasticsearch.Kibana.CaseActivity.created_at | Date | The time the action was performed. |
-
-#### Command Example
-
-```!es-kibana-case-activity-find case_id="1234"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "CaseActivity": [
-                {
-                    "id": "5678",
-                    "type": "create_case",
-                    "user": "elastic",
-                    "action": "create",
-                    "created_at": "2024-01-15T10:00:00.000Z"
-                }
-            ]
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Kibana Case Activity for Case 1234
->
->|ID|Type|User|Action|Created at|
->|---|---|---|---|---|
->| 5678 | create_case | elastic | create | 2024-01-15T10:00:00.000Z |
-
-### es-kibana-case-comment-find
-
-***
-Find the comments and alerts for a case.
-
-#### Base Command
-
-`es-kibana-case-comment-find`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-| case_id | The identifier for the case. To retrieve case IDs, use `es-kibana-case-list`. | Required |
-| sort_order | The sort order for the result. ES default is desc. | Optional |
-| page | Page number to retrieve. ES default is 1. | Optional |
-| size | Number of results to return per page. ES default is 20, maximum is 100. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.CaseComment.id | String | The comment or alert ID. |
-| Elasticsearch.Kibana.CaseComment.type | String | The comment or alert type. |
-| Elasticsearch.Kibana.CaseComment.comment | String | The comment text. |
-| Elasticsearch.Kibana.CaseComment.created_by.username | String | The username of the user who created the comment. |
-| Elasticsearch.Kibana.CaseComment.created_at | Date | The time the comment was created. |
-| Elasticsearch.Kibana.CaseComment.updated_at | Date | The time the comment was last updated. |
-
-#### Command Example
-
-```!es-kibana-case-comment-find case_id="1234"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "CaseComment": [
-                {
-                    "id": "5678",
-                    "type": "user",
-                    "comment": "A new comment",
-                    "created_by": {"username": "elastic"},
-                    "created_at": "2024-01-15T10:00:00.000Z",
-                    "updated_at": "2024-01-15T11:00:00.000Z"
-                }
-            ]
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Kibana Case Comments for Case 1234
->
->|ID|Type|Comment|Created by|Created at|Updated at|
->|---|---|---|---|---|---|
->| 5678 | user | A new comment | elastic | 2024-01-15T10:00:00.000Z | 2024-01-15T11:00:00.000Z |
-
-### es-kibana-case-comment-get
-
-***
-Get a single comment or alert for a case.
-
-#### Base Command
-
-`es-kibana-case-comment-get`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-| case_id | The identifier for the case. To retrieve case IDs, use `es-kibana-case-list`. | Required |
-| comment_id | The identifier of the comment or alert. To retrieve comment IDs, use `es-kibana-case-comment-find`. | Required |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.CaseComment.id | String | The comment or alert ID. |
-| Elasticsearch.Kibana.CaseComment.type | String | The comment or alert type. |
-| Elasticsearch.Kibana.CaseComment.comment | String | The comment text. |
-| Elasticsearch.Kibana.CaseComment.created_by.username | String | The username of the user who created the comment. |
-| Elasticsearch.Kibana.CaseComment.created_at | Date | The time the comment was created. |
-| Elasticsearch.Kibana.CaseComment.updated_at | Date | The time the comment was last updated. |
-
-#### Command Example
-
-```!es-kibana-case-comment-get case_id="1234" comment_id="5678"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "CaseComment": {
-                "id": "5678",
-                "type": "user",
-                "comment": "A new comment",
-                "created_by": {"username": "elastic"},
-                "created_at": "2024-01-15T10:00:00.000Z",
-                "updated_at": "2024-01-15T11:00:00.000Z"
-            }
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Kibana Case Comment 5678
->
->|ID|Type|Comment|Created by|Created at|Updated at|
->|---|---|---|---|---|---|
->| 5678 | user | A new comment | elastic | 2024-01-15T10:00:00.000Z | 2024-01-15T11:00:00.000Z |
-
-### es-kibana-case-connectors-find
-
-***
-Find the connectors configured for cases.
-
-#### Base Command
-
-`es-kibana-case-connectors-find`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.CaseConnector.id | String | The connector ID. |
-| Elasticsearch.Kibana.CaseConnector.name | String | The connector name. |
-| Elasticsearch.Kibana.CaseConnector.actionTypeId | String | The connector action type. |
-| Elasticsearch.Kibana.CaseConnector.referencedByCount | Date | The amount of references. |
-
-#### Command Example
-
-```!es-kibana-case-connectors-find```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "CaseConnector": [
-                {
-                    "id": "1234",
-                    "name": "my-Jira",
-                    "actionTypeId": ".jira",
-                    "referencedByCount": 0
-                }
-            ]
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Kibana Case Connectors
->
->|ID|Name|Type|Reference count|
->|---|---|---|---|
->| 1234 | my-Jira | .jira | 0 |
-
-### es-kibana-case-creators-get
-
-***
-Retrieves the case creators and the number of cases each creator has.
-
-#### Base Command
-
-`es-kibana-case-creators-get`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| owner | A filter to limit the response to a specific set of applications. Values are cases, observability, or securitySolution. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.CaseCreators | Unknown | A map of case creators. |
-
-#### Command Example
-
-```!es-kibana-case-creators-get owner="securitySolution"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "CaseCreators": [
-                {"username": "elastic"},
-                {"username": "jdoe"}
-            ]
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Kibana Case Creators
->
->|name|
->|---|
->| elastic |
->| jdoe |
-
-### es-kibana-case-by-alert-get
-
-***
-Retrieves the cases linked to an alert.
-
-#### Base Command
-
-`es-kibana-case-by-alert-get`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-| alert_id | The identifier of the alert. To retrieve alert IDs, use `es-kibana-detection-alert-search`. | Required |
-| owner | A filter to limit the response to a specific set of applications. Values are cases, observability, or securitySolution. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.Cases.title | Unknown | The cases retrieved for the given alert. |
-
-#### Command Example
-
-```!es-kibana-case-by-alert-get alert_id="5678"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "Cases": [
-                {
-                    "id": "1234",
-                    "title": "Suspicious login",
-                    "description": "Multiple failed logins detected",
-                    "owner": "securitySolution",
-                    "severity": "medium",
-                    "status": "open",
-                    "created_at": "2024-01-15T10:00:00.000Z",
-                    "connector": {"type": ".none"}
-                }
-            ]
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Cases for Alert 5678
->
->|Title|Case id|Description|Owner|Severity|Status|Creation date|Type|
->|---|---|---|---|---|---|---|---|
->| Suspicious login | 1234 | Multiple failed logins detected | securitySolution | medium | open | 2024-01-15T10:00:00.000Z | .none |
-
-### es-kibana-alerts-index-create
-
-***
-Creates a Kibana alerts index.
-
-#### Base Command
-
-`es-kibana-alerts-index-create`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-
-#### Context Output
-
-There is no context output for this command.
-
-#### Command Example
-
-```!es-kibana-alerts-index-create```
-
-#### Context Example
-
-```json
-{}
-```
-
-#### Human Readable Output
-
->Creation acknowledged
-
-### es-kibana-alerts-index-get
-
-***
-Retrieve all Kibana alerts indices.
-
-#### Base Command
-
-`es-kibana-alerts-index-get`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.Index | Unknown | The information retrieved for the Kibana alerts indices. |
-
-#### Command Example
-
-```!es-kibana-alerts-index-get```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "Index": {
-                "index_mapping_outdated":false,
-                "name": ".alerts-security.alerts-default"
-            }
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->| index_mapping_outdated | name |
->| --- | --- |
->| false | .alerts-security.alerts-default |
-
-### es-kibana-alerts-index-delete
-
-***
-Deletes a Kibana alerts index.
-
-#### Base Command
-
-`es-kibana-alerts-index-delete`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-
-#### Context Output
-
-There is no context output for this command.
-
-#### Command Example
-
-```!es-kibana-alerts-index-delete```
-
-#### Context Example
-
-```json
-{}
-```
-
-#### Human Readable Output
-
->Deletion acknowledged
-
-### es-kibana-value-list-delete
-
-***
-Delete a value list using the list ID.
-
-#### Base Command
-
-`es-kibana-value-list-delete`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-| value_list_id | Value list identifier to delete, including all of its list items. | Required |
-| delete_references | Determines whether exception items referencing this value list should be deleted. | Optional |
-| ignore_references | Determines whether to delete value list without performing any additional checks of where this list may be utilized. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.ValueList | Unknown | The deleted value list metadata. |
-
-#### Command Example
-
-```!es-kibana-value-list-delete value_list_id="1234"```
-
-#### Context Example
-
-```json
-{}
-```
-
-#### Human Readable Output
-
->The value list item 1234 has been successfully deleted.
-
-### es-kibana-case-settings-create
-
-***
-Adds (sets) the case settings in Kibana.
-
-#### Base Command
-
-`es-kibana-case-settings-create`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-| body | The full case settings object as a JSON object. If provided, the other arguments won't be considered. | Optional |
-| closure_type | Whether a case is automatically closed when it is pushed to external systems (close-by-pushing) or not (close-by-user). | Optional |
-| connector_id | The identifier of the default connector. Use none if you do not want a default connector. To retrieve connector IDs, use `es-kibana-case-connectors-find`. | Optional |
-| connector_name | The name of the default connector. Use none if you do not want a default connector. | Optional |
-| connector_type | The type of the default connector. | Optional |
-| connector_fields | The connector fields as a JSON object. The fields are not propagated to individual cases, so it is recommended to leave it unset (defaults to null). | Optional |
-| custom_fields | The custom fields case configuration as a JSON array of objects with the key, label, type (text or toggle) and an optional defaultValue property. | Optional |
-| extract_observables | Indicates whether observables (for example, IPs, hashes, and URLs) are automatically extracted from case comments and events. | Optional |
-| owner | The application that owns the cases - Stack Management, Observability, or Elastic Security.. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.CaseSettings.id | String | The identifier of the case configuration. |
-| Elasticsearch.Kibana.CaseSettings.closure_type | String | Whether a case is automatically closed when it is pushed to external systems. |
-| Elasticsearch.Kibana.CaseSettings.connector.id | String | The identifier of the default connector. |
-| Elasticsearch.Kibana.CaseSettings.connector.name | String | The name of the default connector. |
-| Elasticsearch.Kibana.CaseSettings.connector.type | String | The type of the default connector. |
-| Elasticsearch.Kibana.CaseSettings.created_at | Date | The creation date of the case settings. |
-| Elasticsearch.Kibana.CaseSettings.created_by.username | String | The user who created the case settings. |
-| Elasticsearch.Kibana.CaseSettings.customFields | Unknown | The custom fields case configuration. |
-
-#### Command Example
-
-```!es-kibana-case-settings-create owner="cases" closure_type="close-by-user" connector_id="none" connector_name="none" connector_type=".none"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "CaseSettings": {
-                "id": "1234",
-                "closure_type": "close-by-user",
-                "connector": {
-                    "id": "5678",
-                    "name": "my-jira-connector",
-                    "type": ".jira"
-                },
-                "created_at": "2024-01-15T10:00:00.000Z",
-                "created_by": {"username": "elastic"},
-                "customFields": [{"key": "field_1", "label": "Field 1", "type": "text"}]
-            }
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Kibana Case Settings
->
->|ID|Closure type|Connector|Connector type|Custom fields|Created at|
->|---|---|---|---|---|---|
->| 1234 | close-by-user | my-jira-connector | .jira | field_1 | 2024-01-15T10:00:00.000Z |
-
-### es-kibana-case-settings-update
-
-***
-Updates the case settings in Kibana.
-
-#### Base Command
-
-`es-kibana-case-settings-update`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| space_id | Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information. | Optional |
-| configuration_id | The identifier of the case configuration to update. To retrieve it, use the id field of the case configuration returned by the case settings APIs (for example, `es-kibana-case-settings-create`). | Required |
-| body | The case settings object as a JSON object. If provided, the other arguments won't be considered. Only the provided fields are updated. | Optional |
-| version | The version of the connector. To retrieve the version value, use the get configuration API. | Required |
-| closure_type | Whether a case is automatically closed when it is pushed to external systems (close-by-pushing) or not (close-by-user). | Optional |
-| connector_id | The identifier of the default connector. Use none if you do not want a default connector. To retrieve connector IDs, use `es-kibana-case-connectors-find`. | Optional |
-| connector_name | The name of the default connector. Use none if you do not want a default connector. | Optional |
-| connector_type | The type of the default connector. | Optional |
-| connector_fields | The connector fields as a JSON object. The fields are not propagated to individual cases, so it is recommended to leave it unset (defaults to null). | Optional |
-| custom_fields | The custom fields case configuration as a JSON array of objects with the key, label, type (text or toggle) and an optional defaultValue property. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.Kibana.CaseSettings.id | String | The identifier of the case configuration. |
-| Elasticsearch.Kibana.CaseSettings.closure_type | String | Whether a case is automatically closed when it is pushed to external systems. |
-| Elasticsearch.Kibana.CaseSettings.connector.id | String | The identifier of the default connector. |
-| Elasticsearch.Kibana.CaseSettings.connector.name | String | The name of the default connector. |
-| Elasticsearch.Kibana.CaseSettings.connector.type | String | The type of the default connector. |
-| Elasticsearch.Kibana.CaseSettings.created_at | Date | The creation date of the case settings. |
-| Elasticsearch.Kibana.CaseSettings.created_by.username | String | The user who created the case settings. |
-| Elasticsearch.Kibana.CaseSettings.customFields | Unknown | The custom fields case configuration. |
-
-#### Command Example
-
-```!es-kibana-case-settings-update configuration_id="1234" version="1" closure_type="close-by-pushing"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "Kibana": {
-            "CaseSettings": {
-                "id": "1234",
-                "closure_type": "close-by-pushing",
-                "connector": {
-                    "id": "5678",
-                    "name": "my-jira-connector",
-                    "type": ".jira"
-                },
-                "created_at": "2024-01-15T10:00:00.000Z",
-                "created_by": {"username": "elastic"},
-                "customFields": [{"key": "field_1", "label": "Field 1", "type": "text"}]
-            }
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Kibana Case Settings Updated
->
->|ID|Closure type|Connector|Connector type|Custom fields|Created at|
->|---|---|---|---|---|---|
->| 1234 | close-by-pushing | my-jira-connector | .jira | field_1 | 2024-01-15T10:00:00.000Z |
-
-### es-index-create
-
-***
-Creates a new Elasticsearch index.
-
-#### Base Command
-
-`es-index-create`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| index | The name of the index to create. | Required |
-| settings | JSON object with the index settings, for example {"number_of_shards": 1}. | Optional |
-| mappings | JSON object with the index mappings. | Optional |
-| aliases | JSON object with the aliases to assign to the index. | Optional |
-| wait_for_active_shards | The number of shard copies that must be active before proceeding. Set to all or any positive integer up to the total number of shards per index (including the primary). Default: 1. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.IndexManagement.Name | String | The name of the created index. |
-| Elasticsearch.IndexManagement.Acknowledged | Boolean | Whether the request was acknowledged by the cluster. |
-| Elasticsearch.IndexManagement.ShardsAcknowledged | Boolean | Whether the request was acknowledged by all configured nodes. |
-
-#### Command Example
-
-```!es-index-create index=test-xsoar settings="{\"number_of_shards\":1}"```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "IndexManagement": {
-            "Name": "test-xsoar",
-            "Acknowledged": true,
-            "ShardsAcknowledged": true
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Created index
->
->|Index name|Acknowledged|Shards Acknowledged|
->|---|---|---|
->| test-xsoar | true | true |
-
-### es-index-get
-
-***
-Retrieves information (aliases, mappings and settings) about one or more Elasticsearch indices.
-
-#### Base Command
-
-`es-index-get`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| index | The name of the index to retrieve. Can be a comma-separated list of index names or an index pattern. | Required |
-| expand_wildcards | Whether to expand wildcard expressions to indices that are open, closed, or both. | Optional |
-| flat_settings | Whether to return settings in the flat format. Default is false. | Optional |
-| include_defaults | Whether to return all default settings in the output. Default is false. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.IndexManagement.Name | String | The name of the index. |
-| Elasticsearch.IndexManagement.Aliases | Unknown | The aliases assigned to the index. |
-| Elasticsearch.IndexManagement.Mappings | Unknown | The mappings of the index. |
-| Elasticsearch.IndexManagement.Settings | Unknown | The settings of the index. |
-
-#### Command Example
-
-```!es-index-get index=test-xsoar```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "IndexManagement": [
-            {
-                "Name": "test-xsoar",
-                "Aliases": {"test-alias": {}},
-                "Mappings": {"properties": {"name": {"type": "text"}}},
-                "Settings": {"index": {"number_of_shards": "1", "number_of_replicas": "1"}}
-            }
-        ]
-    }
-}
-```
-
-#### Human Readable Output
-
->### Indices information
->
->|Index name|Aliases|
->|---|---|
->| test-xsoar | test-alias |
-
-### es-index-delete
-
-***
-Deletes one or more Elasticsearch indices.
-
-#### Base Command
-
-`es-index-delete`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| index | The name of the index to delete. Can be a comma-separated list of index names or an index pattern. | Required |
-| ignore_unavailable | Whether to ignore if a wildcard expression resolves into no concrete indices instead of returning an error. | Optional |
-| allow_no_indices | Whether to ignore if a wildcard expression resolves into no concrete indices. | Optional |
-| expand_wildcards | Whether to expand wildcard expressions to indices that are open, closed, or both. | Optional |
-| master_timeout | The maximum time to wait for a connection to the master node. | Optional |
-| timeout | The maximum time to wait for the request to complete. | Optional |
-
-#### Context Output
-
-| **Path** | **Type** | **Description** |
-| --- | --- | --- |
-| Elasticsearch.IndexManagement.Name | String | The name of the deleted index. |
-| Elasticsearch.IndexManagement.Acknowledged | Boolean | Whether the request was acknowledged by the cluster. |
-
-#### Command Example
-
-```!es-index-delete index=test-xsoar```
-
-#### Context Example
-
-```json
-{
-    "Elasticsearch": {
-        "IndexManagement": {
-            "Name": "test-xsoar",
-            "Acknowledged": true
-        }
-    }
-}
-```
-
-#### Human Readable Output
-
->### Deleted index
->
->|Index name|Acknowledged|
->|---|---|
->| test-xsoar | true |
 
 <~PLATFORM>
 
