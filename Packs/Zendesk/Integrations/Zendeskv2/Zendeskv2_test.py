@@ -1227,6 +1227,24 @@ class TestCommandArgumentHandling:
             accepted as a keyword arg."""
             zendesk_client.zendesk_ticket_attachment_add(filename="custom.txt", **self.REQUIRED_ARGS)
 
+        def test_oauth_authorization_header_is_preserved_during_upload(self, requests_mock, mocker, tmp_path):
+            file_on_disk = tmp_path / "uploaded.txt"
+            file_on_disk.write_bytes(b"payload")
+            mocker.patch.object(
+                demisto,
+                "getFilePath",
+                return_value={"path": str(file_on_disk), "name": "uploaded.txt"},
+            )
+            requests_mock.post(full_url("uploads"), json={"upload": {"token": "tok"}})
+            requests_mock.put(full_url("tickets/10"), json={"ticket": {}})
+            oauth_client = ZendeskClient(BASE_URL, password="oauth-token")
+
+            oauth_client.zendesk_ticket_attachment_add(**self.REQUIRED_ARGS)
+
+            upload_request = requests_mock.request_history[0]
+            assert upload_request.headers["Authorization"] == "Bearer oauth-token"
+            assert upload_request.headers["Content-Type"] == "application/binary"
+
         def test_with_redundant_args(self, zendesk_client, stub_attachment_add):
             zendesk_client.zendesk_ticket_attachment_add(**self.REQUIRED_ARGS, **TestCommandArgumentHandling.EXTRA_REDUNDANT_ARGS)
 
@@ -1287,10 +1305,85 @@ class TestCommandArgumentHandling:
                 "uploads": ["tok"],
             }
 
-            def test_update_ticket_with_filename_without_file_id(self, zendesk_client):
-                msg = re.escape("You cannot specify 'filename' without providing 'file_id'.")
-                with pytest.raises(DemistoException, match=msg):
-                    zendesk_client.zendesk_ticket_update(ticket_id=1, filename="custom.txt")
+        def test_oauth_authorization_header_is_preserved_when_mirroring(self, requests_mock):
+            requests_mock.put(full_url("tickets/1"), json={"ticket": {"id": 1}})
+            oauth_client = ZendeskClient(BASE_URL, password="oauth-token")
+
+            oauth_client.zendesk_ticket_update(ticket_id=1, comment="mirrored comment", results=False, is_mirror=True)
+
+            request = requests_mock.last_request
+            assert request.headers["Authorization"] == "Bearer oauth-token"
+            assert request.headers["user-agent"] == MIRROR_USER_AGENT
+
+        def test_update_ticket_with_filename_without_file_id(self, zendesk_client):
+            msg = re.escape("You cannot specify 'filename' without providing 'file_id'.")
+            with pytest.raises(DemistoException, match=msg):
+                zendesk_client.zendesk_ticket_update(ticket_id=1, filename="custom.txt")
+
+    class TestZendeskTicketCommentAuthor:
+        @staticmethod
+        @pytest.fixture
+        def stub_ticket_request(mocker, zendesk_client):
+            http_request = mocker.patch.object(zendesk_client, "_http_request", return_value={"ticket": {"id": 1}})
+            mocker.patch.object(zendesk_client, "_ZendeskClient__command_results_zendesk_tickets")
+            return http_request
+
+        def test_create_ticket_sets_comment_author_on_initial_description(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_create(
+                subject="subject",
+                type="question",
+                requester="requester@example.com",
+                description="initial description",
+                comment_author_id="123",
+            )
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == {"body": "initial description", "author_id": 123}
+            assert "author_id" not in ticket_data
+
+        def test_create_ticket_keeps_default_comment_author(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_create(
+                subject="subject",
+                type="question",
+                requester="requester@example.com",
+                description="initial description",
+            )
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == {"body": "initial description"}
+
+        @pytest.mark.parametrize(
+            "comment_argument, comment_text, expected_comment",
+            [
+                ("comment", "comment text", {"body": "comment text", "author_id": 123}),
+                ("html_comment", "<p>comment text</p>", {"html_body": "<p>comment text</p>", "author_id": 123}),
+            ],
+        )
+        def test_update_ticket_sets_comment_author(
+            self, zendesk_client, stub_ticket_request, comment_argument, comment_text, expected_comment
+        ):
+            zendesk_client.zendesk_ticket_update(
+                ticket_id="1",
+                comment_author_id="123",
+                **{comment_argument: comment_text},
+            )
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == expected_comment
+            assert "author_id" not in ticket_data
+
+        def test_update_ticket_keeps_default_comment_author(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_update(ticket_id="1", comment="comment text")
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert ticket_data["comment"] == {"body": "comment text"}
+
+        def test_update_ticket_ignores_author_without_comment(self, zendesk_client, stub_ticket_request):
+            zendesk_client.zendesk_ticket_update(ticket_id="1", comment_author_id="123")
+
+            ticket_data = stub_ticket_request.call_args.kwargs["json_data"]["ticket"]
+            assert "comment" not in ticket_data
+            assert "author_id" not in ticket_data
 
     class TestGetModifiedRemoteData:
         @staticmethod

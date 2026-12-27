@@ -1,5 +1,6 @@
-## About Single Connect
+## Kron PAM
 
-Single Connect Password Vault enables enterprises to remove static passwords stored in applications and keep passwords in a secure password vault.
+To configure an instance of the integration:
 
-Single Connect provides token-based authentication for 3rd party applications when accessing password vault. This process verifies the application's identity and gives secure access to the password associated with that identity.
+- **Your server URL**: The base URL of your Kron PAM server, for example `https://kronpam.example.com`.
+- **Credentials**: The username and password of the Kron PAM user that the integration signs in with. Use a user that has access to the Password Vault accounts the commands should return.

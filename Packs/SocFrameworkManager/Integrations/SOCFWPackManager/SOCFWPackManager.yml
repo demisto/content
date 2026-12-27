@@ -1,6 +1,6 @@
 display: SOC Framework Pack Manager
 name: SOCFWPackManager
-description: "Downloads a SOC Framework content pack from a ZIP URL and installs it on the tenant as system content. Used internally by the SOCFWPackManager script \u2014 end users invoke the script, not this integration directly."
+description: "Downloads a SOC Framework content pack from a ZIP URL and installs it on the tenant as system content. Used internally by the SOCFWPackManager script — end users invoke the script, not this integration directly."
 category: Utilities
 fromversion: 8.0.0
 system: true
@@ -43,19 +43,26 @@ configuration:
   type: 0
   required: false
   additionalinfo: The location of the SOC Framework pack_catalog.json. Override to point at a fork or branch. Leave empty to use the SOC Framework repository default.
+- section: Connect
+  advanced: true
+  display: Additional allowed download URL prefixes
+  name: allowed_download_url_prefixes
+  type: 12
+  required: false
+  additionalinfo: The comma- or newline-separated HTTPS URL prefixes that pack ZIPs may be downloaded from, in addition to https://github.com/Palo-Cortex/secops-framework/releases/download/. Add one only for a source you trust, such as the releases of a fork. Packs downloaded from these sources are installed as system content.
 script:
   script: ''
   type: python
   subtype: python3
-  dockerimage: demisto/demisto-sdk:1.39.12.13919218
+  dockerimage: demisto/demisto-sdk:1.39.14.14648826
   runonce: false
   commands:
   - name: socfw-install-pack
-    description: "Download and install a SOC Framework pack ZIP as system content. Called by the SOCFWPackManager script \u2014 do not invoke directly."
+    description: "Download and install a SOC Framework pack ZIP as system content. Called by the SOCFWPackManager script — do not invoke directly."
     arguments:
     - name: url
       required: true
-      description: URL of the pack ZIP to install (typically a GitHub release asset).
+      description: The URL of the pack ZIP to install. Must be a SOC Framework GitHub release asset, or fall under a prefix in the Additional allowed download URL prefixes instance parameter.
     - name: filename
       required: false
       description: Asset filename, including the .zip extension. Derived from the URL when omitted.

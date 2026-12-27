@@ -1634,7 +1634,13 @@ def get_events_command(client: HelloWorldClient, args: HelloWorldGetEventsArgs) 
     )
 
     demisto.debug(f"[Get events] Fetched {len(events)} events")
-    return CommandResults(readable_output=tableToMarkdown("HelloWorld Events", events))
+    return CommandResults(
+        outputs_prefix=f"{BASE_CONTEXT_OUTPUT_PREFIX}.Event",
+        outputs_key_field="id",
+        outputs=format_as_events(events, time_field="date"),  # The same parsed events that are sent to XSIAM
+        raw_response=events,
+        readable_output=tableToMarkdown("HelloWorld Events", events),
+    )
 
 
 # endregion

@@ -96,17 +96,17 @@ script:
       isArray: false
       defaultValue: 1000
     - name: from_date
-      description: 'The date and time of the earliest event. The default timezone is UTC/GMT. The time format is "{yyyy}-{mm}-{dd}T{hh}:{mm}:{ss}Z". Example: "2021-05-18T13:45:14Z" indicates May 18, 2021, 1:45PM UTC.'
+      description: 'The date and time of the earliest event. The default timezone is UTC/GMT. The time format is "{yyyy}-{mm}-{dd}T{hh}:{mm}:{ss}Z". Example: "2021-05-18T13:45:14Z" indicates May 18, 2021, 1:45PM UTC. Default is 1 hour before to_date. The range between from_date and to_date must be less than 24 hours.'
       required: false
       isArray: false
       defaultValue: ""
     - name: to_date
-      description: 'The time format is "{yyyy}-{mm}-{dd}T{hh}:{mm}:{ss}Z". Example: "2021-05-18T13:45:14Z" indicates May 18, 2021, 1:45PM UTC.'
+      description: 'The date and time of the latest event. The time format is "{yyyy}-{mm}-{dd}T{hh}:{mm}:{ss}Z". Example: "2021-05-18T13:45:14Z" indicates May 18, 2021, 1:45PM UTC. Default is the current time.'
       required: false
       isArray: false
       defaultValue: ""
     - name: relative_from_date
-      description: 'The query from date, for example, "5 minutes". Note: We strongly suggest to limit the value of this parameter.'
+      description: 'The query from date, for example, "5 minutes". Overrides from_date and to_date, and the range ends at the current time. Must be less than 24 hours.'
       required: false
       isArray: false
       defaultValue: ""
