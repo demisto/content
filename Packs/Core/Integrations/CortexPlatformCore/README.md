@@ -14,26 +14,26 @@ The [Command mapping](#command-mapping) section below provides the command-by-co
 
 The following table maps each command in this integration to its Cortex built-in command. Argument names and output paths can differ between a command and its built-in replacement, so review the built-in command's arguments before migrating. See the [Cortex Built-In Commands Guide](https://cortex-docs.paloaltonetworks.com/cortex-commands-guide) for details.
 
-| Deprecated command | Built-in command | Category |
-|---|---|---|
-| `core-get-asset-details` | `getAssets` | assets |
-| `core-get-asset-coverage-histogram` | `getAssetCoverageHistogram` | coverage |
-| `core-get-asset-coverage` | `getAssetCoverage` | coverage |
-| `core-get-issues` | `listIssues` | issues |
-| `core-get-case-extra-data` | `getCases` | cases |
-| `core-update-issue` | `updateIssue` | issues |
-| `core-search-assets` | `getAssets` | assets |
-| `core-search-asset-groups` | `getAssetGroup` | assets |
-| `core-get-vulnerabilities` | `getVulnerabilities` | vulnerabilities |
-| `core-get-issue-recommendations` | `getIssueRecommendations` | issues |
-| `core-appsec-remediate-issue` | `appsecRemediateIssue` | appsec |
-| `core-enable-scanners` | `enableScanners` | scanners |
-| `core-create-appsec-policy` | `createAppSecPolicy` | appsecpolicies |
-| `core-get-cases` | `getCases` | cases |
-| `core-get-appsec-issues` | `getAppSecIssues` | appsec |
-| `core-update-case` | `setCase` | cases |
-| `core-get-endpoint-update-version` | `getEndpointUpdateVersion` | endpoints |
-| `core-update-endpoint-version` | `setEndpointVersion` | endpoints |
+| Deprecated command | Built-in command | Category | Input changes | Output changes |
+|---|---|---|---|---|
+| `core-get-asset-details` | `getAssets` | assets | `asset_id` → `asset_ids`. 14 new optional arguments (`page_size`, `page_number`, `asset_names`, ...). | Context root `Core.CoreAsset` → `Core.Asset`. The `xdm__asset__` prefix is removed from field names (for example `xdm__asset__id` → `id`). 6 fields no longer documented (e.g. `Core.Asset.all_sources`, `Core.Asset.asset_hierarchy`). 14 fields added (e.g. `Core.Asset.cases_breakdown`, `Core.Asset.cases_critical`). |
+| `core-get-asset-coverage-histogram` | `getAssetCoverageHistogram` | coverage | `asset_id` → `asset_ids`; `asset_name` → `asset_names`; `status_coverage` → `status_coverages`; `last_scan_status` → `last_scan_statuses`; `asset_type` → `asset_types`; `asset_provider` → `asset_providers`; `vendor_name` → `vendor_names`. | 5 keys renamed (case only), e.g. `Histogram.column_name` → `Histogram.ColumnName`. |
+| `core-get-asset-coverage` | `getAssetCoverage` | coverage | `asset_id` → `asset_ids`; `asset_name` → `asset_names`; `status_coverage` → `status_coverages`; `last_scan_status` → `last_scan_statuses`; `asset_type` → `asset_types`; `asset_provider` → `asset_providers`; `vendor_name` → `vendor_names`. Added: `page_size`, `page`. | 18 keys renamed (case only), e.g. `Asset.asset_id` → `Asset.AssetID`. |
+| `core-get-issues` | `listIssues` | issues | `issue_id` → `issue_ids`; `Identity_type` → `Identity_types`; `agent_id` → `agent_ids`; `action_external_hostname` → `action_external_hostnames`; `rule_id` → `rule_ids`; `rule_name` → `rule_names`; `issue_name` → `issue_names`; `issue_source` → `issue_sources`; `user_name` → `user_names`; `actor_process_image_name` → `actor_process_image_names`; `causality_actor_process_image_command_line` → `causality_actor_process_image_command_lines`; `action_process_image_command_line` → `action_process_image_command_lines`; `action_registry_name` → `action_registry_names`; `host_ip` → `host_ips`; `action_local_ip` → `action_local_ips`; `action_remote_ip` → `action_remote_ips`; `action_local_port` → `action_local_ports`; `action_remote_port` → `action_remote_ports`; `dst_action_external_hostname` → `dst_action_external_hostnames`; `mitre_technique_id_and_name` → `mitre_technique_id_and_names`; `issue_category` → `issue_categories`; `issue_domain` → `issue_domains`; `issue_description` → `issue_descriptions`; `assignee` → `assignees`. Deprecated arguments removed: `time_frame` (use `start_time`); `offset` (use `page`); `limit` (use `page_size`). Added: `filter_object`. | `Core.Issue.status.progress` → `Core.Issue.status`. No longer documented: `Core.Issue.issue_action_status_readable`. Added: `Core.Issue.resolution_reason`, `Core.Issue.endpoint_id`. |
+| `core-get-case-extra-data` | `getCases` | cases | `case_id` → `case_ids`. Removed: `issues_limit`. 24 new optional arguments (`sort_by_creation_time`, `sort_by_modification_time`, `page`, ...). | `Core.CaseExtraData.case.*` → `Core.Case.*` (for example `case.case_id` → `Core.Case.case_id`). `detection_time`, `manual_description`, `notes` and `xdr_url` → `Core.Case.CaseExtraData.*`. `file_artifacts` and `network_artifacts` → `Core.Case.CaseExtraData.file_artifacts` and `.network_artifacts`, documented as single objects (sub-fields no longer listed). Per-issue details (`Core.CaseExtraData.issues.*`) are not returned; only `Core.Case.CaseExtraData.issue_ids`. Added: `Core.Case.CaseExtraData.starred_manually`. |
+| `core-update-issue` | `updateIssue` | issues | No change. | No change. |
+| `core-search-assets` | `getAssets` | assets | Added: `filter_object`, `get_enriched_asset_data`. | 7 fields no longer documented (e.g. `Core.Asset.cloud.region`, `Core.Asset.kubernetes.cluster.version`). 8 fields added (e.g. `Core.Asset.cloud__region`, `Core.Asset.filter_count`). |
+| `core-search-asset-groups` | `getAssetGroup` | assets | `name` → `names`; `id` → `ids`; `description` → `descriptions`. Added: `sort_order`, `created_by`, `modified_by`, `filter_object`. | No longer documented: `Core.AssetGroups.created_by_pretty`, `Core.AssetGroups.modified_by_pretty`. 6 fields added (e.g. `Core.AssetGroups.created_by_email`, `Core.AssetGroups.creation_time`). |
+| `core-get-vulnerabilities` | `getVulnerabilities` | vulnerabilities | `cve_id` → `cve_ids`; `issue_id` → `issue_ids`; `affected_software` → `affected_softwares`; `severity` → `severities`; `assignee` → `assignees`. Added: `page_size`, `page`. | 27 keys renamed (case only), e.g. `AFFECTED_SOFTWARE` → `AffectedSoftware`. |
+| `core-get-issue-recommendations` | `getIssueRecommendations` | issues | No change. | 23 keys renamed (case only), e.g. `description` → `Description`. |
+| `core-appsec-remediate-issue` | `appsecRemediateIssue` | appsec | No change. | 2 keys renamed (case only), e.g. `issueId` → `IssueID`. |
+| `core-enable-scanners` | `enableScanners` | scanners | No change. | Added: `Core.ScannerConfiguration.Error`, `Core.ScannerConfiguration.RepositoryID`, `Core.ScannerConfiguration.Status`. |
+| `core-create-appsec-policy` | `createAppSecPolicy` | appsecpolicies | 11 new optional arguments (`triggers_periodic_enabled`, `triggers_pr_enabled`, `triggers_cicd_enabled`, ...). | No change. |
+| `core-get-cases` | `getCases` | cases | `case_id_list` → `case_ids`; `case_domain` → `case_domains`; `severity` → `severities`; `assignee` → `assignees`; `case_name` → `case_names`; `case_description` → `case_descriptions`; `tag` → `tags`. Added: `filter_object`. | Context roots `Core.CasesMetadata` no longer documented. Added: `Core.Case.accessMode`, `Core.Case.caseTeam.id`, `Core.Case.caseTeam.memberType`, `Core.Case.caseTeam.teamRole`. |
+| `core-get-appsec-issues` | `getAppSecIssues` | appsec | `issue_category` → `issue_categories`; `issue_id` → `issue_ids`; `assignee` → `assignees`; `collaborator` → `collaborators`; `status` → `statuses`; `issue_name` → `issue_names`; `asset_name` → `asset_names`; `repository` → `repositories`; `file_path` → `file_paths`; `backlog_status` → `backlog_statuses`; `severity` → `severities`; `urgency` → `urgencies`; `automated_fix_available` → `automated_fixes_available`; `sla` → `slas`; `validation` → `validations`. Added: `all_results`. | 25 keys renamed (case only), e.g. `asset_name` → `AssetName`. No longer documented: `Core.AppsecIssue.fix_version`. Added: `Core.AppsecIssue.FixVersions`. |
+| `core-update-case` | `setCase` | cases | `case_id` → `case_ids`. Added: `case_team_ids`, `case_team_member_types`, `case_team_roles`, `case_team_operation`, `access_mode`. | 20 fields no longer documented (e.g. `Core.Case.assigned.mail`, `Core.Case.assigned.pretty`). 7 fields added (e.g. `Core.Case.accessMode`, `Core.Case.caseTeam.id`). |
+| `core-get-endpoint-update-version` | `getEndpointUpdateVersion` | endpoints | No change. | 7 keys renamed (case only), e.g. `distributions.endpoints_with_higher_version_count` → `Distributions.EndpointsWithHigherVersionCount`. |
+| `core-update-endpoint-version` | `setEndpointVersion` | endpoints | No change. | 2 keys renamed (case only), e.g. `action_id` → `ActionID`. |
 
 This integration uses the Cortex API to access all the core services and capabilities of the Cortex platform.
 

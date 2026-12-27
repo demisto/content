@@ -14,11 +14,11 @@ The [Command mapping](#command-mapping) section below provides the command-by-co
 
 The following table maps each command in this integration to its Cortex built-in command. Argument names and output paths can differ between a command and its built-in replacement, so review the built-in command's arguments before migrating. See the [Cortex Built-In Commands Guide](https://cortex-docs.paloaltonetworks.com/cortex-commands-guide) for details.
 
-| Deprecated command | Built-in command | Category |
-|---|---|---|
-| `core-iocs-push` | `pushIOCs` | indicators |
-| `core-iocs-enable` | `enableIOCs` | indicators |
-| `core-iocs-disable` | `disableIOCs` | indicators |
+| Deprecated command | Built-in command | Category | Input changes | Output changes |
+|---|---|---|---|---|
+| `core-iocs-push` | `pushIOCs` | indicators | `indicator` → `indicators`. Added: `severity`, `query`. | No change. |
+| `core-iocs-enable` | `enableIOCs` | indicators | `indicator` → `indicators`. | No change. |
+| `core-iocs-disable` | `disableIOCs` | indicators | `indicator` → `indicators`. | No change. |
 
 The Cortex Core - IOCs integration uses the Cortex API for detection and response, by natively integrating network, endpoint, and cloud data to stop sophisticated attacks.
 
