@@ -793,7 +793,7 @@ class TestFilesystemAclGet:
         assert result.raw_response == body
 
     async def test_filesystem_acl_get_hr_iterates_acl_entries(self, mocker: MockerFixture):
-        """The HR table is built from raw['acl']['entries'] (not from invented top-level fields)."""
+        """The HR table is built from raw['acl']['entries'] (not from top-level fields)."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
         body = {
             "status": {"code": 200, "message": "ok"},
@@ -943,7 +943,7 @@ class TestAclEntryDelete:
 class TestMainAclDispatch:
     @pytest.fixture
     def acl_client_mock(self, mocker: MockerFixture) -> MagicMock:
-        """Same shape as TestMain.client_mock but exposes the new ACL async methods."""
+        """Same as TestMain.client_mock, plus the ACL async methods."""
         client_constructor_mock = mocker.patch("IBMStorageScale.Client")
         mock_instance = MagicMock()
         mock_instance.test_connection = AsyncMock()

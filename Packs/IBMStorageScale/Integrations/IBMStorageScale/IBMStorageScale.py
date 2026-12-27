@@ -604,9 +604,8 @@ class Client:
         """
         Execute an HTTP request and return the parsed JSON response.
 
-        Owns the httpx.AsyncClient lifecycle (per-call, matching current behaviour) and
-        translates httpx errors into DemistoException via _raise_http_error and the
-        standard Connection Error message.
+        Creates a new httpx.AsyncClient for each call. HTTP status errors are passed to
+        ``error_handler``; connection errors are raised as a "Connection Error" DemistoException.
 
         Args:
             method: HTTP verb ("GET", "POST", "PUT", "DELETE", "PATCH", ...).
@@ -624,7 +623,7 @@ class Client:
             Parsed JSON response body as a dict.
 
         Raises:
-            DemistoException: On HTTP error (via error_handler (defaults to _raise_http_error)) or connection error.
+            DemistoException: On an HTTP error (raised by error_handler) or a connection error.
         """
         async with httpx.AsyncClient(base_url=self.base_url, auth=self.auth, verify=self.verify, proxy=self.proxy) as client:
             try:
@@ -642,9 +641,8 @@ class Client:
 
         Calls GET /scalemgmt/v2/access/acls when ``user_group`` is None, or
         GET /scalemgmt/v2/access/acls/{user_group} when it is provided. Both endpoints
-        return the same envelope: ``{"acls": [...], "status": {...}}``; the per-user_group
-        endpoint returns the same ``acls`` array (typically with a single entry for that
-        group), NOT a bare object.
+        return the same envelope: ``{"acls": [...], "status": {...}}``. The per-user_group
+        endpoint returns an ``acls`` array (typically with a single entry for that group).
         """
         if user_group:
             url_suffix = f"{ACCESS_ACLS_ENDPOINT}/{_encode_path_segment(user_group)}"
@@ -662,10 +660,9 @@ class Client:
         Retrieve the ACL for a path inside a filesystem.
 
         Calls GET /scalemgmt/v2/filesystems/{file_system_name}/acl/{path}, optionally with a
-        ``fields`` query parameter. ``fields`` is sent only when the caller explicitly provides
-        one; when ``fields is None`` the parameter is omitted (the API docs do not document a
-        default). The ``path`` argument uses forward slashes (e.g. 'mnt/gpfs0/rest01') and is
-        URL-encoded so '/' becomes '%2F'.
+        ``fields`` query parameter, which is omitted when ``fields`` is None. The ``path``
+        argument uses forward slashes (e.g. 'mnt/gpfs0/rest01', with or without a leading
+        slash) and is URL-encoded so '/' becomes '%2F'.
         """
         url_suffix = FILESYSTEM_ACL_ENDPOINT_TEMPLATE.format(
             file_system_name=_encode_path_segment(file_system_name),
@@ -678,9 +675,9 @@ class Client:
         """
         Delete all ACL entries for a user/group.
 
-        Calls DELETE /scalemgmt/v2/access/acls/{user_group}. Per the API docs this endpoint
-        always returns a JSON body shaped as ``{"jobs": [...], "status": {...}}``, so a plain
-        ``response.json()`` is safe (no defensive empty-body handling needed).
+        Calls DELETE /scalemgmt/v2/access/acls/{user_group}. Per the IBM Storage Scale API docs,
+        the deletion runs as an asynchronous job: the endpoint returns HTTP 202 with
+        ``{"jobs": [{"jobId": ..., "status": "RUNNING", ...}], "status": {...}}``.
         """
         url_suffix = f"{ACCESS_ACLS_ENDPOINT}/{_encode_path_segment(user_group)}"
         return await self._request("DELETE", url_suffix)
@@ -690,8 +687,7 @@ class Client:
         Delete a single ACL entry (identified by ``entry_id``) from a user/group.
 
         Calls DELETE /scalemgmt/v2/access/acls/{user_group}/entry/{entry_id}. The response
-        body is identical in shape to ``delete_acl`` (the ``{"jobs":[...], "status":{...}}``
-        envelope).
+        has the same ``{"jobs": [...], "status": {...}}`` shape as ``delete_acl``.
         """
         url_suffix = f"{ACCESS_ACLS_ENDPOINT}/{_encode_path_segment(user_group)}/entry/{_encode_path_segment(entry_id)}"
         return await self._request("DELETE", url_suffix)
@@ -925,8 +921,8 @@ async def acl_entry_delete_command(client: Client, args: dict[str, Any]) -> Comm
     and returns a CommandResults whose ``readable_output`` includes the ID of the deletion job.
     """
     user_group = args["user_group"]
-    # The API defines entryId as an integer; a non-numeric value would otherwise produce a
-    # misleading "The requested URL was not found" (HTTP 404) from the server.
+    # The API defines entryId as an integer. Validate it here, because the server answers a
+    # non-numeric value with a misleading "The requested URL was not found" (HTTP 404).
     entry_id = arg_to_number(args.get("entry_id"), arg_name="entry_id", required=True)
     raw = await client.delete_acl_entry(user_group=user_group, entry_id=str(entry_id))
     return CommandResults(
