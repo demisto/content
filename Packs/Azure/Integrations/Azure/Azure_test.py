@@ -16571,32 +16571,6 @@ def test_cspm_remediation_command_permissions_validation(command, is_allowed):
     assert (bool(command_permissions) and command_permissions <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS) == is_allowed
 
 
-def test_cspm_remediation_deprecated_commands_are_blocked():
-    """
-    Given: The deprecated commands declared in the integration YML and the CSPM Remediation permission set.
-    When: Comparing them to CSPM_REMEDIATION_DEPRECATED_COMMANDS.
-    Then: Every deprecated command whose required permissions are all allowed is blocked,
-          and every blocked command is deprecated in the YML.
-    """
-    from Azure import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, CSPM_REMEDIATION_DEPRECATED_COMMANDS, PERMISSIONS_TO_COMMANDS
-
-    deprecated_commands = {
-        command["name"] for command in yaml.safe_load(YML_PATH.read_text())["script"]["commands"] if command.get("deprecated")
-    }
-    command_to_permissions: dict[str, set[str]] = {}
-    for permission, commands in PERMISSIONS_TO_COMMANDS.items():
-        for command in commands:
-            command_to_permissions.setdefault(command, set()).add(permission)
-    deprecated_commands_with_allowed_permissions = {
-        command
-        for command in deprecated_commands
-        if command_to_permissions.get(command) and command_to_permissions[command] <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS
-    }
-
-    assert deprecated_commands_with_allowed_permissions <= CSPM_REMEDIATION_DEPRECATED_COMMANDS
-    assert deprecated_commands >= CSPM_REMEDIATION_DEPRECATED_COMMANDS
-
-
 def test_build_azure_health_check_error_authorization_failed():
     """
     Given: An Azure authorization failure (403 / AuthorizationFailed) raised during the health check.
@@ -16720,7 +16694,7 @@ def test_cspm_remediation_health_check_missing_permissions_with_pagination(mocke
     from Azure import CSPM_REMEDIATION_ALLOWED_PERMISSIONS, cspm_remediation_health_check
     from COOCApiModule import ErrorType, HealthStatus
 
-    missing_permissions = ["Microsoft.Insights/logprofiles/write", "Microsoft.Web/sites/write"]
+    missing_permissions = ["Microsoft.Storage/storageAccounts/write", "Microsoft.Web/sites/write"]
     granted_actions = sorted(CSPM_REMEDIATION_ALLOWED_PERMISSIONS - set(missing_permissions))
     mock_http_request = mocker.patch.object(
         AzureClient,
@@ -16741,11 +16715,11 @@ def test_cspm_remediation_health_check_missing_permissions_with_pagination(mocke
     assert errors[0] == {
         "account_id": "sub-1",
         "connector_id": "connector-1",
-        "message": "Missing permission Microsoft.Insights/logprofiles/write",
+        "message": "Missing permission Microsoft.Storage/storageAccounts/write",
         "error": ErrorType.PERMISSION_ERROR,
         "classification": HealthStatus.WARNING,
         "capability": "AUTOMATION",
-        "name": "Microsoft.Insights/logprofiles/write",
+        "name": "Microsoft.Storage/storageAccounts/write",
     }
 
 

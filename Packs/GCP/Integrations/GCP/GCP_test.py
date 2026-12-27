@@ -16269,7 +16269,6 @@ def test_cspm_remediation_allowed_permissions_are_used_by_commands():
         ("gcp-gke-cluster-security-update", True),
         ("gcp-compute-firewall-patch", True),
         ("gcp-compute-subnet-update", True),
-        ("gcp-compute-instance-metadata-set", False),
         ("gcp-compute-firewall-delete", False),
         ("gcp-compute-firewall-insert", False),
     ],
@@ -16283,28 +16282,6 @@ def test_cspm_remediation_command_permissions_validation(command, is_allowed):
     from GCP import COMMAND_REQUIREMENTS, CSPM_REMEDIATION_ALLOWED_PERMISSIONS
 
     assert (set(COMMAND_REQUIREMENTS[command][1]) <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS) == is_allowed
-
-
-def test_cspm_remediation_deprecated_commands_are_blocked():
-    """
-    Given: The deprecated commands declared in the integration YML and the CSPM Remediation permission set.
-    When: Comparing them to CSPM_REMEDIATION_DEPRECATED_COMMANDS.
-    Then: Every deprecated command whose required permissions are all allowed is blocked,
-          and every blocked command is deprecated in the YML.
-    """
-    from GCP import COMMAND_REQUIREMENTS, CSPM_REMEDIATION_ALLOWED_PERMISSIONS, CSPM_REMEDIATION_DEPRECATED_COMMANDS
-
-    deprecated_commands = {command["name"] for command in _YML["script"]["commands"] if command.get("deprecated")}
-    deprecated_commands_with_allowed_permissions = {
-        command
-        for command in deprecated_commands
-        if command in COMMAND_REQUIREMENTS
-        and COMMAND_REQUIREMENTS[command][1]
-        and set(COMMAND_REQUIREMENTS[command][1]) <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS
-    }
-
-    assert deprecated_commands_with_allowed_permissions <= CSPM_REMEDIATION_DEPRECATED_COMMANDS
-    assert deprecated_commands >= CSPM_REMEDIATION_DEPRECATED_COMMANDS
 
 
 def _mock_resource_manager_test_iam_permissions(mocker, response=None, side_effect=None):

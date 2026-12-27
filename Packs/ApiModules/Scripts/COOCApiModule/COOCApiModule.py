@@ -129,6 +129,7 @@ class HealthCheck:
                 "classification": HealthStatus.SUCCESS,
                 "capability": self.capability,
             }
+            demisto.info(f"[COOC_HEALTHCHECK] [COOC API] Health check finished successfully. {success_entry=}")
             return CommandResults(entry_type=EntryType.NOTE, content_format=EntryFormat.JSON, raw_response=[success_entry])
 
         error_list = [error.to_dict() for error in self.errors]
@@ -550,7 +551,6 @@ def validate_command_is_allowed(
     cloud_type: str,
     is_all_commands_allowed: bool,
     always_allowed_commands: set[str] | frozenset[str] = frozenset(),
-    blocked_commands: set[str] | frozenset[str] = frozenset(),
 ) -> None:
     """
     Validate that the given command may run for the current user before any cloud API call is made.
@@ -580,13 +580,12 @@ def validate_command_is_allowed(
         return
 
     missing_permissions = set(command_permissions) - set(allowed_permissions)
-    is_blocked_command = command in blocked_commands
-    if command_permissions and not missing_permissions and not is_blocked_command:
+    if command_permissions and not missing_permissions:
         return
 
     demisto.debug(
         f"[COOC API] The {command=} is not allowed with the CSPM {cloud_type} permission set. "
-        f"{command_permissions=}, missing_permissions={sorted(missing_permissions)}, {is_blocked_command=}"
+        f"{command_permissions=}, missing_permissions={sorted(missing_permissions)}."
     )
     raise DemistoException(
         f"The '{command}' command cannot be used while the CSPM Remediation {cloud_type} checkbox is selected. "

@@ -1542,47 +1542,6 @@ def test_validate_command_is_allowed_cspm_remediation_user_disallowed_command(co
         validate_command_is_allowed(command, command_permissions, ALLOWED_PERMISSIONS, CloudTypes.AWS.value, False)
 
 
-def test_validate_command_is_allowed_cspm_remediation_user_blocked_command():
-    """
-    Given: A user with the CSPM Remediation permission set, and a blocked (e.g. deprecated) command
-           whose required permissions are all in the allowed permissions set.
-    When: validate_command_is_allowed is called with is_all_commands_allowed=False.
-    Then: A DemistoException with an informative message is raised.
-    """
-    from COOCApiModule import validate_command_is_allowed
-
-    with pytest.raises(
-        DemistoException,
-        match="The 'aws-s3-bucket-versioning-put' command cannot be used while the CSPM Remediation AWS checkbox is selected.",
-    ):
-        validate_command_is_allowed(
-            "aws-s3-bucket-versioning-put",
-            ["s3:PutBucketVersioning"],
-            ALLOWED_PERMISSIONS,
-            CloudTypes.AWS.value,
-            False,
-            blocked_commands=frozenset({"aws-s3-bucket-versioning-put"}),
-        )
-
-
-def test_validate_command_is_allowed_full_user_blocked_command():
-    """
-    Given: A user with full permissions, and a blocked (e.g. deprecated) command.
-    When: validate_command_is_allowed is called with is_all_commands_allowed=True.
-    Then: No exception is raised.
-    """
-    from COOCApiModule import validate_command_is_allowed
-
-    validate_command_is_allowed(
-        "aws-s3-bucket-versioning-put",
-        ["s3:PutBucketVersioning"],
-        ALLOWED_PERMISSIONS,
-        CloudTypes.AWS.value,
-        True,
-        blocked_commands=frozenset({"aws-s3-bucket-versioning-put"}),
-    )
-
-
 def test_validate_command_is_allowed_full_user_any_command():
     """
     Given: A user with full permissions, and a command whose permissions are not in the allowed permissions set.

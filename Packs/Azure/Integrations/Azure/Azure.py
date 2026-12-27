@@ -499,8 +499,6 @@ CSPM_REMEDIATION_ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "Microsoft.DocumentDB/databaseAccounts/write",
         "Microsoft.Web/sites/write",
         "Microsoft.Web/sites/config/write",
-        "Microsoft.Insights/logprofiles/write",
-        "Microsoft.Authorization/policyAssignments/write",
     }
 )
 
@@ -512,31 +510,6 @@ CSPM_REMEDIATION_ALWAYS_ALLOWED_COMMANDS: frozenset[str] = frozenset(
         "azure-auth-test",
         "azure-auth-reset",
         "azure-generate-login-url",
-    }
-)
-
-# Deprecated commands that are not allowed with the CSPM Remediation permission set,
-# although all their required permissions are granted by it. Use their replacement commands instead.
-CSPM_REMEDIATION_DEPRECATED_COMMANDS: frozenset[str] = frozenset(
-    {
-        "azure-cosmos-db-update",
-        "azure-function-app-set-min-tls-version-quick-action",
-        "azure-nsg-security-rule-create",
-        "azure-nsg-security-rule-delete",
-        "azure-nsg-security-rule-get",
-        "azure-nsg-security-rule-update",
-        "azure-nsg-security-rules-list",
-        "azure-set-function-app-http-version2-0-quick-action",
-        "azure-sql-db-threat-policy-update",
-        "azure-webapp-assign-managed-identity-quick-action",
-        "azure-webapp-auth-update",
-        "azure-webapp-auth-update-quick-action",
-        "azure-webapp-config-set",
-        "azure-webapp-disable-remote-debugging-quick-action",
-        "azure-webapp-set-http2-quick-action",
-        "azure-webapp-set-min-tls-version-quick-action",
-        "azure-webapp-update",
-        "azure-webapp-update-assign-managed-identity-quick-action",
     }
 )
 
@@ -15010,7 +14983,6 @@ def main():  # pragma: no cover
             CloudTypes.AZURE.value,
             is_all_commands_allowed,
             CSPM_REMEDIATION_ALWAYS_ALLOWED_COMMANDS,
-            CSPM_REMEDIATION_DEPRECATED_COMMANDS,
         )
 
         commands_with_params_and_args = {

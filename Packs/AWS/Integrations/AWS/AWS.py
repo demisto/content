@@ -11745,7 +11745,6 @@ COMMAND_REQUIREMENTS: dict[str, tuple[AWSServices, list[str]]] = {
         AWSServices.EC2,
         [
             "ec2:RunInstances",
-            "iam:PassRole",
         ],
     ),
     "aws-ec2-instances-monitor": (AWSServices.EC2, ["ec2:MonitorInstances"]),
@@ -11854,7 +11853,6 @@ COMMAND_REQUIREMENTS: dict[str, tuple[AWSServices, list[str]]] = {
         AWSServices.LAMBDA,
         [
             "lambda:CreateFunction",
-            "iam:PassRole",
         ],
     ),
     "aws-lambda-function-delete": (AWSServices.LAMBDA, ["lambda:DeleteFunction"]),
@@ -11877,6 +11875,7 @@ COMMAND_REQUIREMENTS: dict[str, tuple[AWSServices, list[str]]] = {
     "aws-ssm-tag-add": (AWSServices.SSM, ["ssm:AddTagsToResource"]),
     "aws-ssm-tag-remove": (AWSServices.SSM, ["ssm:RemoveTagsFromResource"]),
     "aws-ssm-tags-list": (AWSServices.SSM, ["ssm:ListTagsForResource"]),
+    "aws-ssm-parameters-list": (AWSServices.SSM, ["ssm:DescribeParameters"]),
     "aws-ssm-documents-list": (AWSServices.SSM, ["ssm:ListDocuments"]),
     "aws-ssm-document-describe": (AWSServices.SSM, ["ssm:DescribeDocument"]),
     "aws-ssm-automation-executions-list": (AWSServices.SSM, ["ssm:DescribeAutomationExecutions"]),
@@ -11931,7 +11930,16 @@ COMMAND_REQUIREMENTS: dict[str, tuple[AWSServices, list[str]]] = {
     ),
     "aws-network-firewall-firewall-policy-describe": (AWSServices.NetworkFirewall, ["network-firewall:DescribeFirewallPolicy"]),
     "aws-network-firewall-firewall-policies-list": (AWSServices.NetworkFirewall, ["network-firewall:ListFirewallPolicies"]),
-    "aws-network-firewall-firewall-policy-create": (AWSServices.NetworkFirewall, ["network-firewall:CreateFirewallPolicy"]),
+    "aws-network-firewall-firewall-policy-create": (
+        AWSServices.NetworkFirewall,
+        [
+            "network-firewall:CreateFirewallPolicy",
+            "ec2:DescribeSubnets",
+            "ec2:DescribeVpcs",
+            "network-firewall:DescribeFirewallPolicy",
+            "network-firewall:TagResource",
+        ],
+    ),
     "aws-network-firewall-firewall-policy-associate": (
         AWSServices.NetworkFirewall,
         ["network-firewall:AssociateFirewallPolicy"],
@@ -11948,7 +11956,10 @@ COMMAND_REQUIREMENTS: dict[str, tuple[AWSServices, list[str]]] = {
     ),
     "aws-network-firewall-subnets-associate": (AWSServices.NetworkFirewall, ["network-firewall:AssociateSubnets"]),
     "aws-network-firewall-subnets-disassociate": (AWSServices.NetworkFirewall, ["network-firewall:DisassociateSubnets"]),
-    "aws-network-firewall-rule-group-create": (AWSServices.NetworkFirewall, ["network-firewall:CreateRuleGroup"]),
+    "aws-network-firewall-rule-group-create": (
+        AWSServices.NetworkFirewall,
+        ["network-firewall:CreateRuleGroup", "network-firewall:TagResource"],
+    ),
     "aws-network-firewall-rule-group-delete": (AWSServices.NetworkFirewall, ["network-firewall:DeleteRuleGroup"]),
     "aws-network-firewall-rule-group-describe": (AWSServices.NetworkFirewall, ["network-firewall:DescribeRuleGroup"]),
     "aws-network-firewall-rule-groups-list": (AWSServices.NetworkFirewall, ["network-firewall:ListRuleGroups"]),
@@ -11968,7 +11979,18 @@ COMMAND_REQUIREMENTS: dict[str, tuple[AWSServices, list[str]]] = {
     ),
     "aws-network-firewall-logging-configuration-update": (
         AWSServices.NetworkFirewall,
-        ["network-firewall:UpdateLoggingConfiguration"],
+        [
+            "network-firewall:UpdateLoggingConfiguration",
+            "firehose:TagDeliveryStream",
+            "iam:CreateServiceLinkedRole",
+            "s3:GetBucketPolicy",
+            "s3:PutBucketPolicy",
+            "logs: CreateLogDelivery",
+            "DeleteLogDelivery",
+            "GetLogDelivery",
+            "ListLogDeliveries",
+            "UpdateLogDelivery",
+        ],
     ),
 }
 
@@ -12002,7 +12024,6 @@ CSPM_REMEDIATION_ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "ecs:UpdateClusterSettings",
         "acm:UpdateCertificateOptions",
         "lambda:UpdateFunctionConfiguration",
-        "lambda:UpdateFunctionUrlConfig",
         "s3:PutBucketPolicy",
     }
 )
@@ -12236,6 +12257,54 @@ def print_debug_logs(client: BotoClient, message: str):
     demisto.debug(f"[{service_name}] {demisto.command()}: {message}")
 
 
+def _validate_caller_identity(timeout: int, credentials: dict = {}, params: dict = {}) -> None:
+    """
+    Create an STS client and call ``sts:GetCallerIdentity``, which requires no IAM permissions.
+
+    Args:
+        timeout (int): Connect and read timeout in seconds.
+        credentials (dict): Platform-supplied credentials. Empty on the marketplace path.
+        params (dict): Integration configuration parameters.
+
+    Raises:
+        Exception: If the client cannot be created or the credentials are rejected.
+    """
+    sts_client, _ = get_service_client(
+        credentials=credentials,
+        params=params,
+        service_name=AWSServices.STS,
+        config=Config(connect_timeout=timeout, read_timeout=timeout, retries={"max_attempts": 1}),
+    )
+    demisto.debug("[COOC_HEALTHCHECK] [AWS] calling sts.GetCallerIdentity")
+    sts_client.get_caller_identity()
+    demisto.debug("[COOC_HEALTHCHECK] [AWS] sts.GetCallerIdentity succeeded")
+
+
+def _check_credentials(credentials: dict, account_id: str, connector_id: str) -> HealthCheckError | None:
+    """
+    Validate the credentials of an account as part of a health check.
+
+    Args:
+        credentials (dict): AWS credentials
+        account_id (str): AWS account ID
+        connector_id (str): Connector identifier
+
+    Returns:
+        HealthCheckError | None: A connectivity error (ERROR) if the credentials could not be validated, None otherwise.
+    """
+    try:
+        _validate_caller_identity(timeout=3, credentials=credentials)
+    except Exception as err:
+        demisto.debug(f"[AWS Health Check] Failed to validate the credentials of {account_id=}: {type(err).__name__}: {err}")
+        return HealthCheckError(
+            account_id=account_id,
+            connector_id=connector_id,
+            message=f"Failed to connect to AWS: {err}",
+            error_type=ErrorType.CONNECTIVITY_ERROR,
+        )
+    return None
+
+
 def test_module(params: dict) -> str:
     """
     Validate marketplace credentials by calling ``sts:GetCallerIdentity``.
@@ -12250,13 +12319,7 @@ def test_module(params: dict) -> str:
         f"[COOC_HEALTHCHECK] [AWS] test-module: marketplace path, region={params.get('region') or DEFAULT_REGION}, "
         f"role_arn_set={bool(params.get('role_arn'))}, endpoint_url={params.get('endpoint_url') or None}"
     )
-    sts_client, _ = get_service_client(
-        params=params,
-        service_name=AWSServices.STS,
-        config=Config(connect_timeout=5, read_timeout=5, retries={"max_attempts": 1}),
-    )
-    demisto.debug("[COOC_HEALTHCHECK] [AWS] test-module: calling sts.GetCallerIdentity")
-    sts_client.get_caller_identity()
+    _validate_caller_identity(timeout=5, params=params)
     demisto.info("[AWS] test-module: sts.GetCallerIdentity succeeded")
     return "ok"
 
@@ -12318,6 +12381,10 @@ def health_check(credentials: dict, account_id: str, connector_id: str) -> list[
             demisto.info(f"[AWS Automation Health Check] Connectivity error: {error_msg}")
             return connectivity_error
 
+        # Client creation makes no API call, so validate the credentials against AWS.
+        if credentials_error := _check_credentials(credentials, account_id, connector_id):
+            return credentials_error
+
         demisto.info("[AWS Automation Health Check] All services connected successfully")
         return None
 
@@ -12355,27 +12422,7 @@ def cspm_remediation_health_check(credentials: dict, account_id: str, connector_
         f"[COOC_HEALTHCHECK] [AWS CSPM Remediation Health Check] Starting health check: {account_id=}, {connector_id=}, "
         f"credentials_received={bool(credentials)}"
     )
-    try:
-        sts_client, _ = get_service_client(
-            credentials=credentials,
-            service_name=AWSServices.STS,
-            config=Config(connect_timeout=3, read_timeout=3, retries={"max_attempts": 1}),
-        )
-        demisto.debug("[COOC_HEALTHCHECK] [AWS CSPM Remediation Health Check] calling sts.GetCallerIdentity")
-        sts_client.get_caller_identity()
-    except Exception as err:
-        demisto.debug(
-            f"[AWS CSPM Remediation Health Check] Failed to validate the credentials of {account_id=}: "
-            f"{type(err).__name__}: {err}"
-        )
-        return HealthCheckError(
-            account_id=account_id,
-            connector_id=connector_id,
-            message=f"Failed to connect to AWS: {err}",
-            error_type=ErrorType.CONNECTIVITY_ERROR,
-        )
-    demisto.debug(f"[AWS CSPM Remediation Health Check] The credentials of {account_id=} are valid")
-    return None
+    return _check_credentials(credentials, account_id, connector_id)
 
 
 def register_proxydome_header(boto_client: BotoClient) -> None:

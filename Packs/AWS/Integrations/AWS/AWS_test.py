@@ -23066,3 +23066,44 @@ def test_cspm_remediation_health_check_failure(mocker):
         "classification": HealthStatus.ERROR,
         "capability": "AUTOMATION",
     }
+
+
+def test_health_check_success_calls_get_caller_identity(mocker):
+    """
+    Given: Valid AWS credentials.
+    When: health_check is called.
+    Then: None is returned, and get_caller_identity is called once, using the credentials, after all service clients.
+    """
+    from AWS import AWSServices, health_check
+
+    mock_client = mocker.Mock()
+    mock_get_service_client = mocker.patch("AWS.get_service_client", return_value=(mock_client, None))
+    credentials = {"key": "key", "access_token": "secret", "session_token": "token"}
+
+    result = health_check(credentials, "123456789012", "connector-1")
+
+    assert result is None
+    sts_call = mock_get_service_client.call_args_list[-1]
+    assert sts_call.kwargs["credentials"] == credentials
+    assert sts_call.kwargs["service_name"] == AWSServices.STS
+    mock_client.get_caller_identity.assert_called_once_with()
+
+
+def test_health_check_invalid_credentials(mocker):
+    """
+    Given: AWS credentials that cannot be validated (get_caller_identity fails).
+    When: health_check is called.
+    Then: A connectivity error with the failure reason is returned.
+    """
+    from AWS import health_check
+    from COOCApiModule import ErrorType
+
+    mock_client = mocker.Mock()
+    mock_client.get_caller_identity.side_effect = Exception("Invalid token")
+    mocker.patch("AWS.get_service_client", return_value=(mock_client, None))
+
+    result = health_check({"key": "key"}, "123456789012", "connector-1")
+
+    assert result is not None
+    assert result.to_dict()["error"] == ErrorType.CONNECTIVITY_ERROR
+    assert result.to_dict()["message"] == "Failed to connect to AWS: Invalid token"

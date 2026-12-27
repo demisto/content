@@ -451,10 +451,6 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
     "gcp-compute-instance-insert": (GCPServices.COMPUTE, ["compute.instances.create"]),
     "gcp-compute-instance-delete": (GCPServices.COMPUTE, ["compute.instances.delete"]),
     "gcp-compute-instance-reset": (GCPServices.COMPUTE, ["compute.instances.reset"]),
-    "gcp-compute-instance-metadata-set": (
-        GCPServices.COMPUTE,
-        ["compute.instances.setMetadata", "compute.instances.get", "iam.serviceAccounts.actAs"],
-    ),
     "gcp-compute-instance-machine-type-set": (GCPServices.COMPUTE, ["compute.instances.setMachineType"]),
     "gcp-compute-instances-aggregated-list": (GCPServices.COMPUTE, ["compute.instances.list"]),
     "gcp-compute-instances-list": (GCPServices.COMPUTE, ["compute.instances.list"]),
@@ -736,16 +732,6 @@ CSPM_REMEDIATION_ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "compute.subnetworks.get",
         "compute.subnetworks.setPrivateIpGoogleAccess",
         "container.clusters.update",
-        "compute.instances.setMetadata",
-    }
-)
-
-# Deprecated commands that are not allowed with the CSPM Remediation permission set,
-# although all their required permissions are granted by it. Use their replacement commands instead.
-CSPM_REMEDIATION_DEPRECATED_COMMANDS: frozenset[str] = frozenset(
-    {
-        "gcp-container-cluster-security-update",
-        "gcp-storage-bucket-policy-list",
     }
 )
 
@@ -9261,7 +9247,6 @@ def main():  # pragma: no cover
             CSPM_REMEDIATION_ALLOWED_PERMISSIONS,
             CloudTypes.GCP.value,
             is_all_commands_allowed,
-            blocked_commands=CSPM_REMEDIATION_DEPRECATED_COMMANDS,
         )
 
         # Handlers take (creds, args), except polling handlers (see POLLING_COMMANDS) which take (args, creds).
