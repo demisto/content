@@ -1,0 +1,24 @@
+category: Utilities
+commonfields:
+  id: InvalidPreview
+  version: -1
+sectionorder:
+- Connect
+- Collect
+configuration: []
+description: Invalid example, this description does not start with the Preview text.
+display: Invalid Preview (Preview)
+name: InvalidPreview
+script:
+  commands:
+  - arguments: []
+    description: Returns hello.
+    name: invalid-preview-hello
+  dockerimage: demisto/python3:3.12.16.16131418
+  runonce: false
+  script: '-'
+  subtype: python3
+  type: python
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)
