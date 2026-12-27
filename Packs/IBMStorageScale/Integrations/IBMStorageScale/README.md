@@ -170,7 +170,7 @@ This command has no arguments.
 ### ibm-storage-scale-acl-delete
 
 ***
-Deletes all REST API access control lists (ACL) defined for a user group. This is a potentially destructive operation.
+Deletes all REST API access control list (ACL) entries of a user group. This is a potentially destructive operation.
 
 #### Base Command
 
@@ -200,7 +200,7 @@ Returns information about the access control list (ACL) for a file or directory 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | file_system_name | The name of the file system (for example, gpfs0). | Required |
-| path | The file path relative to the file system mount point. Use forward slashes (for example, mnt/gpfs0/rest01). | Required |
+| path | The file path relative to the file system mount point. Use forward slashes (for example, rest01 or dir1/file1.txt). | Required |
 | fields | A comma-separated list of fields to include in the response. To include all available fields, use ":all:". When omitted, the API applies its own default behavior. | Optional |
 
 #### Context Output
@@ -255,7 +255,7 @@ Deletes a specific REST API access control list (ACL) entry for a user group. Th
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | user_group | The user group name the ACL entry belongs to. | Required |
-| entry_id | The ID of the ACL entry to delete. | Required |
+| entry_id | The numeric ID of the ACL entry to delete (the entryId returned by ibm-storage-scale-acl-list). | Required |
 
 #### Context Output
 

@@ -165,7 +165,7 @@ script:
       required: true
       isArray: false
     - name: path
-      description: 'The file path relative to the file system mount point. Use forward slashes (for example, mnt/gpfs0/rest01).'
+      description: 'The file path relative to the file system mount point. Use forward slashes (for example, rest01 or dir1/file1.txt).'
       required: true
       isArray: false
     - name: fields
@@ -192,7 +192,7 @@ script:
       description: The special flags and inheritance definition string (for example, 'fd').
       type: String
   - name: ibm-storage-scale-acl-delete
-    description: Deletes all REST API access control lists (ACL) defined for a user group. This is a potentially destructive operation.
+    description: Deletes all REST API access control list (ACL) entries of a user group. This is a potentially destructive operation.
     execution: true
     arguments:
     - name: user_group
@@ -209,7 +209,7 @@ script:
       required: true
       isArray: false
     - name: entry_id
-      description: The ID of the ACL entry to delete.
+      description: The numeric ID of the ACL entry to delete (the entryId returned by ibm-storage-scale-acl-list).
       required: true
       isArray: false
     outputs: []
