@@ -128,7 +128,13 @@ filter source_log_type = "Admin Audit Events" or source_log_type = "Security Aud
         xdm.event.original_event_type = concat(source_log_type, ".", get_category),
         xdm.event.description = concat(get_description, " ", data -> actionText),
         xdm.event.id = id,
-        xdm.event.outcome = if(eventStatus = "SUCCESS", XDM_CONST.OUTCOME_SUCCESS, eventStatus = "FAILURE", XDM_CONST.OUTCOME_FAILED, XDM_CONST.OUTCOME_UNKNOWN),
+        // Webex sends no status on admin sign-ins; the LOGINS event itself ("An Admin logged in") is only written for a successful sign-in.
+        // An explicit status still wins; other events without a status stay UNKNOWN.
+        xdm.event.outcome = if(
+            eventStatus = "SUCCESS", XDM_CONST.OUTCOME_SUCCESS,
+            eventStatus = "FAILURE", XDM_CONST.OUTCOME_FAILED,
+            get_category = "LOGINS" and get_description = "An Admin logged in", XDM_CONST.OUTCOME_SUCCESS,
+            XDM_CONST.OUTCOME_UNKNOWN),
         xdm.event.outcome_reason = result,
         xdm.source.user.identifier = get_actor_id,
         xdm.source.identity.identifier = get_actor_id,
