@@ -1602,10 +1602,10 @@ def test_module(client: Client, fetch_table, fetch_fields, is_fetch, fetch_query
         # fetch params not to be tested (won't be used)
         query = build_connectivity_test_query()
     client.query_loggings(query)
-    return_outputs("ok")
+    return_results("ok")
 
 
-def query_logs_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def query_logs_command(args: dict, client: Client) -> CommandResults:
     """
     Return the result of querying the Logging service
     """
@@ -1626,11 +1626,15 @@ def query_logs_command(args: dict, client: Client) -> tuple[str, dict[str, list[
             for record in records
         ]
     human_readable = tableToMarkdown("Logs " + table_name + " table", output_results, removeNull=True)
-    ec = {"CDL.Logging": output_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="CDL.Logging",
+        outputs=output_results,
+        raw_response=raw_results,
+    )
 
 
-def query_logs_sls_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def query_logs_sls_command(args: dict, client: Client) -> CommandResults:
     """
     Table name is stored in log_type attribute of the records
     Args:
@@ -1656,8 +1660,12 @@ def query_logs_sls_command(args: dict, client: Client) -> tuple[str, dict[str, l
             for record in records
         ]
     human_readable = tableToMarkdown("Logs " + table_name + " table", output_results, removeNull=True)
-    ec = {"SLS.Logging": output_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="SLS.Logging",
+        outputs=output_results,
+        raw_response=raw_results,
+    )
 
 
 def get_table_name(query: str) -> str:
@@ -1676,7 +1684,7 @@ def get_table_name(query: str) -> str:
     return "Unrecognized table name"
 
 
-def get_critical_logs_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def get_critical_logs_command(args: dict, client: Client) -> CommandResults:
     """
     Queries Cortex Logging according to a pre-set query
     """
@@ -1693,11 +1701,15 @@ def get_critical_logs_command(args: dict, client: Client) -> tuple[str, dict[str
     transformed_results = [threat_context_transformer(record) for record in records]
 
     human_readable = tableToMarkdown("Logs threat table", transformed_results, removeNull=True)
-    ec = {"CDL.Logging.Threat": transformed_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="CDL.Logging.Threat",
+        outputs=transformed_results,
+        raw_response=raw_results,
+    )
 
 
-def get_critical_logs_sls_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def get_critical_logs_sls_command(args: dict, client: Client) -> CommandResults:
     """
     Queries Cortex Logging according to a pre-set query
     Returns:
@@ -1716,8 +1728,12 @@ def get_critical_logs_sls_command(args: dict, client: Client) -> tuple[str, dict
     transformed_results = [threat_context_transformer(record) for record in records]
 
     human_readable = tableToMarkdown("Logs threat table", transformed_results, removeNull=True)
-    ec = {"SLS.Logging.Threat": transformed_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="SLS.Logging.Threat",
+        outputs=transformed_results,
+        raw_response=raw_results,
+    )
 
 
 def query_timestamp(args: dict) -> tuple[datetime, datetime]:
@@ -1734,7 +1750,7 @@ def query_timestamp(args: dict) -> tuple[datetime, datetime]:
     return query_start_time.replace(microsecond=0), query_end_time.replace(microsecond=0)
 
 
-def get_social_applications_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def get_social_applications_command(args: dict, client: Client) -> CommandResults:
     """Queries Cortex Logging according to a pre-set query"""
     logs_amount = args.get("limit")
     query_start_time, query_end_time = query_timestamp(args)
@@ -1749,11 +1765,15 @@ def get_social_applications_command(args: dict, client: Client) -> tuple[str, di
     transformed_results = [traffic_context_transformer(record) for record in records]
 
     human_readable = tableToMarkdown("Logs traffic table", transformed_results, removeNull=True)
-    ec = {"CDL.Logging.Traffic": transformed_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="CDL.Logging.Traffic",
+        outputs=transformed_results,
+        raw_response=raw_results,
+    )
 
 
-def get_social_applications_sls_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def get_social_applications_sls_command(args: dict, client: Client) -> CommandResults:
     """
     Queries Cortex Logging according to a pre-set query
 
@@ -1773,11 +1793,15 @@ def get_social_applications_sls_command(args: dict, client: Client) -> tuple[str
     transformed_results = [traffic_context_transformer(record) for record in records]
 
     human_readable = tableToMarkdown("Logs traffic table", transformed_results, removeNull=True)
-    ec = {"SLS.Logging.Traffic": transformed_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="SLS.Logging.Traffic",
+        outputs=transformed_results,
+        raw_response=raw_results,
+    )
 
 
-def search_by_file_hash_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def search_by_file_hash_command(args: dict, client: Client) -> CommandResults:
     """
     Queries Cortex Logging according to a pre-set query
     """
@@ -1796,11 +1820,15 @@ def search_by_file_hash_command(args: dict, client: Client) -> tuple[str, dict[s
     transformed_results = [threat_context_transformer(record) for record in records]
 
     human_readable = tableToMarkdown("Logs threat table", transformed_results, removeNull=True)
-    ec = {"CDL.Logging.Threat": transformed_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="CDL.Logging.Threat",
+        outputs=transformed_results,
+        raw_response=raw_results,
+    )
 
 
-def search_by_file_hash_sls_command(args: dict, client: Client) -> tuple[str, dict[str, list[dict]], list[dict[str, Any]]]:
+def search_by_file_hash_sls_command(args: dict, client: Client) -> CommandResults:
     """
     Queries Cortex Logging according to a pre-set query
     Returns:
@@ -1821,11 +1849,15 @@ def search_by_file_hash_sls_command(args: dict, client: Client) -> tuple[str, di
     transformed_results = [threat_context_transformer(record) for record in records]
 
     human_readable = tableToMarkdown("Logs threat table", transformed_results, removeNull=True)
-    ec = {"SLS.Logging.Threat": transformed_results}
-    return human_readable, ec, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix="SLS.Logging.Threat",
+        outputs=transformed_results,
+        raw_response=raw_results,
+    )
 
 
-def query_traffic_logs_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_traffic_logs_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.traffic table
 
@@ -1837,7 +1869,7 @@ def query_traffic_logs_command(args: dict, client: Client) -> tuple[str, dict, l
     return query_table_logs(args, client, table_name, context_transformer_function, table_context_path)
 
 
-def query_traffic_logs_sls_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_traffic_logs_sls_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.traffic table
 
@@ -1849,7 +1881,7 @@ def query_traffic_logs_sls_command(args: dict, client: Client) -> tuple[str, dic
     return query_table_logs(args, client, table_name, context_transformer_function, table_context_path)
 
 
-def query_threat_logs_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_threat_logs_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.threat table
 
@@ -1861,7 +1893,7 @@ def query_threat_logs_command(args: dict, client: Client) -> tuple[str, dict, li
     return query_table_logs(args, client, query_table_name, context_transformer_function, table_context_path)
 
 
-def query_threat_logs_sls_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_threat_logs_sls_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.threat table
 
@@ -1873,7 +1905,7 @@ def query_threat_logs_sls_command(args: dict, client: Client) -> tuple[str, dict
     return query_table_logs(args, client, query_table_name, context_transformer_function, table_context_path)
 
 
-def query_url_logs_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_url_logs_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.url table
 
@@ -1885,7 +1917,7 @@ def query_url_logs_command(args: dict, client: Client) -> tuple[str, dict, list[
     return query_table_logs(args, client, query_table_name, context_transformer_function, table_context_path)
 
 
-def query_url_logs_sls_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_url_logs_sls_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.url table
 
@@ -1897,14 +1929,14 @@ def query_url_logs_sls_command(args: dict, client: Client) -> tuple[str, dict, l
     return query_table_logs(args, client, query_table_name, context_transformer_function, table_context_path)
 
 
-def query_file_data_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_file_data_command(args: dict, client: Client) -> CommandResults:
     query_table_name: str = "file_data"
     context_transformer_function = files_context_transformer
     table_context_path: str = "CDL.Logging.File"
     return query_table_logs(args, client, query_table_name, context_transformer_function, table_context_path)
 
 
-def query_file_data_sls_command(args: dict, client: Client) -> tuple[str, dict, list[dict[str, Any]]]:
+def query_file_data_sls_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.file_data table
 
@@ -1916,7 +1948,7 @@ def query_file_data_sls_command(args: dict, client: Client) -> tuple[str, dict, 
     return query_table_logs(args, client, query_table_name, context_transformer_function, table_context_path)
 
 
-def query_gp_logs_command(args: dict, client: Client):
+def query_gp_logs_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.globalprotect table
 
@@ -1928,7 +1960,7 @@ def query_gp_logs_command(args: dict, client: Client):
     return query_table_logs(args, client, table_name, context_transformer_function, table_context_path, True)
 
 
-def query_gp_logs_sls_command(args: dict, client: Client):
+def query_gp_logs_sls_command(args: dict, client: Client) -> CommandResults:
     """
     The function of the command that queries firewall.globalprotect table
 
@@ -1947,7 +1979,7 @@ def query_table_logs(
     context_transformer_function: Callable[[dict], dict],
     table_context_path: str,
     is_gp_logs_query: bool = False,
-) -> tuple[str, dict, list[dict[str, Any]]]:
+) -> CommandResults:
     """
     This function is a generic function that get's all the data needed for a specific table of Cortex and acts as a
     regular command function
@@ -1964,8 +1996,12 @@ def query_table_logs(
     outputs = [context_transformer_function(record) for record in results]
     human_readable = records_to_human_readable_output(fields, table_name, results, is_gp_logs_query)
 
-    context_outputs: dict = {table_context_path: outputs}
-    return human_readable, context_outputs, raw_results
+    return CommandResults(
+        readable_output=human_readable,
+        outputs_prefix=table_context_path,
+        outputs=outputs,
+        raw_response=raw_results,
+    )
 
 
 def build_query(args, table_name):
@@ -2056,7 +2092,7 @@ def main():
     # needs to be executed before creating a Client
     if command == "cdl-reset-authentication-timeout":
         Client.reset_failure_times()
-        return_outputs(readable_output="Caching mechanism failure time counters have been successfully reset.")
+        return_results(CommandResults(readable_output="Caching mechanism failure time counters have been successfully reset."))
         return
 
     use_commercial_gateway = argToBoolean(params.get("use_commercial_gateway", False))
@@ -2085,41 +2121,41 @@ def main():
                 params.get("first_fetch_timestamp", "24 hours").strip(),
             )
         elif command == "cdl-query-logs":
-            return_outputs(*query_logs_command(args, client))
+            return_results(query_logs_command(args, client))
         elif command == "sls-query-logs":
-            return_outputs(*query_logs_sls_command(args, client))
+            return_results(query_logs_sls_command(args, client))
         elif command == "cdl-get-critical-threat-logs":
-            return_outputs(*get_critical_logs_command(args, client))
+            return_results(get_critical_logs_command(args, client))
         elif command == "sls-get-critical-threat-logs":
-            return_outputs(*get_critical_logs_sls_command(args, client))
+            return_results(get_critical_logs_sls_command(args, client))
         elif command == "cdl-get-social-applications":
-            return_outputs(*get_social_applications_command(args, client))
+            return_results(get_social_applications_command(args, client))
         elif command == "sls-get-social-applications":
-            return_outputs(*get_social_applications_sls_command(args, client))
+            return_results(get_social_applications_sls_command(args, client))
         elif command == "cdl-search-by-file-hash":
-            return_outputs(*search_by_file_hash_command(args, client))
+            return_results(search_by_file_hash_command(args, client))
         elif command == "sls-search-by-file-hash":
-            return_outputs(*search_by_file_hash_sls_command(args, client))
+            return_results(search_by_file_hash_sls_command(args, client))
         elif command == "cdl-query-traffic-logs":
-            return_outputs(*query_traffic_logs_command(args, client))
+            return_results(query_traffic_logs_command(args, client))
         elif command == "sls-query-traffic-logs":
-            return_outputs(*query_traffic_logs_sls_command(args, client))
+            return_results(query_traffic_logs_sls_command(args, client))
         elif command == "cdl-query-threat-logs":
-            return_outputs(*query_threat_logs_command(args, client))
+            return_results(query_threat_logs_command(args, client))
         elif command == "sls-query-threat-logs":
-            return_outputs(*query_threat_logs_sls_command(args, client))
+            return_results(query_threat_logs_sls_command(args, client))
         elif command == "cdl-query-url-logs":
-            return_outputs(*query_url_logs_command(args, client))
+            return_results(query_url_logs_command(args, client))
         elif command == "sls-query-url-logs":
-            return_outputs(*query_url_logs_sls_command(args, client))
+            return_results(query_url_logs_sls_command(args, client))
         elif command == "cdl-query-file-data":
-            return_outputs(*query_file_data_command(args, client))
+            return_results(query_file_data_command(args, client))
         elif command == "sls-query-file-data":
-            return_outputs(*query_file_data_sls_command(args, client))
+            return_results(query_file_data_sls_command(args, client))
         elif command == "cdl-query-gp-logs":
-            return_outputs(*query_gp_logs_command(args, client))
+            return_results(query_gp_logs_command(args, client))
         elif command == "sls-query-gp-logs":
-            return_outputs(*query_gp_logs_sls_command(args, client))
+            return_results(query_gp_logs_sls_command(args, client))
         elif command == "fetch-incidents":
             first_fetch_timestamp = params.get("first_fetch_timestamp", "24 hours").strip()
             fetch_severity = params.get("firewall_severity")

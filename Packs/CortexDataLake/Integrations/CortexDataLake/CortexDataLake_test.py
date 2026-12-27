@@ -220,13 +220,15 @@ def test_query_logs_command_transform_results_1():
             return cdl_records, []
 
     # test 1, with no transform_results options, should transform to common context
-    _, results_xform, _ = query_logs_command({"limit": "1", "query": "SELECT * FROM `firewall.traffic`"}, MockClient())
+    results_xform = query_logs_command({"limit": "1", "query": "SELECT * FROM `firewall.traffic`"}, MockClient()).to_context()[
+        "EntryContext"
+    ]
     assert results_xform == {"CDL.Logging": cdl_records_xform}
 
     # test 2, with transform_results options, should transform to common context
-    _, results_noxform, _ = query_logs_command(
+    results_noxform = query_logs_command(
         {"limit": "1", "query": "SELECT * FROM `firewall.traffic`", "transform_results": "false"}, MockClient()
-    )
+    ).to_context()["EntryContext"]
     assert results_noxform == {"CDL.Logging": cdl_records}
 
 
@@ -250,13 +252,15 @@ def test_query_logs_sls_command_transform_results_1():
             return cdl_records, []
 
     # test 1, with no transform_results options, should transform to common context
-    _, results_xform, _ = query_logs_sls_command({"limit": "1", "query": "SELECT * FROM `firewall.traffic`"}, MockClient())
+    results_xform = query_logs_sls_command(
+        {"limit": "1", "query": "SELECT * FROM `firewall.traffic`"}, MockClient()
+    ).to_context()["EntryContext"]
     assert results_xform == {"SLS.Logging": cdl_records_xform}
 
     # test 2, with transform_results options, should transform to common context
-    _, results_noxform, _ = query_logs_sls_command(
+    results_noxform = query_logs_sls_command(
         {"limit": "1", "query": "SELECT * FROM `firewall.traffic`", "transform_results": "false"}, MockClient()
-    )
+    ).to_context()["EntryContext"]
     assert results_noxform == {"SLS.Logging": cdl_records}
 
 
@@ -278,7 +282,9 @@ def test_query_logs_command_transform_sysmtem_logs():
         def query_loggings(self, query, page_number=None, page_size=None):
             return cdl_records, []
 
-    _, results_xform, _ = query_logs_command({"limit": "1", "query": "SELECT * FROM `log.system`"}, MockClient())
+    results_xform = query_logs_command({"limit": "1", "query": "SELECT * FROM `log.system`"}, MockClient()).to_context()[
+        "EntryContext"
+    ]
 
     assert results_xform == {"CDL.Logging": cdl_records_xform}
 
@@ -301,7 +307,9 @@ def test_query_logs_sls_command_transform_sysmtem_logs():
         def query_loggings(self, query, page_number=None, page_size=None):
             return cdl_records, []
 
-    _, results_xform, _ = query_logs_sls_command({"limit": "1", "query": "SELECT * FROM `log.system`"}, MockClient())
+    results_xform = query_logs_sls_command({"limit": "1", "query": "SELECT * FROM `log.system`"}, MockClient()).to_context()[
+        "EntryContext"
+    ]
 
     assert results_xform == {"SLS.Logging": cdl_records_xform}
 
@@ -324,7 +332,9 @@ def test_query_gp_logs_command():
         def query_loggings(self, query, page_number=None, page_size=None):
             return cdl_records, []
 
-    _, results_xform, _ = query_gp_logs_command({"limit": "1", "start_time": "1970-01-01 00:00:00"}, MockClient())
+    results_xform = query_gp_logs_command({"limit": "1", "start_time": "1970-01-01 00:00:00"}, MockClient()).to_context()[
+        "EntryContext"
+    ]
 
     assert results_xform == {"CDL.Logging.GlobalProtect": cdl_records_xform}
 
@@ -347,7 +357,9 @@ def test_query_gp_logs_sls_command():
         def query_loggings(self, query, page_number=None, page_size=None):
             return cdl_records, []
 
-    _, results_xform, _ = query_gp_logs_sls_command({"limit": "1", "start_time": "1970-01-01 00:00:00"}, MockClient())
+    results_xform = query_gp_logs_sls_command({"limit": "1", "start_time": "1970-01-01 00:00:00"}, MockClient()).to_context()[
+        "EntryContext"
+    ]
 
     assert results_xform == {"SLS.Logging.GlobalProtect": cdl_records_xform}
 
@@ -390,7 +402,7 @@ class TestPagination:
             - Validate that the query is built correctly without the LIMIT value, and the page number is set
         """
         command = getattr(__import__("CortexDataLake"), command_function)
-        _, _, _ = command(self.args, self.MockClient())
+        command(self.args, self.MockClient())
 
     def test_build_query(self):
         """
