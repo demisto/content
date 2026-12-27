@@ -1,3 +1,11 @@
+args:
+- description: The Cortex XSIAM tenant ID, found as "Cortex XSIAM Project ID" in the
+    About info.
+    About info
+  name: tenant_id
+  required: true
+  supportedFeatures: []
+  supportedModules: []
 comment: Export all Incident, Context and Widget data into Json format output.
 commonfields:
   id: 'HealthCheckExportIssueDataXSIAM'
