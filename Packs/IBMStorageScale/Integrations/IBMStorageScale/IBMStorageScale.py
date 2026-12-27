@@ -799,11 +799,14 @@ ACL_TABLE_HEADERS = ["User Group", "Entry ID", "Type", "Method", "URI"]
 
 
 def _acl_table_rows(acls: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Flatten the ACLs into one table row per entry (a group without entries gets a single row)."""
+    """Flatten the ACLs into one table row per entry (a group without entries gets a "No entries" row)."""
     rows: list[dict[str, Any]] = []
     for acl in acls:
         user_group = acl.get("userGroup")
-        entries = acl.get("entries") or [{}]
+        entries = acl.get("entries")
+        if not entries:
+            rows.append({"User Group": user_group, "Entry ID": "No entries"})
+            continue
         for entry in entries:
             rows.append(
                 {

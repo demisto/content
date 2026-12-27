@@ -714,7 +714,7 @@ class TestAclList:
         assert "|User Group|Entry ID|Type|Method|URI|" in lines
         assert "| GroupA | 1 | ALLOW | GET | /filesystems |" in lines
         assert "| GroupA | 2 | DENY | DELETE | /filesystems/{filesystemName} |" in lines
-        assert "| GroupB |  |  |  |  |" in lines
+        assert "| GroupB | No entries |  |  |  |" in lines
         assert "'entryId'" not in result.readable_output
 
     async def test_acl_list_400_raises_invalid_request(self, mocker: MockerFixture):
