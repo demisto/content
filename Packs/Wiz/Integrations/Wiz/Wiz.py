@@ -1,4 +1,5 @@
 import time
+import traceback
 import uuid
 
 from CommonServerPython import *
@@ -10,9 +11,10 @@ API_REQUEST_TIMEOUT = 115  # seconds; keep under the upstream gateway timeout to
 WIZ_HTTP_QUERIES_LIMIT = 500  # Request limit during run
 WIZ_API_LIMIT = 500  # limit number of returned records from the Wiz API
 MAX_NOTE_LENGTH = 1400  # Hard limit for issue note text length enforced by the Wiz API
+MAX_COMMENT_PAGES = 100
 WIZ = "wiz"
 
-WIZ_VERSION = "1.5.0"
+WIZ_VERSION = "1.9.0"
 INTEGRATION_GUID = "8864e131-72db-4928-1293-e292f0ed699f"
 NOT_DEFINED = "Not Defined"
 
@@ -173,19 +175,6 @@ query IssuesTable(
         externalId
         name
         url
-      }
-      notes {
-        id
-        createdAt
-        updatedAt
-        text
-        user {
-          name
-          email
-        }
-        serviceAccount {
-          name
-        }
       }
     }
     pageInfo {
@@ -1419,53 +1408,35 @@ mutation UpdateIssue(
     updateIssue(input: { id: $issueId, patch: $patch, override: $override }) {
       issue {
         id
-        notes {
-          ...IssueNoteDetails
-        }
         status
         dueAt
         resolutionReason
       }
     }
   }
-
-  fragment IssueNoteDetails on IssueNote {
-    id
-    text
-    updatedAt
-    createdAt
-    user {
-      id
-      email
-    }
-    serviceAccount {
-      id
-      name
-    }
-  }
 """
 CREATE_COMMENT_QUERY = """
-mutation CreateIssueComment($input: CreateIssueNoteInput!) {
-    createIssueNote(input: $input) {
-      issueNote {
-        createdAt
-        id
-        text
-        user {
-          id
-          email
-        }
+mutation CreateCommentThreadComment($input: AddCommentInput!) {
+  createCommentThreadComment(input: $input) { commentThread { id } }
+}
+"""
+DELETE_COMMENT_QUERY = """
+mutation DeleteComment($input: DeleteCommentInput!) {
+  deleteComment(input: $input) { commentThread { id } }
+}
+"""
+ISSUE_COMMENTS_QUERY = """
+query IssueComments($id: ID!, $after: String) {
+  issue(id: $id) {
+    commentThread {
+      comments(first: 500, after: $after, orderBy: { field: CREATED_AT, direction: ASC }) {
+        nodes { id body createdAt updatedAt author { name } serviceAccount { name } }
+        pageInfo { hasNextPage endCursor }
       }
     }
   }
-    """
-DELETE_NOTE_QUERY = """
-    mutation DeleteIssueNote($input: DeleteIssueNoteInput!) {
-    deleteIssueNote(input: $input) {
-      _stub
-    }
-  }
-    """
+}
+"""
 
 # Resources Queries
 PULL_RESOURCES_ID_NATIVE_QUERY = """
@@ -1569,6 +1540,9 @@ class WizInputParam:
     NATIVE_TYPES = "native_types"
     UPDATED_AT_BEFORE = "updated_at_before"
     UPDATED_AT_AFTER = "updated_at_after"
+    CREATED_AFTER = "created_after"
+    CREATED_BEFORE = "created_before"
+    LIMIT = "limit"
     STATUS = "status"
 
 
@@ -1654,6 +1628,7 @@ class WizMirrorField:
 
 
 XSOAR_MIRROR_MARKER = "Mirrored from Cortex XSOAR"
+XSOAR_STATUS_NOTE = "Status mirrored from Cortex XSOAR"
 DEFAULT_RESOLUTION_REASON = "WONT_FIX"
 
 WIZ_MIRRORED_FIELDS = ["status", "notes", "dueAt", "resolutionReason"]
@@ -1806,7 +1781,7 @@ def checkAPIerrors(query, variables):
 FETCH_ALL_ISSUES_BUDGET_SECONDS = 240  # 5-min Docker timeout - 60s safety margin
 
 
-def _fetch_all_issue_nodes(query, variables, deadline_seconds=FETCH_ALL_ISSUES_BUDGET_SECONDS):
+def _fetch_all_issue_nodes(query, variables, deadline_seconds=FETCH_ALL_ISSUES_BUDGET_SECONDS, max_records=None):
     """
     Fetch all issue nodes from a paginated issues query.
 
@@ -1816,6 +1791,11 @@ def _fetch_all_issue_nodes(query, variables, deadline_seconds=FETCH_ALL_ISSUES_B
     require completeness should narrow their filter; callers that tolerate
     partial results (mirror is the exception — it has its own single-page
     code path) get an actionable signal instead of a script crash.
+
+    When `max_records` is set, pagination stops once that many nodes are
+    accumulated and the result is truncated to exactly `max_records`. This
+    gives callers a deterministic ceiling regardless of how many issues match,
+    independent of the time budget. `None` keeps the fetch-everything behavior.
     """
     variables = dict(variables)
     started = time.monotonic()
@@ -1824,6 +1804,8 @@ def _fetch_all_issue_nodes(query, variables, deadline_seconds=FETCH_ALL_ISSUES_B
     nodes = list(response_json.get("data", {}).get("issues", {}).get("nodes", []))
 
     while response_json.get("data", {}).get("issues", {}).get("pageInfo", {}).get("hasNextPage"):
+        if max_records is not None and len(nodes) >= max_records:
+            break
         if time.monotonic() - started > deadline_seconds:
             demisto.info(
                 f"_fetch_all_issue_nodes: hit {deadline_seconds}s budget after {len(nodes)} nodes; "
@@ -1835,6 +1817,9 @@ def _fetch_all_issue_nodes(query, variables, deadline_seconds=FETCH_ALL_ISSUES_B
         page_nodes = response_json.get("data", {}).get("issues", {}).get("nodes", [])
         if page_nodes:
             nodes += page_nodes
+
+    if max_records is not None and len(nodes) > max_records:
+        nodes = nodes[:max_records]
 
     return nodes
 
@@ -2170,37 +2155,52 @@ def get_issue(issue_id):
     return issues
 
 
-def get_filtered_issues(entity_type, resource_id, severity, issue_type, limit):
+def get_filtered_issues(entity_type, resource_id, severity, issue_type, limit, created_after=None, created_before=None):
     """
     Retrieves Filtered Issues
+
+    `limit` caps the total number of issues returned. When None, all matching
+    issues are fetched (bounded only by the time budget in _fetch_all_issue_nodes).
+    `created_after` / `created_before` are ISO 8601 timestamps mapped to the Wiz
+    `createdAt` filter, letting callers bound heavy queries (e.g. TOXIC_COMBINATION)
+    up front instead of relying on the time-budget safety net.
     """
     demisto.info(
         f"Entity type is {entity_type}\n"
         f"Resource ID is {resource_id}\n"
         f"Severity is {severity}\n"
-        f"Issue type is {issue_type}"
+        f"Issue type is {issue_type}\n"
+        f"Created after is {created_after}\n"
+        f"Created before is {created_before}\n"
+        f"Limit is {limit}"
     )
     error_msg = ""
 
-    if not severity and not entity_type and not resource_id and not issue_type:
+    if not severity and not entity_type and not resource_id and not issue_type and not created_after and not created_before:
         error_msg = (
             "You should pass (at least) one of the following parameters:\n\tentity_type\n\tresource_id"
-            "\n\tseverity\n\tissue_type\n"
+            "\n\tseverity\n\tissue_type\n\tcreated_after\n\tcreated_before\n"
         )
 
     if entity_type and resource_id:
         error_msg = f"{error_msg}You cannot pass entity_type and resource_id together\n"
 
+    if limit is not None and limit < 1:
+        error_msg = f"{error_msg}limit must be a positive integer\n"
+
     if error_msg:
         demisto.error(error_msg)
         return error_msg
 
-    issue_variables = {}
+    # `first` is the per-page size (API max WIZ_API_LIMIT); `limit` is the total cap.
+    page_size = WIZ_API_LIMIT if limit is None else min(limit, WIZ_API_LIMIT)
+
+    issue_variables: Dict[str, Any] = {}
     query = PULL_ISSUES_QUERY
 
     if entity_type:
         issue_variables = {
-            "first": limit,
+            "first": page_size,
             "filterBy": {
                 "status": ["OPEN", "IN_PROGRESS"],
                 "relatedEntity": {"type": [entity_type]},
@@ -2234,7 +2234,7 @@ def get_filtered_issues(entity_type, resource_id, severity, issue_type, limit):
         if graph_resource_response_json["data"]["graphSearch"]["nodes"] != []:
             graph_resource_id = graph_resource_response_json["data"]["graphSearch"]["nodes"][0]["entities"][0]["id"]
             issue_variables = {
-                "first": limit,
+                "first": page_size,
                 "filterBy": {"status": ["OPEN", "IN_PROGRESS"], "relatedEntity": {"id": graph_resource_id}},
                 "orderBy": {"field": "SEVERITY", "direction": "DESC"},
             }
@@ -2245,7 +2245,7 @@ def get_filtered_issues(entity_type, resource_id, severity, issue_type, limit):
     if severity:
         if "filterBy" not in issue_variables:
             issue_variables["filterBy"] = {"severity": []}
-            issue_variables["first"] = limit
+            issue_variables["first"] = page_size
         if severity.upper() == "CRITICAL":
             issue_variables["filterBy"]["severity"] = ["CRITICAL"]
         elif severity.upper() == "HIGH":
@@ -2269,14 +2269,28 @@ def get_filtered_issues(entity_type, resource_id, severity, issue_type, limit):
     if issue_type:
         if "filterBy" not in issue_variables:
             issue_variables["filterBy"] = {}
-            issue_variables["first"] = limit
+            issue_variables["first"] = page_size
 
         issue_variables["filterBy"]["type"] = [issue_type]
+
+    if created_after or created_before:
+        if "filterBy" not in issue_variables:
+            issue_variables["filterBy"] = {}
+            issue_variables["first"] = page_size
+        created_at: Dict[str, str] = {}
+        if created_after:
+            created_at["after"] = created_after
+        if created_before:
+            created_at["before"] = created_before
+        issue_variables["filterBy"]["createdAt"] = created_at
+
+    # Order by severity so a `limit` truncation keeps the most severe issues, not an arbitrary page.
+    issue_variables.setdefault("orderBy", {"field": "SEVERITY", "direction": "DESC"})
 
     demisto.info(f"Query is {query}")
     demisto.info(f"Issue variables is {issue_variables}")
 
-    issues = _fetch_all_issue_nodes(query, issue_variables)
+    issues = _fetch_all_issue_nodes(query, issue_variables, max_records=limit)
     return issues
 
 
@@ -2418,15 +2432,11 @@ def resolve_issue(issue_id, resolution_reason, resolution_note):
     if not is_valid_id:
         return message
 
-    issue_object = _get_issue(issue_id, is_evidence=False)
-
-    nodes = (issue_object or {}).get("data", {}).get("issues", {}).get("nodes") or []
-    if not nodes:
+    issue_type = _get_issue_type(issue_id)
+    if issue_type is None:
         return f"Issue not found: {issue_id}"
 
-    issue_type = nodes[0].get("type")
-
-    if issue_type != "THREAT_DETECTION":
+    if issue_type != WizIssueType.THREAT_DETECTION:
         msg = (
             f"Only a Threat Detection Issue can be resolved.\n"
             f"Received an Issue of type {issue_type}.\n"
@@ -2457,14 +2467,22 @@ def reject_or_resolve_issue(issue_id, reject_or_resolve_reason, reject_or_resolv
         "issueId": issue_id,
         "patch": {
             "status": status,
-            "note": truncate_note(reject_or_resolve_comment),
             "resolutionReason": reject_or_resolve_reason,
+            "resolutionNote": truncate_note(reject_or_resolve_comment),
         },
     }
     query = UPDATE_ISSUE_QUERY
 
-    response = checkAPIerrors(query, variables)
+    return checkAPIerrors(query, variables)
 
+
+def _add_note_after_status_update(issue_id: str, note: str, response: dict) -> dict:
+    try:
+        set_issue_comment(issue_id, note)
+    except Exception as e:
+        warning = f"The issue status was updated, but the note could not be added: {e}"
+        demisto.error(f"[add_note_after_status_update] {warning}\n{traceback.format_exc()}")
+        response["warning"] = warning
     return response
 
 
@@ -2485,7 +2503,7 @@ def reopen_issue(issue_id, reopen_note):
     response = checkAPIerrors(query, variables)
 
     if reopen_note:
-        set_issue_comment(issue_id, reopen_note)
+        return _add_note_after_status_update(issue_id, reopen_note, response)
 
     return response
 
@@ -2534,6 +2552,56 @@ def _get_issue(issue_id, is_evidence=False):
     return issue_response
 
 
+def get_issue_comments(issue_id: str) -> list[dict]:
+    """Needs read:comments, so keep it off the fetch and get paths."""
+    comments: list[dict] = []
+    after = None
+    for _ in range(MAX_COMMENT_PAGES):
+        data = checkAPIerrors(ISSUE_COMMENTS_QUERY, {"id": issue_id, "after": after})
+        page = (data["data"]["issue"]["commentThread"] or {}).get("comments") or {}
+        comments.extend(page.get("nodes") or [])
+        if not (page.get("pageInfo") or {}).get("hasNextPage"):
+            return comments
+        after = page["pageInfo"]["endCursor"]
+    raise DemistoException(f"Issue {issue_id} has more than {MAX_COMMENT_PAGES} pages of comments.")
+
+
+def _get_issue_type(issue_id):
+    """
+    Return the Wiz Issue `type` (e.g. THREAT_DETECTION, TOXIC_COMBINATION) for an
+    issue id, or None if the issue can't be found / has no type. Used to guard
+    status mutations that are only valid for certain issue types.
+    """
+    issue_object = _get_issue(issue_id, is_evidence=False)
+    if not isinstance(issue_object, dict):
+        return None
+    nodes = issue_object.get("data", {}).get("issues", {}).get("nodes") or []
+    if not nodes:
+        return None
+    return nodes[0].get("type")
+
+
+def _can_resolve_issue(issue_id):
+    """
+    Return True only when the issue may be manually set to RESOLVED in Wiz.
+
+    Only Threat Detection issues can be manually resolved; all other types
+    (Toxic Combination, Cloud Configuration, Attack Surface) auto-resolve when
+    the underlying problem is remediated, and the backend rejects an explicit
+    RESOLVED for them. The outgoing-mirror paths use this to skip the RESOLVED
+    push for non-Threat-Detection issues (letting Wiz auto-resolve) instead of
+    firing a mutation the backend will reject and silently swallowing the error.
+    """
+    issue_type = _get_issue_type(issue_id)
+    if issue_type != WizIssueType.THREAT_DETECTION:
+        demisto.info(
+            f"Skipping RESOLVED mirror for issue {issue_id}: type {issue_type} cannot be manually resolved "
+            f"(only Threat Detection issues can; other types auto-resolve when remediated)."
+        )
+        return False
+    return True
+
+
 def truncate_note(text):
     """
     Truncate a note to MAX_NOTE_LENGTH characters.
@@ -2556,7 +2624,7 @@ def set_issue_comment(issue_id, comment):
         return message
 
     comment = truncate_note(comment)
-    issue_variables = {"input": {"issueId": issue_id, "text": comment}}
+    issue_variables = {"input": {"subjectId": issue_id, "subjectType": "ISSUE", "body": comment}}
     issue_query = CREATE_COMMENT_QUERY
 
     response = checkAPIerrors(issue_query, issue_variables)
@@ -2594,17 +2662,9 @@ def clear_issue_note(issue_id):
     if not is_valid_id:
         return message
 
-    issue_object = _get_issue(issue_id)
-
-    issue_notes = issue_object["data"]["issues"]["nodes"][0].get("notes") or []
-    demisto.info(f"The issue notes are: {issue_notes}")
-
-    query = DELETE_NOTE_QUERY
     response = None
-    for note in issue_notes:
-        variables = {"input": {"id": note["id"]}}
-
-        response = checkAPIerrors(query, variables)
+    for comment in get_issue_comments(issue_id):
+        response = checkAPIerrors(DELETE_COMMENT_QUERY, {"input": {"id": comment["id"]}})
 
     return response
 
@@ -2881,7 +2941,15 @@ def get_remote_data_command(args):
     issue = issues[0]
     _attach_mirror_metadata(issue)
 
-    entries = _build_new_note_entries(issue, last_update)
+    entries: list[dict] = []
+    if last_update:  # first sync: don't back-fill the comment history
+        try:
+            entries = _build_new_note_entries(get_issue_comments(issue_id), last_update)
+        except Exception as e:
+            # Other errors must re-raise so lastUpdate is not advanced.
+            if "read:comments" not in str(e):
+                raise
+            demisto.info(f"[get_remote_data] skipping comments for issue {issue_id}: {e}")
     return GetRemoteDataResponse(issue, entries)
 
 
@@ -2912,20 +2980,11 @@ def _parse_iso_timestamp(value):
         return None
 
 
-def _build_new_note_entries(issue, last_update):
-    """Build war room entries for notes added since last_update.
-
-    First sync (no last_update) returns []: we intentionally avoid back-filling
-    the entire pre-existing note history into a fresh war room. Subsequent
-    syncs surface only notes newer than the previous sync.
-    """
+def _build_new_note_entries(comments, last_update):
     entries: list[dict] = []
-    if not last_update:
-        return entries
-
     last_update_dt = _parse_iso_timestamp(last_update)
-    for note in issue.get("notes") or []:
-        if XSOAR_MIRROR_MARKER in note.get("text", ""):
+    for note in comments:
+        if XSOAR_MIRROR_MARKER.lower() in note.get("body", "").lower():
             continue
         note_time = note.get("updatedAt") or note.get("createdAt", "")
         note_dt = _parse_iso_timestamp(note_time)
@@ -2934,15 +2993,15 @@ def _build_new_note_entries(issue, last_update):
         )
         if is_newer:
             author = ""
-            if note.get("user"):
-                author = note["user"].get("name", "")
+            if note.get("author"):
+                author = note["author"].get("name", "")
             elif note.get("serviceAccount"):
                 author = f"[SA] {note['serviceAccount'].get('name', '')}"
 
             entries.append(
                 {
                     "Type": entryTypes["note"],
-                    "Contents": f"**{author}** ({note_time}):\n{note.get('text', '')}",
+                    "Contents": f"**{author}** ({note_time}):\n{note.get('body', '')}",
                     "ContentsFormat": formats["markdown"],
                     "Note": True,
                 }
@@ -3001,11 +3060,13 @@ def _mirror_status_to_wiz(issue_id, xsoar_status, delta, data=None):
 
     try:
         if status_lower in ("resolved", "done", "closed"):
+            if not _can_resolve_issue(issue_id):
+                return
             resolution_reason = _resolve_wiz_reason(delta, data) or DEFAULT_RESOLUTION_REASON
-            reject_or_resolve_issue(issue_id, resolution_reason, "Status mirrored from Cortex XSOAR", "RESOLVED")
+            reject_or_resolve_issue(issue_id, resolution_reason, XSOAR_STATUS_NOTE, "RESOLVED")
         elif status_lower in ("rejected",):
             reject_reason = _resolve_wiz_reason(delta, data) or DEFAULT_RESOLUTION_REASON
-            reject_or_resolve_issue(issue_id, reject_reason, "Status mirrored from Cortex XSOAR", "REJECTED")
+            reject_or_resolve_issue(issue_id, reject_reason, XSOAR_STATUS_NOTE, "REJECTED")
         elif status_lower in ("active", "open", "reopened"):
             reopen_issue(issue_id=issue_id, reopen_note="")
         elif status_lower in ("in_progress", "in progress"):
@@ -3021,7 +3082,9 @@ def _handle_incident_closed(remote_id, resolution_reason=None):
     reason = resolution_reason or DEFAULT_RESOLUTION_REASON
     demisto.debug(f"_handle_incident_closed: resolving {remote_id} with reason={reason}")
     try:
-        reject_or_resolve_issue(remote_id, reason, "Resolved from Cortex XSOAR", "RESOLVED")
+        if not _can_resolve_issue(remote_id):
+            return
+        reject_or_resolve_issue(remote_id, reason, XSOAR_STATUS_NOTE, "RESOLVED")
     except Exception as e:
         demisto.info(f"_handle_incident_closed: failed (may already be resolved): {e}")
 
@@ -3104,12 +3167,19 @@ def main():
             resource_id = demisto_args.get(WizInputParam.RESOURCE_ID)
             severity = demisto_args.get(WizInputParam.SEVERITY)
             entity_type = demisto_args.get(WizInputParam.ENTITY_TYPE)
+            created_after = demisto_args.get(WizInputParam.CREATED_AFTER)
+            created_before = demisto_args.get(WizInputParam.CREATED_BEFORE)
+            # No limit arg => None => fetch all (preserves prior behavior, where the
+            # passed value only sized pages and pagination drained every match).
+            limit = arg_to_number(demisto_args.get(WizInputParam.LIMIT), arg_name=WizInputParam.LIMIT)
             issues = get_filtered_issues(
                 issue_type=issue_type,
                 resource_id=resource_id,
                 severity=severity,
                 entity_type=entity_type,
-                limit=WIZ_API_LIMIT,
+                limit=limit,
+                created_after=created_after,
+                created_before=created_before,
             )
             if isinstance(issues, str):
                 #  this means the Issue is an error

@@ -1,0 +1,56 @@
+{
+    "name": "ThreatMon Threat Feed",
+    "description": "Ingests every ThreatMon Indicator of Compromise (IP addresses, domains, URLs, file hashes, C2 servers and cryptocurrency addresses) from the ThreatMon TAXII 2.1 server as Cortex indicators, completely and incrementally, with the ThreatMon score, severity, confidence, status, sources and categories, tags, TLP and first and last seen dates.",
+    "support": "community",
+    "currentVersion": "1.2.0",
+    "author": "ThreatMon",
+    "url": "https://www.threatmon.io",
+    "email": "support@threatmonit.io",
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "tags": [
+        "Threat Intelligence",
+        "Feed",
+        "TIM"
+    ],
+    "useCases": [
+        "Threat Intelligence Management",
+        "Malware",
+        "Phishing"
+    ],
+    "dependencies": {
+        "Cryptocurrency": {
+            "mandatory": true,
+            "display_name": "Cryptocurrency"
+        }
+    },
+    "keywords": [
+        "ThreatMon",
+        "IOC",
+        "Feed",
+        "Threat Intelligence",
+        "Indicators",
+        "TAXII",
+        "STIX",
+        "C2"
+    ],
+    "created": "2026-07-22T10:30:00Z",
+    "githubUser": [
+        "ByCh4n"
+    ],
+    "certification": "certified",
+    "premium": false,
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2",
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ],
+    "itemPrefix": [
+        "ThreatMon"
+    ]
+}

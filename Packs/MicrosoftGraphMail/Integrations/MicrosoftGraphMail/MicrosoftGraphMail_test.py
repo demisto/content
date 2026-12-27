@@ -596,6 +596,89 @@ def test_fetch_incidents_with_full_body(
     assert result_incidents == expected_incident_full_body
 
 
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "Café com açúcar por 3,50€",
+        "Configuração de segurança atualizada",
+        "It\u2019s a test subject",  # right single quotation mark
+    ],
+)
+def test_parse_email_as_incident_keeps_non_ascii_characters_in_raw_json(mocker, subject):
+    """
+    Given -
+        A fetched email whose subject and body contain non-ASCII characters (accents, '€', curly quotes).
+
+    When -
+        Parsing the email as an incident.
+
+    Then -
+        The rawJSON string keeps the original characters instead of escaping them to \\uXXXX sequences,
+        so XSIAM shows the subject as is (XSUP-80831).
+    """
+    client = self_deployed_client()
+    mocker.patch.object(client, "_get_email_attachments", return_value=[])
+    email = {
+        "id": "dummy_id",
+        "subject": subject,
+        "receivedDateTime": "2020-01-01T00:00:00Z",
+        "bodyPreview": subject,
+        "body": ({"contentType": "html", "content": f"<p>{subject}</p>"}, {"contentType": "text", "content": subject}),
+    }
+
+    incident = client._parse_email_as_incident(email)
+
+    assert subject in incident["rawJSON"]
+    assert "\\u" not in incident["rawJSON"]
+    assert json.loads(incident["rawJSON"])["Subject"] == subject
+
+
+def test_serialize_raw_json_falls_back_to_escaped_json_and_logs_on_invalid_utf8(mocker):
+    """
+    Given -
+        A parsed email whose subject holds a lone surrogate (half of a broken emoji), which is not valid UTF-8.
+
+    When -
+        Serializing the email to rawJSON.
+
+    Then -
+        An info log line names the email ID, the traceback is logged at debug level, and rawJSON falls back
+        to ASCII-escaped JSON that is valid UTF-8 and still decodes back to the original subject.
+    """
+    info_log = mocker.patch.object(demisto, "info")
+    debug_log = mocker.patch.object(demisto, "debug")
+    parsed_email = {"ID": "dummy_id", "Subject": "broken emoji \ud83d here"}
+
+    raw_json = GraphMailUtils.serialize_raw_json(parsed_email)
+
+    raw_json.encode("utf-8")  # must not raise
+    assert "\\ud83d" in raw_json
+    assert json.loads(raw_json)["Subject"] == parsed_email["Subject"]
+    info_log.assert_called_once()
+    assert "dummy_id" in info_log.call_args[0][0]
+    assert any("UnicodeEncodeError" in str(call.args[0]) for call in debug_log.call_args_list)
+
+
+def test_serialize_raw_json_keeps_non_ascii_without_logging(mocker):
+    """
+    Given -
+        A parsed email with valid non-ASCII characters.
+
+    When -
+        Serializing the email to rawJSON.
+
+    Then -
+        The characters are kept as is and nothing is logged.
+    """
+    info_log = mocker.patch.object(demisto, "info")
+    parsed_email = {"ID": "dummy_id", "Subject": "Café 3,50€"}
+
+    raw_json = GraphMailUtils.serialize_raw_json(parsed_email)
+
+    assert "Café 3,50€" in raw_json
+    info_log.assert_not_called()
+
+
 def test_parse_email_as_label():
     assert GraphMailUtils.parse_email_as_labels({"ID": "dummy_id"}) == [{"type": "Email/ID", "value": "dummy_id"}]
     assert GraphMailUtils.parse_email_as_labels({"To": ["dummy@recipient.com"]}) == [
@@ -2418,3 +2501,139 @@ def test_parse_json_arg_invalid_json_raises():
     msg = str(exc_info.value)
     assert "myarg" in msg
     assert "valid JSON" in msg
+
+
+def test_send_mail_with_attach_cids_uses_cid_labels_not_file_ids(mocker):
+    """
+    Given:
+      - send-mail command with attachIDs (War Room file IDs) and attachCIDs (CID labels)
+      - The HTML body references inline images via CID (e.g., <img src="cid:mylogo"/>)
+
+    When:
+      - Sending a mail with inline image attachments
+
+    Then:
+      - The attachCIDs values should be used as contentId labels (not as file IDs for getFilePath)
+      - The files referenced by attachIDs should be marked as inline when they have a corresponding CID
+      - No call to getFilePath should be made with CID labels
+      - The email should be sent successfully with inline images
+    """
+    client = self_deployed_client()
+
+    args = {
+        "to": ["recipient@example.com"],
+        "htmlBody": '<html><body>Hello <img src="cid:mylogo"/> World</body></html>',
+        "subject": "test with inline CID",
+        "from": "sender@example.com",
+        "attachIDs": "15@8",
+        "attachCIDs": "mylogo",
+    }
+
+    # Mock getFilePath to return a valid file for the War Room file ID "15@8"
+    mocker.patch.object(
+        demisto,
+        "getFilePath",
+        return_value={"path": "test_data/plant.jpg", "name": "plant.jpg"},
+    )
+
+    with requests_mock.Mocker() as request_mocker:
+        mocker.patch.object(client, "get_access_token")
+        send_mail_mocker = request_mocker.post(f"https://graph.microsoft.com/v1.0/users/{args['from']}/SendMail")
+
+        send_email_command(client, args)
+
+        assert send_mail_mocker.called
+        message = send_mail_mocker.last_request.json().get("message")
+        assert message
+        message_attachments = message.get("attachments", [])
+
+        # Verify the attachment is marked as inline with the correct CID
+        assert len(message_attachments) == 1
+        attachment = message_attachments[0]
+        assert attachment["isInline"] is True
+        assert attachment["contentId"] == "mylogo"
+        assert attachment["name"] == "plant.jpg"
+
+    # Verify getFilePath was called with the War Room file ID, NOT the CID label
+    demisto.getFilePath.assert_called_once_with("15@8")
+
+
+def test_send_mail_with_attach_ids_no_cids_are_not_inline(mocker):
+    """
+    Given:
+      - send-mail command with attachIDs but no attachCIDs
+
+    When:
+      - Sending a mail with regular (non-inline) attachments
+
+    Then:
+      - The attachments should NOT be marked as inline
+      - The contentId should be the file ID (backward compatibility)
+    """
+    client = self_deployed_client()
+
+    args = {
+        "to": ["recipient@example.com"],
+        "htmlBody": "<html><body>Hello World</body></html>",
+        "subject": "test without CIDs",
+        "from": "sender@example.com",
+        "attachIDs": "15@8",
+    }
+
+    mocker.patch.object(
+        demisto,
+        "getFilePath",
+        return_value={"path": "test_data/plant.jpg", "name": "plant.jpg"},
+    )
+
+    with requests_mock.Mocker() as request_mocker:
+        mocker.patch.object(client, "get_access_token")
+        send_mail_mocker = request_mocker.post(f"https://graph.microsoft.com/v1.0/users/{args['from']}/SendMail")
+
+        send_email_command(client, args)
+
+        assert send_mail_mocker.called
+        message = send_mail_mocker.last_request.json().get("message")
+        assert message
+        message_attachments = message.get("attachments", [])
+
+        assert len(message_attachments) == 1
+        attachment = message_attachments[0]
+        assert attachment["isInline"] is False
+        assert attachment["contentId"] == "15@8"
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_auth_id",
+    [
+        ({"creds_auth_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"creds_auth_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"creds_auth_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        ({"creds_auth_id": {"password": "masked-id"}, "auth_id": "legacy-id"}, "masked-id"),
+        ({"auth_id": "legacy-id"}, "legacy-id"),
+        ({"_auth_id": "hidden-id", "auth_id": "legacy-id"}, "hidden-id"),
+    ],
+)
+def test_main_auth_id_precedence(mocker, id_params, expected_auth_id):
+    """
+    Given:
+        - Different combinations of the 'creds_auth_id' credentials param (identifier and/or password)
+          and the legacy param(s).
+    When:
+        - main() is called with the test-module command.
+    Then:
+        - MsGraphMailClient is instantiated with auth_id by precedence:
+          'creds_auth_id.identifier' > 'creds_auth_id.password' > '_auth_id' > 'auth_id'.
+    """
+    params = {"tenant_id": "tenant-id", "enc_key": "enc-key", **id_params}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_client_cls = mocker.patch("MicrosoftGraphMail.MsGraphMailClient")
+    mocker.patch("MicrosoftGraphMail.return_results")
+    mock_return_error = mocker.patch("MicrosoftGraphMail.return_error")
+
+    main()
+
+    mock_return_error.assert_not_called()
+    assert mock_client_cls.call_args[1]["auth_id"] == expected_auth_id

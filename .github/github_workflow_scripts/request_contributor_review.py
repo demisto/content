@@ -9,14 +9,13 @@ import sys
 
 import urllib3
 from sendgrid.helpers.mail import Email, Content, Mail
-from utils import ORGANIZATION_NAME, REPO_NAME, GITHUB_API_BASE_URL
+from utils import ORGANIZATION_NAME, REPO_NAME, GITHUB_API_BASE_URL, XSOAR_REVIEW_SUPPORT_LEVELS
 
 
 PACKS_FOLDER = "Packs"
 CONTENT_REPO_FULL_PATH = os.environ.get("GITHUB_WORKSPACE") or os.path.abspath(os.path.join(__file__, "../../../.."))
 PACKS_FULL_PATH = os.path.join(CONTENT_REPO_FULL_PATH, PACKS_FOLDER)
 PACK_METADATA = "pack_metadata.json"
-XSOAR_SUPPORT = "xsoar"
 PACK_METADATA_GITHUB_USER_FIELD = "githubUser"
 PR_COMMENT_PREFIX = "pack has been modified on files:\n"
 PACK_METADATA_SUPPORT_EMAIL_FIELD = "email"
@@ -140,7 +139,7 @@ def check_pack_and_request_review(pr_number, github_token=None, verify_ssl=True,
             pack_metadata = json.load(pack_metadata_file)
 
         # Notify contributors if this is not new pack
-        if pack_metadata.get("support") != XSOAR_SUPPORT and pack_metadata.get("currentVersion") != "1.0.0":
+        if pack_metadata.get("support") not in XSOAR_REVIEW_SUPPORT_LEVELS and pack_metadata.get("currentVersion") != "1.0.0":
             notified_by_email = False
             # Notify contributors by emailing them on dev email:
             if reviewers_emails := pack_metadata.get(PACK_METADATA_DEV_EMAIL_FIELD):
@@ -192,8 +191,8 @@ def check_pack_and_request_review(pr_number, github_token=None, verify_ssl=True,
                         modified_files=modified_files,
                     )
 
-        elif pack_metadata.get("support") == XSOAR_SUPPORT:
-            print(f"Skipping check of {pack} pack supported by {XSOAR_SUPPORT}")  # noqa: T201
+        elif pack_metadata.get("support") in XSOAR_REVIEW_SUPPORT_LEVELS:
+            print(f"Skipping check of {pack} pack supported by {pack_metadata.get('support')}")  # noqa: T201
         else:
             print(f"{pack} pack has no default github reviewer")  # noqa: T201
 

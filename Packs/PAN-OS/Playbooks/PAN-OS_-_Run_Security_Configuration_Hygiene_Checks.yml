@@ -91,7 +91,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "3"
+      - "17"
     note: false
     quietmode: 0
     scriptarguments:
@@ -115,7 +115,7 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 449,
+          "x": -551,
           "y": 216
         }
       }
@@ -150,8 +150,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 449,
-          "y": 1095
+          "x": 1449,
+          "y": 216
         }
       }
   "3":
@@ -162,7 +162,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "4"
+      - "17"
     note: false
     quietmode: 0
     scriptarguments:
@@ -185,8 +185,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 449,
-          "y": 384
+          "x": -151,
+          "y": 216
         }
       }
   "4":
@@ -197,7 +197,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "5"
+      - "17"
     note: false
     quietmode: 0
     scriptarguments:
@@ -223,8 +223,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 449,
-          "y": 565
+          "x": 249,
+          "y": 216
         }
       }
   "5":
@@ -235,7 +235,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "6"
+      - "17"
     note: false
     quietmode: 0
     scriptarguments:
@@ -261,8 +261,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 449,
-          "y": 745
+          "x": 649,
+          "y": 216
         }
       }
   "6":
@@ -273,7 +273,7 @@ tasks:
     isoversize: false
     nexttasks:
       '#none#':
-      - "2"
+      - "17"
     note: false
     quietmode: 0
     scriptarguments:
@@ -299,8 +299,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 449,
-          "y": 925
+          "x": 1049,
+          "y": 216
         }
       }
   "7":
@@ -328,7 +328,7 @@ tasks:
       {
         "position": {
           "x": 449,
-          "y": 1600
+          "y": 770
         }
       }
   "16":
@@ -388,7 +388,7 @@ tasks:
       {
         "position": {
           "x": 449,
-          "y": 1447.5
+          "y": 610
         }
       }
   "17":
@@ -429,7 +429,7 @@ tasks:
       {
         "position": {
           "x": 449,
-          "y": 1257.5
+          "y": 420
         }
       }
   "19":
@@ -472,6 +472,11 @@ tasks:
       - "20"
       "yes":
       - "1"
+      - "3"
+      - "4"
+      - "5"
+      - "6"
+      - "2"
     note: false
     quietmode: 0
     separatecontext: false
@@ -526,7 +531,7 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 917.75,
+          "x": -1050,
           "y": 216
         }
       }

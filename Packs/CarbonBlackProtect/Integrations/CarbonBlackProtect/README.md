@@ -870,6 +870,30 @@ Sends request to disable user account.
 | CBP.UserDisable.ID | String | The ID of the user in Carbon Black. |
 | CBP.UserDisable.Name | String | The name of the user account. |
 
+### cbp-user-delete
+
+***
+Sends request to delete user account.
+
+#### Base Command
+
+`cbp-user-delete`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| user_id | ID of the user to delete. Retrieved from cbp-user-data-get. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| CBP.UserDelete.Department | String | The department of the user. |
+| CBP.UserDelete.EmailAddress | String | The email of the user. |
+| CBP.UserDelete.ID | String | The ID of the user in Carbon Black. |
+| CBP.UserDelete.Name | String | The name of the user account. |
+
 ### cbp-user-data-get
 
 ***
@@ -894,3 +918,27 @@ Retrieve all user account data.
 | CBP.UserDisable.Enabled | String | Whether the account is enabled or disabled. |
 | CBP.UserDisable.ID | String | The ID of the user in Carbon Black. |
 | CBP.UserDisable.Name | String | The name of the user account. |
+
+### cbp-fileCatalog-local-approve
+
+***
+Submits a local file approval request for a specific computer.
+
+#### Base Command
+
+`cbp-fileCatalog-local-approve`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| computerId | The ID of the computer on which to approve the file locally. | Required |
+| fileCatalogId | The ID of the file catalog entry to approve locally. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| CBP.LocalApproval.ComputerID | Number | The ID of the computer targeted by the request. |
+| CBP.LocalApproval.FileCatalogID | Number | The ID of the file catalog entry targeted by the request. |
+| CBP.LocalApproval.Status | String | The Submission status of the local approval request, not the agent's final file state. |

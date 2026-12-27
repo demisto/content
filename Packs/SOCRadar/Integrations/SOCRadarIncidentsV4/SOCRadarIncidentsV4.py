@@ -5,7 +5,7 @@ from CommonServerUserPython import *
 import urllib3
 import traceback
 from typing import Any
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, UTC
 
 urllib3.disable_warnings()
 
@@ -13,6 +13,17 @@ SOCRADAR_API_ENDPOINT = "https://platform.socradar.com/api"
 SOCRADAR_SEVERITIES = ["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"]
 MAX_INCIDENTS_TO_FETCH = 100000
 MAX_INCIDENTS_PER_PAGE = 100
+MAX_STORED_ALARM_IDS = 10000
+MAX_APPROVED_CHECK_PAGES = 100
+# Hourly safety check: re-queries alarms approved since the previous check so that
+# alarms which become available after the regular fetch window has moved on are not missed.
+APPROVED_CHECK_INTERVAL_MINUTES = 60
+APPROVED_CHECK_OVERLAP_MINUTES = 10
+APPROVED_CHECK_MAX_RANGE_DAYS = 29
+# Retry alarm searches on rate limiting and transient server errors (honours the Retry-After header).
+SEARCH_RETRIES = 3
+SEARCH_RETRY_STATUS_CODES = [429, 500, 502, 503, 504]
+SEARCH_RETRY_BACKOFF_FACTOR = 2
 
 
 STATUS_REASON_MAP = {
@@ -76,6 +87,9 @@ class Client(BaseClient):
         # hardcoded to "true" and test_fetch_command passed it as a kwarg which
         # caused a TypeError since search_incidents did not accept it.
         include_total_records: bool = True,
+        include_company_id: bool = False,
+        approved_at_start: str | None = None,
+        approved_at_end: str | None = None,
     ) -> dict[str, Any]:
         """
         Search incidents from SOCRadar API
@@ -94,6 +108,9 @@ class Client(BaseClient):
             limit: Number of results per page (max 100)
             page: Page number for pagination
             include_total_records: Whether to request total record counts from the API
+            include_company_id: Whether to request company_id in alarm data from the API
+            approved_at_start: Only return alarms approved at or after this time (ISO datetime, UTC)
+            approved_at_end: Only return alarms approved at or before this time (ISO datetime, UTC)
 
         API Response Structure:
         {
@@ -134,6 +151,12 @@ class Client(BaseClient):
             params["excluded_alarm_main_types"] = excluded_alarm_main_types
         if excluded_alarm_sub_types:
             params["excluded_alarm_sub_types"] = excluded_alarm_sub_types
+        if include_company_id:
+            params["include_company_id"] = "true"
+        if approved_at_start:
+            params["approved_at_start"] = approved_at_start
+        if approved_at_end:
+            params["approved_at_end"] = approved_at_end
 
         url_suffix = f"/company/{self.company_id}/incidents/v4"
 
@@ -148,6 +171,9 @@ class Client(BaseClient):
                 headers=self._get_headers(),
                 timeout=60,
                 resp_type="json",
+                retries=SEARCH_RETRIES,
+                status_list_to_retry=SEARCH_RETRY_STATUS_CODES,
+                backoff_factor=SEARCH_RETRY_BACKOFF_FACTOR,
             )
 
             demisto.debug(f"[SOCRadar] Response type: {type(response)}")
@@ -162,9 +188,16 @@ class Client(BaseClient):
 
                 data_obj = response.get("data", {})
 
-                alarms = data_obj.get("alarms", [])
-                total_pages = data_obj.get("total_pages", 1)
-                total_records = data_obj.get("total_records", len(alarms))
+                # When include_total_records is false, API returns data as a list
+                # instead of a dict with "alarms", "total_pages", "total_records" keys.
+                if isinstance(data_obj, list):
+                    alarms = data_obj
+                    total_pages = 1
+                    total_records = len(alarms)
+                else:
+                    alarms = data_obj.get("alarms", [])
+                    total_pages = data_obj.get("total_pages", 1)
+                    total_records = data_obj.get("total_records", len(alarms))
 
                 demisto.debug(f"[SOCRadar] Received {len(alarms)} alarms from page {page}")
                 demisto.debug(f"[SOCRadar] Total records: {total_records}, Total pages: {total_pages}")
@@ -397,7 +430,19 @@ def format_value(value, indent=0):
 # FIX: Added show_content parameter. Previously the function referenced a
 # variable 'show_content' that was never defined in scope, causing a NameError
 # at runtime. Now it is explicitly passed in from the YAML checkbox parameter.
-def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[str, Any]:
+def alarm_to_incident(
+    alarm: dict[str, Any],
+    show_content: bool = True,
+    include_mitigation: bool = False,
+    include_response: bool = False,
+    include_detection_and_analysis: bool = False,
+    include_post_incident_analysis: bool = False,
+    include_related_assets: bool = False,
+    include_related_entities: bool = False,
+    include_company_id: bool = False,
+    include_incident_link: bool = False,
+    configured_company_id: str = "",
+) -> dict[str, Any]:
     """
     Convert SOCRadar alarm to Demisto incident
 
@@ -405,6 +450,14 @@ def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[
         alarm: Raw alarm dict from the SOCRadar API
         show_content: Whether to include full alarm content in incident details
                       (controlled by the show_content checkbox in YAML config)
+        include_mitigation: Whether to include mitigation plan in custom fields
+        include_response: Whether to include response steps in custom fields
+        include_detection_and_analysis: Whether to include detection & analysis in custom fields
+        include_post_incident_analysis: Whether to include post-incident analysis in custom fields
+        include_related_assets: Whether to include related assets in custom fields
+        include_related_entities: Whether to include related entities in custom fields
+        include_company_id: Whether to include company ID in custom fields
+        configured_company_id: Company ID from integration configuration (fallback when alarm has no company_id)
 
     IMPORTANT: The 'content' field structure varies by alarm type:
     - Impersonating Domain: has dns_information, whois_information, domain_status
@@ -414,7 +467,7 @@ def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[
 
     We safely extract common fields and include full content in rawJSON.
     """
-    company_id = alarm.get("company_id")
+    company_id = alarm.get("company_id") or configured_company_id
     alarm_id = alarm.get("alarm_id")
     alarm_risk_level = alarm.get("alarm_risk_level", "UNKNOWN")
     alarm_asset = alarm.get("alarm_asset", "N/A")
@@ -443,6 +496,7 @@ def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[
         incident_name += f" - {alarm_sub_type}"
     incident_name += f" [{alarm_asset}]"
 
+    # Build related entities string
     related_entities = alarm.get("alarm_related_entities", [])
     if not isinstance(related_entities, list):
         related_entities = []
@@ -454,6 +508,61 @@ def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[
             value = entity.get("value", "")
             if key and value:
                 entity_info.append(f"{key}: {value}")
+
+    related_entities_str = "\n".join(entity_info)
+
+    # Build related assets string
+    related_assets = alarm.get("alarm_related_assets", [])
+    if not isinstance(related_assets, list):
+        related_assets = []
+
+    asset_info = []
+    for asset in related_assets:
+        if isinstance(asset, dict):
+            asset_key = asset.get("key", "")
+            asset_value = asset.get("value", "")
+            if asset_key and asset_value:
+                if isinstance(asset_value, list):
+                    asset_value = [str(v) for v in asset_value if v]
+                    if asset_value:
+                        asset_info.append(f"{asset_key}: {' || '.join(asset_value)}")
+                else:
+                    asset_info.append(f"{asset_key}: {asset_value}")
+
+    related_assets_str = "\n".join(asset_info)
+
+    # Extract enrichment fields from alarm_type_details
+    alarm_mitigation = alarm_type_details.get("alarm_default_mitigation_plan", "")
+    alarm_response = alarm.get("alarm_response", "")
+    alarm_detection_analysis = alarm_type_details.get("alarm_detection_and_analysis", "")
+    alarm_post_incident = alarm_type_details.get("alarm_post_incident_analysis", "")
+
+    # Promote to top-level rawJSON only when include is enabled
+    if include_mitigation and alarm_mitigation:
+        alarm["alarm_mitigation"] = alarm_mitigation
+    if include_response and alarm_response:
+        alarm["alarm_response_plan"] = alarm_response
+    if include_detection_and_analysis and alarm_detection_analysis:
+        alarm["alarm_detection_and_analysis"] = alarm_detection_analysis
+    if include_post_incident_analysis and alarm_post_incident:
+        alarm["alarm_post_incident_analysis"] = alarm_post_incident
+
+    # Build incident content string from content dict
+    incident_content = ""
+    if show_content and content:
+        try:
+            content_parts = format_value(content)
+            incident_content = "\n".join(content_parts)
+        except Exception as e:
+            incident_content = f"Content parsing error: {str(e)}"
+
+    # Build incident link
+    incident_link = ""
+    if company_id and alarm_id:
+        incident_link = (
+            f"https://platform.socradar.com/app/company/{company_id}"
+            f"/alarm-management?tab=approved&field=alarmId&operator=equals&value={alarm_id}"
+        )
 
     alarm_text = alarm.get("alarm_text", "")
 
@@ -473,7 +582,7 @@ def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[
     if entity_info:
         details_parts.append("\n Related Entities:")
         for info in entity_info:
-            # FIX: Replaced Unicode bullet '•' (U+2022) with ASCII dash '-'.
+            # FIX: Replaced Unicode bullet with ASCII dash.
             # XSOAR uses Latin-1 encoding for HTTP responses which cannot
             # encode U+2022, causing 'latin-1 codec can't encode character' error.
             details_parts.append(f"  - {info}")
@@ -495,6 +604,36 @@ def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[
 
     full_details = "\n".join(details_parts)
 
+    custom_fields: dict[str, Any] = {
+        "socradaralarmid": str(alarm_id) if alarm_id else "unknown",
+        "socradarstatus": alarm_status,
+        "socradarasset": alarm_asset,
+        "socradaralarmtype": alarm_main_type,
+        "socradartags": tags_str,
+    }
+
+    if include_mitigation and alarm_mitigation:
+        custom_fields["socradarmitigation"] = alarm_mitigation
+    if include_response and alarm_response:
+        custom_fields["socradarresponse"] = alarm_response
+    if include_detection_and_analysis and alarm_detection_analysis:
+        custom_fields["socradardetectionandanalysis"] = alarm_detection_analysis
+    if include_post_incident_analysis and alarm_post_incident:
+        custom_fields["socradarpostincidentanalysis"] = alarm_post_incident
+    if include_related_assets and related_assets_str:
+        custom_fields["socradarrelatedassets"] = related_assets_str
+    if include_related_entities and related_entities_str:
+        custom_fields["socradarrelatedentities"] = related_entities_str
+    if include_company_id:
+        if "company_id" not in alarm:
+            alarm["company_id"] = str(company_id) if company_id else ""
+        custom_fields["socradarcompanyid"] = str(company_id) if company_id else ""
+    if include_incident_link:
+        if incident_link:
+            alarm["incident_link"] = incident_link
+        custom_fields["socradarincidentlink"] = incident_link
+        custom_fields["socradarincidentcontent"] = incident_content
+
     incident = {
         "name": incident_name,
         "occurred": (occurred_time.isoformat() + "Z" if occurred_time else datetime.now().isoformat() + "Z"),
@@ -502,18 +641,123 @@ def alarm_to_incident(alarm: dict[str, Any], show_content: bool = True) -> dict[
         "severity": convert_to_demisto_severity(alarm_risk_level),
         "details": full_details,
         "dbotMirrorId": str(alarm_id) if alarm_id else None,
-        "CustomFields": {
-            "socradaralarmid": str(alarm_id) if alarm_id else "unknown",
-            "socradarstatus": alarm_status,
-            "socradarasset": alarm_asset,
-            "socradaralarmtype": alarm_main_type,
-            "socradartags": tags_str,
-        },
+        "CustomFields": custom_fields,
     }
 
     demisto.debug(f"[SOCRadar] Created incident: Alarm {alarm_id} - {alarm_main_type} (Risk: {alarm_risk_level})")
 
     return incident
+
+
+def parse_checkpoint(value: Any) -> datetime | None:
+    """Parse a UTC ISO datetime checkpoint stored in last_run, returning None when missing or invalid."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def format_utc(value: datetime) -> str:
+    """Format a UTC datetime the way the SOCRadar API expects it."""
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def sort_alarm_ids_for_storage(alarm_ids: set[Any]) -> list[Any]:
+    """Keep the most recent alarm IDs (alarm IDs grow over time) within the storage cap."""
+
+    def sort_key(alarm_id: Any) -> int:
+        return int(alarm_id) if str(alarm_id).isdigit() else 0
+
+    return sorted(alarm_ids, key=sort_key, reverse=True)[:MAX_STORED_ALARM_IDS]
+
+
+def fetch_approved_alarms(
+    client: Client,
+    window_start: datetime,
+    window_end: datetime,
+    budget: int,
+    seen_alarm_ids: set[Any],
+    search_filters: dict[str, Any],
+    incident_options: dict[str, Any],
+) -> tuple[list[dict[str, Any]], bool]:
+    """
+    Fetch alarms approved within [window_start, window_end] that were not created as incidents yet.
+
+    Returns:
+        A tuple of (new incidents, completed). completed is False when the budget ran out
+        before all pages were processed, so the same window should be checked again.
+    """
+    incidents: list[dict[str, Any]] = []
+    for page in range(1, MAX_APPROVED_CHECK_PAGES + 1):
+        response = client.search_incidents(
+            **search_filters,
+            approved_at_start=format_utc(window_start),
+            approved_at_end=format_utc(window_end),
+            limit=MAX_INCIDENTS_PER_PAGE,
+            page=page,
+        )
+        alarms = response.get("data", [])
+        for alarm in alarms:
+            alarm_id = alarm.get("alarm_id")
+            if alarm_id in seen_alarm_ids:
+                continue
+            if len(incidents) >= budget:
+                return incidents, False
+            incidents.append(alarm_to_incident(alarm, **incident_options))
+            seen_alarm_ids.add(alarm_id)
+        if len(alarms) < MAX_INCIDENTS_PER_PAGE or page >= response.get("total_pages", 0):
+            return incidents, True
+    demisto.info(f"[SOCRadar] Hourly check stopped after {MAX_APPROVED_CHECK_PAGES} pages")
+    return incidents, True
+
+
+def run_hourly_approved_check(
+    client: Client,
+    last_run: dict[str, Any],
+    budget: int,
+    seen_alarm_ids: set[Any],
+    search_filters: dict[str, Any],
+    incident_options: dict[str, Any],
+) -> tuple[list[dict[str, Any]], str]:
+    """
+    Once per hour, pick up alarms that became available after the regular fetch window had moved on.
+
+    Returns:
+        A tuple of (new incidents, checkpoint to store for the next run).
+    """
+    # Uses its own UTC clock so the window is correct regardless of the engine's local timezone.
+    current_time = datetime.now(UTC)
+    last_check = parse_checkpoint(last_run.get("last_approved_check"))
+    if not last_check:
+        # First run (or upgrade from an older version): start tracking from now.
+        return [], format_utc(current_time)
+
+    stored_checkpoint = format_utc(last_check)
+    if current_time - last_check < timedelta(minutes=APPROVED_CHECK_INTERVAL_MINUTES) or budget <= 0:
+        return [], stored_checkpoint
+
+    window_start = max(
+        last_check - timedelta(minutes=APPROVED_CHECK_OVERLAP_MINUTES),
+        current_time - timedelta(days=APPROVED_CHECK_MAX_RANGE_DAYS),
+    )
+    demisto.debug(f"[SOCRadar] Hourly check window: {format_utc(window_start)} to {format_utc(current_time)}")
+    # Work on a copy so that a failed check does not mark unsent alarms as already fetched.
+    check_seen_alarm_ids = set(seen_alarm_ids)
+    try:
+        incidents, completed = fetch_approved_alarms(
+            client, window_start, current_time, budget, check_seen_alarm_ids, search_filters, incident_options
+        )
+    except Exception as e:
+        demisto.error(f"[SOCRadar] Hourly check failed, it will be retried on the next run: {str(e)}")
+        demisto.debug(f"[SOCRadar] Traceback: {traceback.format_exc()}")
+        return [], stored_checkpoint
+
+    seen_alarm_ids.update(check_seen_alarm_ids)
+    demisto.debug(f"[SOCRadar] Hourly check created {len(incidents)} incidents (completed: {completed})")
+    return incidents, format_utc(current_time) if completed else stored_checkpoint
 
 
 # FIX: Added show_content parameter to fetch_incidents so it can be passed
@@ -525,6 +769,15 @@ def fetch_incidents(
     first_fetch_time: str,
     fetch_interval_minutes: int = 1,
     show_content: bool = True,
+    include_mitigation: bool = False,
+    include_response: bool = False,
+    include_detection_and_analysis: bool = False,
+    include_post_incident_analysis: bool = False,
+    include_related_assets: bool = False,
+    include_related_entities: bool = False,
+    include_company_id: bool = False,
+    include_incident_link: bool = False,
+    configured_company_id: str = "",
     status: list[str] | None = None,
     severities: list[str] | None = None,
     alarm_main_types: list[str] | None = None,
@@ -635,6 +888,7 @@ def fetch_incidents(
                 end_date=end_date,
                 limit=per_page,
                 page=current_page,
+                include_company_id=include_company_id,
             )
 
             alarms = response.get("data", [])
@@ -662,7 +916,19 @@ def fetch_incidents(
                     continue
                 if total_incidents_created < max_results:
                     # FIX: Pass show_content parameter to alarm_to_incident
-                    incident = alarm_to_incident(alarm, show_content=show_content)
+                    incident = alarm_to_incident(
+                        alarm,
+                        show_content=show_content,
+                        include_mitigation=include_mitigation,
+                        include_response=include_response,
+                        include_detection_and_analysis=include_detection_and_analysis,
+                        include_post_incident_analysis=include_post_incident_analysis,
+                        include_related_assets=include_related_assets,
+                        include_related_entities=include_related_entities,
+                        include_company_id=include_company_id,
+                        include_incident_link=include_incident_link,
+                        configured_company_id=configured_company_id,
+                    )
                     page_incidents.append(incident)
                     total_incidents_created += 1
                     last_alarm_ids.add(alarm.get("alarm_id"))
@@ -705,20 +971,53 @@ def fetch_incidents(
         demisto.debug(f"[SOCRadar] Excluded Alarm Main Types: {excluded_alarm_main_types}")
         demisto.debug("[SOCRadar] ====================================")
 
+        # The hourly check only runs once the regular fetch has caught up (max_results not reached).
+        hourly_check_budget = 0 if reached_max_results else max_results - total_incidents_created
+        hourly_incidents, last_approved_check = run_hourly_approved_check(
+            client=client,
+            last_run=last_run,
+            budget=hourly_check_budget,
+            seen_alarm_ids=last_alarm_ids,
+            search_filters={
+                "status": status,
+                "severities": severities,
+                "alarm_main_types": alarm_main_types,
+                "alarm_sub_types": alarm_sub_types,
+                "alarm_type_ids": alarm_type_ids,
+                "excluded_alarm_type_ids": excluded_alarm_type_ids,
+                "excluded_alarm_main_types": excluded_alarm_main_types,
+                "excluded_alarm_sub_types": excluded_alarm_sub_types,
+                "include_company_id": include_company_id,
+            },
+            incident_options={
+                "show_content": show_content,
+                "include_mitigation": include_mitigation,
+                "include_response": include_response,
+                "include_detection_and_analysis": include_detection_and_analysis,
+                "include_post_incident_analysis": include_post_incident_analysis,
+                "include_related_assets": include_related_assets,
+                "include_related_entities": include_related_entities,
+                "include_company_id": include_company_id,
+                "include_incident_link": include_incident_link,
+                "configured_company_id": configured_company_id,
+            },
+        )
+        all_incidents.extend(hourly_incidents)
+
         # FIX: Use a new variable name 'next_fetch_time' to avoid shadowing
         # the 'last_fetch_str' string from the top of the function.
         if reached_max_results:
             next_fetch_time = start_datetime
         else:
             next_fetch_time = current_time + timedelta(seconds=1)
-        combined = list(last_alarm_ids)[:10000]
         next_run = {
             "last_fetch": next_fetch_time.isoformat(),
             "start_date": start_date,
             "end_date": end_date,
             "next_run_incidents_to_skip": next_run_incidents_to_skip,
             "latest_page": current_page if next_run_incidents_to_skip else 1,
-            "last_alarm_ids": combined,
+            "last_alarm_ids": sort_alarm_ids_for_storage(last_alarm_ids),
+            "last_approved_check": last_approved_check,
         }
 
         demisto.debug(f"[SOCRadar] Returning {len(all_incidents)} incidents to XSOAR")
@@ -730,10 +1029,11 @@ def fetch_incidents(
         demisto.error(f"[SOCRadar] Traceback: {traceback.format_exc()}")
 
         return {
-            "last_alarm_ids": list(last_alarm_ids_backup)[:10000],
+            "last_alarm_ids": sort_alarm_ids_for_storage(last_alarm_ids_backup),
             "last_fetch": start_date,
             "start_date": start_date,
             "end_date": end_date,
+            "last_approved_check": last_run.get("last_approved_check"),
             "exception": str(e),
         }, []
 
@@ -988,7 +1288,11 @@ def test_fetch_command(client: Client, args: dict[str, str]) -> CommandResults:
 def main() -> None:
     """Main execution function"""
     params = demisto.params()
-    api_key = params.get("apikey")
+    api_key_param = params.get("apikey")
+    if isinstance(api_key_param, dict):
+        api_key = api_key_param.get("password", "")
+    else:
+        api_key = api_key_param
     company_id = params.get("company_id")
     verify_certificate = not params.get("insecure", False)
     proxy = params.get("proxy", False)
@@ -1022,6 +1326,15 @@ def main() -> None:
             show_content = params.get("show_content", True)
             if isinstance(show_content, str):
                 show_content = show_content.lower() in ("true", "1", "yes")
+
+            include_mitigation = argToBoolean(params.get("include_mitigation", False))
+            include_response = argToBoolean(params.get("include_response", False))
+            include_detection_and_analysis = argToBoolean(params.get("include_detection_and_analysis", False))
+            include_post_incident_analysis = argToBoolean(params.get("include_post_incident_analysis", False))
+            include_related_assets = argToBoolean(params.get("include_related_assets", False))
+            include_related_entities = argToBoolean(params.get("include_related_entities", False))
+            include_company_id = argToBoolean(params.get("include_company_id", False))
+            include_incident_link = argToBoolean(params.get("include_incident_link", False))
 
             alarm_type_ids_str = params.get("alarm_type_ids", "")
             alarm_type_ids = None
@@ -1078,6 +1391,15 @@ def main() -> None:
                 first_fetch_time=params.get("first_fetch", "3 days"),
                 fetch_interval_minutes=fetch_interval_minutes,
                 show_content=show_content,
+                include_mitigation=include_mitigation,
+                include_response=include_response,
+                include_detection_and_analysis=include_detection_and_analysis,
+                include_post_incident_analysis=include_post_incident_analysis,
+                include_related_assets=include_related_assets,
+                include_related_entities=include_related_entities,
+                include_company_id=include_company_id,
+                include_incident_link=include_incident_link,
+                configured_company_id=company_id or "",
                 status=argToList(params.get("status")),
                 severities=argToList(params.get("severities")),
                 alarm_main_types=argToList(params.get("alarm_main_types")),

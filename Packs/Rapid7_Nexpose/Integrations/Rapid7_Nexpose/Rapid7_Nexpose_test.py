@@ -2606,6 +2606,7 @@ async def test_check_status_of_report_failed(mocker):
 
     # Mock generate_report to return a new instance_id
     mock_generate_report = mocker.patch("Rapid7_Nexpose.generate_report", return_value="new-instance-id")
+    mock_update_context = mocker.patch("Rapid7_Nexpose.update_integration_context_by_event_type")
 
     # Call the function under test
     result = await check_status_of_report(mock_client, "test-report-id", "test-instance-id", "assets")
@@ -2618,6 +2619,72 @@ async def test_check_status_of_report_failed(mocker):
 
     # Verify generate_report was called with the correct parameters
     mock_generate_report.assert_called_once_with(mock_client, "test-report-id", "assets")
+
+    # The regenerated instance must be persisted immediately, not only after the report completes
+    mock_update_context.assert_called_once_with("assets", {"instance_id": "new-instance-id"})
+
+
+def _status_response(mocker, status: str):
+    response = mocker.AsyncMock()
+    response.json = mocker.AsyncMock(return_value={"status": status})
+    return response
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("terminal_status", ["failed", "aborted"])
+async def test_check_status_of_report_stops_after_max_regenerations(mocker, terminal_status: str):
+    """
+    Given:
+      - A report that ends 'failed' or 'aborted' on every attempt (XSUP-77463)
+
+    When:
+      - Calling check_status_of_report
+
+    Then:
+      - Regenerate exactly MAX_REPORT_REGENERATIONS times, then raise instead of looping forever
+      - Apply the configured backoff before each regeneration
+    """
+    mock_client = mocker.AsyncMock()
+    mock_client.http_request = mocker.AsyncMock(side_effect=lambda *_: _status_response(mocker, terminal_status))
+    mock_sleep = mocker.patch("Rapid7_Nexpose.asyncio.sleep")
+    mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.update_integration_context_by_event_type")
+    mock_generate_report = mocker.patch("Rapid7_Nexpose.generate_report", side_effect=["instance-2", "instance-3", "instance-4"])
+
+    with pytest.raises(DemistoException, match=f"ended with status '{terminal_status}' after {MAX_REPORT_REGENERATIONS + 1}"):
+        await check_status_of_report(mock_client, "report-id", "instance-1", "vulnerability")
+
+    assert mock_generate_report.call_count == MAX_REPORT_REGENERATIONS
+    sleeps = [c.args[0] for c in mock_sleep.call_args_list]
+    for backoff in REPORT_REGENERATION_BACKOFF_SECONDS[:MAX_REPORT_REGENERATIONS]:
+        assert backoff in sleeps
+
+
+@pytest.mark.asyncio
+async def test_check_status_of_report_times_out_without_regenerating(mocker):
+    """
+    Given:
+      - A report that stays 'running' past REPORT_STATUS_TIMEOUT_SECONDS
+
+    When:
+      - Calling check_status_of_report
+
+    Then:
+      - Raise a timeout error instead of polling forever
+      - Do not regenerate (the next run resumes polling the same instance)
+    """
+    mock_client = mocker.AsyncMock()
+    mock_client.http_request = mocker.AsyncMock(side_effect=lambda *_: _status_response(mocker, "running"))
+    mocker.patch("Rapid7_Nexpose.asyncio.sleep")
+    mocker.patch("Rapid7_Nexpose.demisto.debug")
+    # First call sets the deadline; the next is already past it.
+    mocker.patch("Rapid7_Nexpose._monotonic", side_effect=[0, REPORT_STATUS_TIMEOUT_SECONDS + 1])
+    mock_generate_report = mocker.patch("Rapid7_Nexpose.generate_report")
+
+    with pytest.raises(DemistoException, match="did not complete within"):
+        await check_status_of_report(mock_client, "report-id", "instance-1", "asset")
+
+    mock_generate_report.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -2743,6 +2810,7 @@ async def test_stream_and_parse_report_error(mocker):
     # Mock other dependencies
     mocker.patch("Rapid7_Nexpose.demisto.updateModuleHealth")
     mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.demisto.error")
 
     # Create test parameters
     event_integration_context = {"last_sent_line": 0, "total_records_ingested": 0, "snapshot_id": "test-snapshot-id"}
@@ -2992,11 +3060,75 @@ async def test_stream_report_success(mocker):
 
     assert results == expected_results
 
-    # Verify http_request was called with the correct parameters
-    mock_client.http_request.assert_called_once_with("GET", "/api/3/reports/test-report-id/history/test-instance-id/output")
+    # Verify http_request was called with the correct parameters, including the
+    # CSV Accept header override (the default application/json would cause HTTP 406).
+    mock_client.http_request.assert_called_once_with(
+        "GET",
+        "/api/3/reports/test-report-id/history/test-instance-id/output",
+        headers={"Accept": "text/csv, */*"},
+    )
 
     # Verify the response was released
     mock_response.release.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_stream_report_requests_csv_accept_header(mocker):
+    """
+    Given:
+      - The report `/output` endpoint serves CSV, but the client's default
+        Accept header is "application/json", which makes the server respond
+        with HTTP 406 (Not Acceptable). This is the root cause of
+        "Failed to parse CSV header on line 1: Client API Error (406)".
+
+    When:
+      - Calling stream_report to download the report output.
+
+    Then:
+      - Ensure stream_report instructs http_request to accept CSV (i.e. passes
+        a `headers` override whose Accept is not "application/json"), so the
+        server returns the CSV body instead of a 406.
+    """
+    mock_client = mocker.AsyncMock()
+
+    mock_response = mocker.AsyncMock()
+    mock_response.release = mocker.AsyncMock()
+
+    class MockAsyncIterator:
+        def __init__(self, chunks):
+            self.chunks = chunks
+            self.index = 0
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if self.index < len(self.chunks):
+                chunk = self.chunks[self.index]
+                self.index += 1
+                return chunk
+            raise StopAsyncIteration
+
+    mock_content = mocker.AsyncMock()
+    mock_content.iter_any = lambda: MockAsyncIterator([b"id,name\n1,server1\n"])
+    mock_response.content = mock_content
+
+    mock_client.http_request = mocker.AsyncMock(return_value=mock_response)
+    mocker.patch("Rapid7_Nexpose.demisto.debug")
+
+    async for _ in stream_report(mock_client, "test-report-id", "test-instance-id", "asset"):
+        pass
+
+    # Inspect the headers passed to http_request for the CSV download.
+    _, call_kwargs = mock_client.http_request.call_args
+    headers = call_kwargs.get("headers") or {}
+    accept = headers.get("Accept", "")
+    assert accept, "stream_report must pass an explicit Accept header for the CSV /output endpoint"
+    assert "application/json" not in accept, (
+        "stream_report must not request application/json for the CSV /output endpoint "
+        "(this causes the HTTP 406 'Failed to parse CSV header on line 1' failure)"
+    )
+    assert "csv" in accept.lower() or "*/*" in accept
 
 
 @pytest.mark.asyncio
@@ -3085,8 +3217,9 @@ async def test_stream_report_error_handling(mocker):
     # Mock the client's http_request method to return our mock response
     mock_client.http_request = mocker.AsyncMock(return_value=mock_response)
 
-    # Mock demisto.debug to avoid debug output during tests
+    # Mock demisto.debug/demisto.error to avoid debug/traceback output during tests
     mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.demisto.error")
 
     # Call the function under test and expect an exception
     with pytest.raises(Exception) as excinfo:
@@ -3165,9 +3298,9 @@ async def test_xsiam_api_call_async_with_retries_cimultidictproxy_headers(mocker
     mocker.patch("Rapid7_Nexpose.demisto.debug")
     mocker.patch("Rapid7_Nexpose.demisto.updateModuleHealth")
 
-    # Call the function under test — should NOT raise TypeError
-    # It will return after the error handling path (num_of_attempts=1 means only 1 try)
-    with capfd.disabled():
+    # Call the function under test — should NOT raise TypeError (the CIMultiDictProxy headers must be
+    # converted before json.dumps). A non-retryable 403 now re-raises after logging, so assert that.
+    with capfd.disabled(), pytest.raises(aiohttp.ClientResponseError):
         await xsiam_api_call_async_with_retries(
             xsiam_url="https://example.com",
             zipped_data=b"test-data",
@@ -3190,3 +3323,478 @@ async def test_xsiam_api_call_async_with_retries_cimultidictproxy_headers(mocker
     assert "application/json" in error_call_args
     assert "X-Request-Id" in error_call_args
     assert "abc123" in error_call_args
+
+
+def _make_session_cm(mocker, response):
+    """Build a mocked aiohttp.ClientSession context manager whose post() returns `response`."""
+    mock_post_cm = mocker.AsyncMock()
+    mock_post_cm.__aenter__ = mocker.AsyncMock(return_value=response)
+    mock_post_cm.__aexit__ = mocker.AsyncMock(return_value=False)
+
+    mock_session = mocker.AsyncMock()
+    mock_session.post = mocker.MagicMock(return_value=mock_post_cm)
+
+    mock_session_cm = mocker.AsyncMock()
+    mock_session_cm.__aenter__ = mocker.AsyncMock(return_value=mock_session)
+    mock_session_cm.__aexit__ = mocker.AsyncMock(return_value=False)
+    return mock_session_cm
+
+
+@pytest.mark.asyncio
+async def test_xsiam_api_call_async_retries_on_transfer_encoding_error(mocker):
+    """
+    Given:
+      - The first send attempt raises aiohttp.ClientPayloadError (the base class of TransferEncodingError,
+        i.e. a truncated/cut-off response), and the second attempt succeeds with HTTP 200.
+
+    When:
+      - xsiam_api_call_async_with_retries is called with num_of_attempts=3.
+
+    Then:
+      - The transient transport error is retried (it must NOT abort), and the function returns the
+        successful 200 response. This is the XSUP-69895 regression: previously such errors bypassed the
+        retry loop entirely and failed the whole fetch.
+    """
+    import Rapid7_Nexpose
+
+    # Reset the module-level semaphore so the test is independent of other tests.
+    Rapid7_Nexpose._XSIAM_SEND_SEMAPHORE = None
+
+    mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.demisto.error")
+    mocker.patch("Rapid7_Nexpose.demisto.updateModuleHealth")
+    # Avoid real backoff sleeps.
+    mocker.patch("Rapid7_Nexpose.asyncio.sleep", new=mocker.AsyncMock())
+
+    # Attempt 1: session.post(...).__aenter__ raises a payload (truncation) error.
+    failing_post_cm = mocker.AsyncMock()
+    failing_post_cm.__aenter__ = mocker.AsyncMock(side_effect=aiohttp.ClientPayloadError("Response payload is not completed"))
+    failing_post_cm.__aexit__ = mocker.AsyncMock(return_value=False)
+    failing_session = mocker.AsyncMock()
+    failing_session.post = mocker.MagicMock(return_value=failing_post_cm)
+    failing_session_cm = mocker.AsyncMock()
+    failing_session_cm.__aenter__ = mocker.AsyncMock(return_value=failing_session)
+    failing_session_cm.__aexit__ = mocker.AsyncMock(return_value=False)
+
+    # Attempt 2: success (200).
+    ok_response = mocker.AsyncMock()
+    ok_response.status = 200
+    ok_response.raise_for_status = mocker.MagicMock()  # no error
+    ok_session_cm = _make_session_cm(mocker, ok_response)
+
+    mocker.patch("aiohttp.ClientSession", side_effect=[failing_session_cm, ok_session_cm])
+
+    response = await xsiam_api_call_async_with_retries(
+        xsiam_url="https://example.com",
+        zipped_data=b"test-data",
+        headers={"authorization": "test-token"},
+        num_of_attempts=3,
+        data_type="vulnerability",
+    )
+
+    assert response is ok_response
+    # Two ClientSession instances were created => exactly one retry happened.
+    assert aiohttp.ClientSession.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_xsiam_api_call_async_retries_then_raises_on_persistent_transport_error(mocker):
+    """
+    Given:
+      - Every send attempt raises a transient transport error (ConnectionTimeoutError).
+
+    When:
+      - xsiam_api_call_async_with_retries is called with num_of_attempts=2.
+
+    Then:
+      - After exhausting retries, the transport error is raised so the caller can fail/abort, and module
+        health is updated with the error.
+    """
+    import Rapid7_Nexpose
+
+    Rapid7_Nexpose._XSIAM_SEND_SEMAPHORE = None
+    mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.demisto.error")
+    mock_health = mocker.patch("Rapid7_Nexpose.demisto.updateModuleHealth")
+    mocker.patch("Rapid7_Nexpose.asyncio.sleep", new=mocker.AsyncMock())
+
+    def make_failing_session_cm(*_args, **_kwargs):
+        cm = mocker.AsyncMock()
+        cm.__aenter__ = mocker.AsyncMock(side_effect=aiohttp.ServerTimeoutError("Connection timeout to host"))
+        cm.__aexit__ = mocker.AsyncMock(return_value=False)
+        return cm
+
+    mocker.patch("aiohttp.ClientSession", side_effect=make_failing_session_cm)
+
+    with pytest.raises(aiohttp.ServerTimeoutError):
+        await xsiam_api_call_async_with_retries(
+            xsiam_url="https://example.com",
+            zipped_data=b"test-data",
+            headers={"authorization": "test-token"},
+            num_of_attempts=2,
+            data_type="vulnerability",
+        )
+
+    assert mock_health.called
+
+
+@pytest.mark.asyncio
+async def test_xsiam_send_semaphore_caps_concurrency(mocker):
+    """
+    Given:
+      - MAX_CONCURRENT_XSIAM_SENDS in-flight cap, and more concurrent send coroutines than that cap.
+
+    When:
+      - Many xsiam_api_call_async_with_retries coroutines run concurrently, each holding the connection
+        open briefly.
+
+    Then:
+      - The number of simultaneously-open HTTP requests never exceeds MAX_CONCURRENT_XSIAM_SENDS.
+    """
+    import Rapid7_Nexpose
+
+    Rapid7_Nexpose._XSIAM_SEND_SEMAPHORE = None
+    mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.asyncio.sleep", new=mocker.AsyncMock())
+
+    in_flight = 0
+    max_in_flight = 0
+
+    class TrackingPostCM:
+        async def __aenter__(self):
+            nonlocal in_flight, max_in_flight
+            in_flight += 1
+            max_in_flight = max(max_in_flight, in_flight)
+            await asyncio.sleep(0)  # yield so other coroutines can interleave
+            resp = mocker.AsyncMock()
+            resp.status = 200
+            resp.raise_for_status = mocker.MagicMock()
+            return resp
+
+        async def __aexit__(self, *_):
+            nonlocal in_flight
+            in_flight -= 1
+            return False
+
+    class TrackingSessionCM:
+        async def __aenter__(self):
+            session = mocker.AsyncMock()
+            session.post = mocker.MagicMock(return_value=TrackingPostCM())
+            return session
+
+        async def __aexit__(self, *_):
+            return False
+
+    mocker.patch("aiohttp.ClientSession", side_effect=lambda *a, **k: TrackingSessionCM())
+
+    num_coros = Rapid7_Nexpose.MAX_CONCURRENT_XSIAM_SENDS * 4
+    await asyncio.gather(
+        *[
+            xsiam_api_call_async_with_retries(
+                xsiam_url="https://example.com",
+                zipped_data=b"d",
+                headers={"authorization": "t"},
+                num_of_attempts=1,
+                data_type="vulnerability",
+            )
+            for _ in range(num_coros)
+        ]
+    )
+
+    assert max_in_flight <= Rapid7_Nexpose.MAX_CONCURRENT_XSIAM_SENDS, (
+        f"In-flight requests ({max_in_flight}) exceeded the cap "
+        f"({Rapid7_Nexpose.MAX_CONCURRENT_XSIAM_SENDS}) — semaphore not throttling."
+    )
+
+
+@pytest.mark.asyncio
+async def test_insightvm_client_aenter_sets_stream_timeout(mocker):
+    """
+    Given:
+      - An InsightVMClient used as an async context manager.
+    When:
+      - Entering the context (__aenter__), which creates the aiohttp session.
+    Then:
+      - The session is created with an explicit ClientTimeout that removes the
+        overall deadline (total=None) so large report downloads are not cut off
+        after aiohttp's default 300s, while keeping a sock_read idle timeout and
+        a sock_connect timeout to fail fast on a stalled/unreachable connection.
+    """
+    captured = {}
+
+    def fake_session(*args, **kwargs):
+        captured["timeout"] = kwargs.get("timeout")
+        return mocker.MagicMock()
+
+    mocker.patch("Rapid7_Nexpose.aiohttp.ClientSession", side_effect=fake_session)
+
+    client = InsightVMClient(base_url="https://nexpose.example.com", username="u", password="p", verify=False)
+    await client.__aenter__()
+
+    timeout = captured["timeout"]
+    assert isinstance(timeout, aiohttp.ClientTimeout)
+    assert timeout.total is None, "total must be None to remove aiohttp's default 300s overall deadline"
+    assert timeout.sock_read == RAPID7_STREAM_SOCK_READ_TIMEOUT_SECONDS
+    assert timeout.sock_connect == RAPID7_STREAM_SOCK_CONNECT_TIMEOUT_SECONDS
+
+
+def _make_stream_response(mocker, chunks):
+    """Build a mock aiohttp response whose content.iter_any() yields the given byte chunks."""
+
+    class MockAsyncIterator:
+        def __init__(self, items):
+            self.items = items
+            self.index = 0
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if self.index < len(self.items):
+                item = self.items[self.index]
+                self.index += 1
+                return item
+            raise StopAsyncIteration
+
+    mock_response = mocker.AsyncMock()
+    mock_response.release = mocker.AsyncMock()
+    mock_content = mocker.AsyncMock()
+    mock_content.iter_any = lambda: MockAsyncIterator(chunks)
+    mock_response.content = mock_content
+    return mock_response
+
+
+@pytest.mark.asyncio
+async def test_stream_report_logs_received_line_count(mocker):
+    """
+    Given:
+      - A report download that streams three complete lines across chunks.
+    When:
+      - Calling stream_report and consuming the generator to completion.
+    Then:
+      - On success it logs the number of lines received, so a completed download
+        is observable and diagnosable from the logs.
+    """
+    mock_client = mocker.AsyncMock()
+    mock_client.http_request = mocker.AsyncMock(
+        return_value=_make_stream_response(mocker, [b"id,name\n1,serv", b"er1\n2,server2\n"])
+    )
+    debug = mocker.patch("Rapid7_Nexpose.demisto.debug")
+
+    lines = [line async for line in stream_report(mock_client, "r", "i", "vulnerability")]
+
+    assert len(lines) == 3
+    logged = " ".join(str(c.args[0]) for c in debug.call_args_list)
+    assert "Finished streaming report. Received 3 lines." in logged
+
+
+@pytest.mark.asyncio
+async def test_stream_report_logs_line_count_and_type_on_failure(mocker):
+    """
+    Given:
+      - A report download that yields one line and then the connection fails
+        (mirrors a stalled download surfacing as an exception mid-stream).
+    When:
+      - Calling stream_report and consuming the generator.
+    Then:
+      - It logs how far the download got (line count) and the exception TYPE
+        (so an empty-message exception like CancelledError is still diagnosable),
+        then re-raises the original error, and still releases the response.
+    """
+
+    class MockPartialThenErrorIterator:
+        def __init__(self):
+            self.index = 0
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            self.index += 1
+            if self.index == 1:
+                return b"id,name\n"
+            raise asyncio.CancelledError
+
+    mock_response = mocker.AsyncMock()
+    mock_response.release = mocker.AsyncMock()
+    mock_content = mocker.AsyncMock()
+    mock_content.iter_any = lambda: MockPartialThenErrorIterator()
+    mock_response.content = mock_content
+
+    mock_client = mocker.AsyncMock()
+    mock_client.http_request = mocker.AsyncMock(return_value=mock_response)
+    debug = mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.demisto.error")
+
+    with pytest.raises(asyncio.CancelledError):
+        async for _ in stream_report(mock_client, "r", "i", "vulnerability"):
+            pass
+
+    logged = " ".join(str(c.args[0]) for c in debug.call_args_list)
+    assert "Report download stream stopped after 1 lines" in logged
+    assert "CancelledError" in logged, "the exception type must be logged (empty-message exceptions otherwise vanish)"
+    mock_response.release.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_stream_and_parse_report_error_includes_exception_type(mocker):
+    """
+    Given:
+      - stream_report fails while streaming with an exception whose str() is empty
+        (e.g. asyncio.CancelledError from a timed-out download).
+    When:
+      - Calling stream_and_parse_report.
+    Then:
+      - The raised DemistoException includes the exception TYPE name, so the
+        failure is no longer reported with a blank, undiagnosable message.
+    """
+
+    class MockStreamHeaderThenError:
+        def __init__(self):
+            self.index = 0
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            self.index += 1
+            if self.index == 1:
+                return "id,name\n"
+            raise asyncio.CancelledError
+
+    mocker.patch("Rapid7_Nexpose.stream_report", return_value=MockStreamHeaderThenError())
+    mocker.patch("Rapid7_Nexpose.demisto.debug")
+    mocker.patch("Rapid7_Nexpose.demisto.error")
+
+    mock_client = mocker.AsyncMock()
+
+    with pytest.raises(DemistoException) as excinfo:
+        await stream_and_parse_report(
+            client=mock_client,
+            report_id="r",
+            instance_id="i",
+            event_integration_context={},
+            event_type="vulnerability",
+        )
+
+    message = str(excinfo.value)
+    assert "CancelledError" in message, "error message must include the exception type name"
+    assert "streaming or sending events" in message
+
+
+def test_vulnerability_query_filters_dates_before_aggregation():
+    """
+    Given:
+        - The SQL query used to collect vulnerabilities.
+    When:
+        - Inspecting where the 100-day date filter is applied.
+    Then:
+        - The filter is inside the aggregated_details CTE (before GROUP BY), so findings outside the window are not aggregated.
+        - The filter is not repeated in the outer query.
+    """
+    cte_start = BASE_QUERY_FOR_VULNERABILITIES.index("aggregated_details AS (")
+    outer_select = BASE_QUERY_FOR_VULNERABILITIES.index("\nSELECT", cte_start)
+    cte_body = BASE_QUERY_FOR_VULNERABILITIES[cte_start:outer_select]
+    date_filter = "fasvi.date >= CURRENT_DATE - INTERVAL '{lookback_days} days'"
+
+    assert date_filter in cte_body
+    assert cte_body.index(date_filter) < cte_body.index("GROUP BY")
+    assert "INTERVAL" not in BASE_QUERY_FOR_VULNERABILITIES[outer_select:]
+
+
+def test_asset_query_uses_latest_completed_scan():
+    """
+    Given:
+        - The asset collector SQL query.
+    When:
+        - Selecting each asset's latest scan in the asset_latest_scan CTE.
+    Then:
+        - Only completed scans with a finish time are considered, so an unfinished scan (NULL finish time, which sorts
+          first in DESC order) cannot hide an asset's earlier completed scans.
+    """
+    cte = BASE_QUERY_FOR_ASSETS.split("asset_latest_scan AS (", 1)[1].split("latest_os_certainty AS (", 1)[0]
+    where_clause = cte.split("WHERE", 1)[1].split("ORDER BY", 1)[0]
+
+    assert "ds.status_id = 'C'" in where_clause
+    assert "ds.finished IS NOT NULL" in where_clause
+
+
+@pytest.mark.parametrize(
+    "params, expected",
+    [
+        ({}, DEFAULT_LOOKBACK_DAYS),
+        ({"lookback_days": ""}, DEFAULT_LOOKBACK_DAYS),
+        ({"lookback_days": "7"}, 7),
+        ({"lookback_days": 30}, 30),
+    ],
+)
+def test_get_lookback_days(params, expected):
+    """
+    Given:
+        - Integration parameters with a missing, empty or valid lookback.
+    When:
+        - Calling get_lookback_days.
+    Then:
+        - The configured value is returned, or the default (100) when not set.
+    """
+    assert get_lookback_days(params) == expected
+
+
+@pytest.mark.parametrize("lookback", ["0", "-5", "abc"])
+def test_get_lookback_days_invalid(lookback):
+    """
+    Given:
+        - A non-positive or non-numeric lookback.
+    When:
+        - Calling get_lookback_days.
+    Then:
+        - An error is raised.
+    """
+    with pytest.raises((DemistoException, ValueError)):
+        get_lookback_days({"lookback_days": lookback})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("event_type, lookback", [("asset", 7), ("vulnerability", 30), ("asset", DEFAULT_LOOKBACK_DAYS)])
+async def test_create_report_config_uses_lookback(event_type, lookback):
+    """
+    Given:
+        - A lookback value and an event type.
+    When:
+        - Creating the report configuration.
+    Then:
+        - The submitted SQL query uses the lookback in its date filter and contains no unformatted placeholders.
+    """
+    response = AsyncMock()
+    response.headers = {"Location": "https://nexpose/api/3/reports/42"}
+    response.release = lambda: None
+    client = AsyncMock()
+    client.http_request.return_value = response
+
+    report_id = await create_report_config_from_template(client, event_type, lookback)
+
+    query = client.http_request.call_args.kwargs["payload"]["query"]
+    assert report_id == "42"
+    assert f"INTERVAL '{lookback} days'" in query
+    assert "{lookback_days}" not in query
+
+
+@pytest.mark.asyncio
+async def test_fetch_assets_command_passes_lookback(mocker):
+    """
+    Given:
+        - The lookback_days integration parameter is set.
+    When:
+        - Running fetch_assets_command.
+    Then:
+        - The configured lookback is passed to run_all_collectors.
+    """
+    mock_run_all = mocker.patch("Rapid7_Nexpose.run_all_collectors", new_callable=AsyncMock)
+    mock_client_cls = mocker.patch("Rapid7_Nexpose.InsightVMClient")
+    mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
+    mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+    params = {"server": "https://nexpose.example.com", "credentials": {"identifier": "u", "password": "p"}, "lookback_days": "7"}
+
+    await fetch_assets_command(params, "")
+
+    assert mock_run_all.call_args.kwargs["lookback_days"] == 7

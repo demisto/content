@@ -1,0 +1,8 @@
+[file:playbook-SpecterOpsBloodHoundEnterprise.yml]
+ignore=PB106
+
+[file:SpecterOpsBloodHoundEnterprise.yml]
+ignore=IN126
+
+[file:layoutscontainer-SpecterOpsBloodHoundEnterprise_Indicator.json]
+ignore=GR103

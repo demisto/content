@@ -1,0 +1,27 @@
+{
+    "name": "NVIDIA OpenShell",
+    "description": "NVIDIA OpenShell is the open source runtime, now a CNCF project, that runs autonomous AI agents in isolated, policy-governed sandboxes. This pack maps OpenShell OCSF events (agent network activity, policy enforcement, configuration changes and gateway access) to the Cortex Data Model (XDM).",
+    "support": "xsoar",
+    "currentVersion": "1.1.2",
+    "author": "Cortex XSIAM",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "email": "",
+    "created": "2026-11-15T15:06:01Z",
+    "categories": [
+        "Analytics & SIEM"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [
+        "NVIDIA",
+        "OpenShell",
+        "OCSF"
+    ],
+    "marketplaces": [
+        "marketplacev2",
+        "platform"
+    ],
+    "supportedModules": [
+        "xsiam"
+    ]
+}

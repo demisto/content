@@ -85,15 +85,26 @@ def ip_enrichment_script(
 
     if is_xsiam():
         demisto.debug("Command Batch 2: Internal commands (for XSIAM)")
-        command_batch2.append(
-            Command(
+        # On platform, we use the built-in commands and brand Builtin, which is always enabled
+        # and does not require enabling the integration.
+        if is_platform():
+            prevalence_command = Command(
+                name="getIPAnalyticsPrevalence",
+                args={"ip_address": valid_inputs},
+                command_type=CommandType.BUILTIN,
+                brand="Builtin",
+                context_output_mapping={"Core.AnalyticsPrevalence.Ip": "Core.AnalyticsPrevalence.Ip"},
+                ignore_using_brand=True,
+            )
+        else:
+            prevalence_command = Command(
                 name="core-get-IP-analytics-prevalence",
                 args={"ip_address": valid_inputs},
                 command_type=CommandType.INTERNAL,
                 brand="Cortex Core - IR",
                 context_output_mapping={"Core.AnalyticsPrevalence.Ip": "Core.AnalyticsPrevalence.Ip"},
             )
-        )
+        command_batch2.append(prevalence_command)
 
     demisto.debug("Command Batch 2: Enriching indicators")
     command_batch2.append(
@@ -133,6 +144,11 @@ def ip_enrichment_script(
 
 
 def main():
+    if is_xdr_tenant():
+        demisto.debug("IPEnrichment is not supported on Cortex XDR tenants, returning empty results.")
+        return_results(CommandResults(readable_output="The ip-enrichment script is not supported on this tenant."))
+        return
+
     args = demisto.args()
     ip_list = argToList(args.get("ip_list"))
     external_enrichment = argToBoolean(args.get("external_enrichment", False))

@@ -33,7 +33,9 @@ FRONT_DOOR_UPSERT_PARAMS = {
 }
 
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-API_VERSION = "2020-05-01"
+API_VERSION_POLICIES = "2025-05-01"
+API_VERSION_SUBSCRIPTIONS = "2022-12-01"
+API_VERSION_RESOURCE_GROUPS = "2021-04-01"
 FRONT_DOOR_API_VERSION = "2022-05-01"
 BASE_URL = "https://management.azure.com"
 POLICY_PATH = "providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies"
@@ -125,8 +127,6 @@ class AzureWAFClient:
     ):
         if not params:
             params = {}
-        if not full_url:
-            params["api-version"] = API_VERSION
 
         return self.ms_client.http_request(
             method=method,
@@ -148,7 +148,7 @@ class AzureWAFClient:
                     self.http_request(
                         method="GET",
                         full_url=f"{base_url}/resourceGroups/{resource_group_name}/{POLICY_PATH}/{policy_name}",
-                        params={"api-version": API_VERSION},
+                        params={"api-version": API_VERSION_POLICIES},
                     )
                 )
             except Exception as e:
@@ -164,7 +164,7 @@ class AzureWAFClient:
                     self.http_request(
                         method="GET",
                         full_url=f"{base_url}/resourceGroups/{resource_group_name}/{POLICY_PATH}",
-                        params={"api-version": API_VERSION},
+                        params={"api-version": API_VERSION_POLICIES},
                     )
                 )
             except Exception as e:
@@ -177,13 +177,21 @@ class AzureWAFClient:
             base_url = f"{BASE_URL}/subscriptions/{subscription_id}"
             try:
                 res.append(
-                    self.http_request(method="GET", full_url=f"{base_url}/{POLICY_PATH}", params={"api-version": API_VERSION})
+                    self.http_request(
+                        method="GET", full_url=f"{base_url}/{POLICY_PATH}", params={"api-version": API_VERSION_POLICIES}
+                    )
                 )
             except Exception as e:
                 res.append({"properties": f"Listing {subscription_id} threw Exception: {e!s}"})
         return res
 
-    def update_policy_upsert(self, policy_name: str, resource_group_names: list, subscription_id: str, data: dict) -> list[dict]:
+    def update_policy_upsert(
+        self,
+        policy_name: str,
+        resource_group_names: list,
+        subscription_id: str,
+        data: dict,
+    ) -> list[dict]:
         base_url = f"{BASE_URL}/subscriptions/{subscription_id}"
         res = []
         for resource_group_name in resource_group_names:
@@ -193,7 +201,7 @@ class AzureWAFClient:
                         method="PUT",
                         full_url=f"{base_url}/resourceGroups/{resource_group_name}/{POLICY_PATH}/{policy_name}",
                         data=data,
-                        params={"api-version": API_VERSION},
+                        params={"api-version": API_VERSION_POLICIES},
                     )
                 )
             except Exception as e:
@@ -206,15 +214,19 @@ class AzureWAFClient:
             return_empty_response=True,
             resp_type="response",
             url_suffix=f"/resourceGroups/{resource_group_name}/{POLICY_PATH}/{policy_name}",
+            params={"api-version": API_VERSION_POLICIES},
         )
 
     def subscriptions_list(self) -> dict:
         return self.http_request(
-            method="GET", return_empty_response=True, full_url=f"{BASE_URL}/subscriptions", params={"api-version": API_VERSION}
+            method="GET",
+            return_empty_response=True,
+            full_url=f"{BASE_URL}/subscriptions",
+            params={"api-version": API_VERSION_SUBSCRIPTIONS},
         )
 
     def resource_group_list(self, subscription_ids: list, tag: str, limit: int) -> list[dict]:
-        params = {"$top": limit, "api-version": API_VERSION}
+        params = {"$top": limit, "api-version": API_VERSION_RESOURCE_GROUPS}
         if tag:
             params["$filter"] = tag
         res = []
@@ -488,7 +500,10 @@ def policy_upsert_command(client: AzureWAFClient, **args) -> CommandResults:
             parse_nested_keys_to_dict(base_dict=body, keys=key_hierarchy, value=val)
 
     updated_policy = client.update_policy_upsert(
-        policy_name=policy_name, resource_group_names=resource_group_names, subscription_id=subscription_id, data=body
+        policy_name=policy_name,
+        resource_group_names=resource_group_names,
+        subscription_id=subscription_id,
+        data=body,
     )
 
     return CommandResults(
@@ -519,9 +534,10 @@ def policy_delete_command(client: AzureWAFClient, **args):
         if status.status_code in [200, 202]:
             if not context:
                 context = {}
-            if old_context := demisto.dt(demisto.context(), f'AzureWAF.Policy(val.id === "{policy_id}")'):
-                if isinstance(old_context, list):
-                    old_context = old_context[0]
+            context_policies = argToList(demisto.get(demisto.context(), "AzureWAF.Policy"))
+            if old_context := next(
+                (policy for policy in context_policies if isinstance(policy, dict) and policy.get("id") == policy_id), None
+            ):
                 old_context["IsDeleted"] = True
                 context["AzureWAF.Policy(val.id === obj.id)"] = old_context
 
@@ -705,18 +721,20 @@ def front_door_policy_delete_command(client: AzureWAFClient, **args):
         md = ""
         context: dict = {}
         if status.status_code in [200, 202]:
-            if old_context := demisto.dt(demisto.context(), f'AzureWAF.FrontDoorPolicy(val.id === "{policy_id}")'):
-                if isinstance(old_context, list):
-                    old_context = old_context[0]
+            context_policies = argToList(demisto.get(demisto.context(), "AzureWAF.FrontDoorPolicy"))
+            if old_context := next(
+                (policy for policy in context_policies if isinstance(policy, dict) and policy.get("id") == policy_id), None
+            ):
                 old_context["IsDeleted"] = True
                 context["AzureWAF.FrontDoorPolicy(val.id === obj.id)"] = old_context
 
             md = f"Front Door Policy {policy_name} was deleted successfully."
 
         if status.status_code == 204:
-            if old_context := demisto.dt(demisto.context(), f'AzureWAF.FrontDoorPolicy(val.id === "{policy_id}")'):
-                if isinstance(old_context, list):
-                    old_context = old_context[0]
+            context_policies = argToList(demisto.get(demisto.context(), "AzureWAF.FrontDoorPolicy"))
+            if old_context := next(
+                (policy for policy in context_policies if isinstance(policy, dict) and policy.get("id") == policy_id), None
+            ):
                 old_context["IsDeleted"] = True
                 context["AzureWAF.FrontDoorPolicy(val.id === obj.id)"] = old_context
             md = f"Front Door policy {policy_name} was deleted or not found."

@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import traceback
 from copy import deepcopy
 from enum import Enum, EnumMeta
 from time import strptime, struct_time
@@ -19,6 +20,12 @@ DEFAULT_PAGE_SIZE = 50  # Default page size to use
 MATCH_DEFAULT_VALUE = "any"  # Default "match" value to use when using search filters. Can be either "all" or "any".
 REMOVE_RESPONSE_LINKS = True  # Whether to remove `links` keys from responses.
 REPORT_DOWNLOAD_WAIT_TIME = 60  # Time in seconds to wait before downloading a report after starting its generation
+# Bounds on the fetch-assets report status loop (XSUP-77463). Previously a failed/aborted report was regenerated
+# every 60s with no limit, so a report the Rapid7 console could not complete (or that an admin aborted) was
+# resubmitted indefinitely within a single fetch invocation.
+MAX_REPORT_REGENERATIONS = 2  # Regenerations allowed after the first attempt fails, per fetch invocation.
+REPORT_REGENERATION_BACKOFF_SECONDS = [180, 600]  # Extra wait before each regeneration, on top of the poll interval.
+REPORT_STATUS_TIMEOUT_SECONDS = 12 * 60 * 60  # Max time to wait for a report to complete in one fetch invocation.
 CONNECTION_ERRORS_RETRIES = 5  # num of times to retry in case of connection-errors
 CONNECTION_ERRORS_INTERVAL = 1  # num of seconds between each time to send an http-request in case of a connection error.
 VALID_TAG_TYPES = ["custom", "location", "owner"]
@@ -28,6 +35,23 @@ VALID_TAG_COLORS = ["blue", "green", "orange", "red", "purple", "default"]
 urllib3.disable_warnings()  # Disable insecure warnings
 
 DEFAULT_BATCH_SIZE = 3000
+DEFAULT_LOOKBACK_DAYS = 100  # Default fetch-assets lookback window (days) for asset scans and vulnerability findings.
+# Max number of concurrent send-to-XSIAM HTTP requests in flight at once (XSUP-69895).
+# Without this cap the integration fans out one asyncio task + one aiohttp.ClientSession per batch,
+# opening dozens of simultaneous connections to the ingestion endpoint on large reports, which causes
+# the server to truncate responses mid-stream (aiohttp TransferEncodingError) / time out new connections.
+MAX_CONCURRENT_XSIAM_SENDS = 5
+# Max number of batch-send tasks allowed to be in flight before the stream-reader applies backpressure.
+# Keeps memory bounded and surfaces send failures promptly instead of streaming an entire huge report ahead
+# of the senders. Kept >= MAX_CONCURRENT_XSIAM_SENDS so the semaphore (not this) is the active throttle.
+MAX_IN_FLIGHT_BATCH_TASKS = 10
+# Total timeout (seconds) for a single send-to-XSIAM HTTP request, so a stuck upload fails fast and is
+# retried instead of hanging until the engine's control-channel timeout trips.
+XSIAM_SEND_TIMEOUT_SECONDS = 60
+# Idle-read timeout (seconds) for streaming the Rapid7 report download. No overall cap, so large reports
+# can finish in a single fetch; fails only if the connection stalls for this long.
+RAPID7_STREAM_SOCK_READ_TIMEOUT_SECONDS = 120
+RAPID7_STREAM_SOCK_CONNECT_TIMEOUT_SECONDS = 30
 BASE_QUERY_FOR_ASSETS = """WITH asset_tags AS (
     SELECT
         dta.asset_id,
@@ -133,7 +157,8 @@ asset_service AS (
         GROUP BY
             dahn.asset_id
     ),
--- Finds the single, absolute latest scan for each asset (regardless of status)
+-- Finds the latest completed scan for each asset. Unfinished scans (running, paused, stopped, aborted) have a NULL
+-- finish time, which sorts first in DESC order and would otherwise hide the asset's completed scans.
 asset_latest_scan AS (
     SELECT DISTINCT ON (fas.asset_id)
         fas.asset_id,
@@ -150,8 +175,11 @@ asset_latest_scan AS (
         fact_asset_scan fas
     JOIN
         dim_scan ds ON fas.scan_id = ds.scan_id
+    WHERE
+        ds.status_id = 'C'
+        AND ds.finished IS NOT NULL
     ORDER BY
-        fas.asset_id, ds.finished DESC -- Order by asset ID, then descending finish time to get the absolute latest
+        fas.asset_id, ds.finished DESC -- Order by asset ID, then descending finish time to get the latest completed scan
 ),
 latest_os_certainty AS (
     SELECT DISTINCT ON (fasos.asset_id)
@@ -241,7 +269,7 @@ LEFT JOIN
     asset_service ase ON da.asset_id = ase.asset_id
 
 WHERE
-    als.last_scan_date >= CURRENT_DATE - INTERVAL '100 days'
+    als.last_scan_date >= CURRENT_DATE - INTERVAL '{lookback_days} days'
     AND als.last_scan_status_id = 'C'
 
 ORDER BY
@@ -297,6 +325,9 @@ aggregated_details AS (
         ON fasvi.asset_id = favf.asset_id
         AND fasvi.vulnerability_id = favf.vulnerability_id
         AND fasvi.scan_id = favf.scan_id
+    -- Filter before aggregating so only findings within the lookback window are converted and aggregated.
+    WHERE
+        fasvi.date >= CURRENT_DATE - INTERVAL '{lookback_days} days'
     GROUP BY
         fasvi.asset_id,
         fasvi.vulnerability_id,
@@ -339,12 +370,22 @@ LEFT JOIN aggregated_categories AS ac
     ON ad.vulnerability_id = ac.vulnerability_id
 LEFT JOIN cve_references cef
     ON ad.vulnerability_id = cef.vulnerability_id
-WHERE
-    ad.scan_date >= CURRENT_DATE - INTERVAL '100 days'
 ORDER BY
     ad.asset_id, ad.vulnerability_id, ad.scan_date DESC
 """
 BASE_QUERY = {"asset": BASE_QUERY_FOR_ASSETS, "vulnerability": BASE_QUERY_FOR_VULNERABILITIES}
+
+
+def get_lookback_days(params: dict) -> int:
+    """Returns the validated fetch-assets lookback (in days) from the integration parameters."""
+    lookback_days = arg_to_number(params.get("lookback_days"), arg_name="Lookback (days)")
+    if lookback_days is None:
+        return DEFAULT_LOOKBACK_DAYS
+    if lookback_days < 1:
+        raise DemistoException(f"Lookback (days) must be a positive integer. Got: {lookback_days}")
+    return lookback_days
+
+
 VENDOR = {"asset": "Rapid7", "vulnerability": "Rapid7"}
 PRODUCT = {"asset": "nexpose_assets", "vulnerability": "nexpose_vulnerabilities"}
 XSIAM_EVENT_CHUNK_SIZE = 2**20  # 1 Mib
@@ -1268,9 +1309,14 @@ class Client(BaseClient):
         Returns:
             bytes: Report file in bytes.
         """
+
+        request_headers = self._headers.copy()
+        request_headers["Accept"] = "*/*"
+
         return self._http_request(
             url_suffix=f"/reports/{report_id}/history/{instance_id}/output",
             method="GET",
+            headers=request_headers,
             resp_type="content",
         )
 
@@ -2612,20 +2658,46 @@ class InsightVMClient:
 
     async def __aenter__(self):
         """Asynchronous context manager entry: creates the aiohttp session."""
-        # Create a single session that persists for the client's lifespan
-        self._session = aiohttp.ClientSession()
+        # Create a single session that persists for the client's lifespan.
+        # total=None removes aiohttp's default 300s overall deadline so large report downloads
+        # can stream in a single fetch; sock_read still fails fast if the connection stalls.
+        timeout = aiohttp.ClientTimeout(
+            total=None,
+            sock_read=RAPID7_STREAM_SOCK_READ_TIMEOUT_SECONDS,
+            sock_connect=RAPID7_STREAM_SOCK_CONNECT_TIMEOUT_SECONDS,
+        )
+        self._session = aiohttp.ClientSession(timeout=timeout)
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         """Asynchronous context manager exit: closes the aiohttp session."""
         await self._session.close()
 
-    async def http_request(self, method: str, endpoint: str, payload: Optional[Dict[str, Any]] = None) -> aiohttp.ClientResponse:
+    async def http_request(
+        self,
+        method: str,
+        endpoint: str,
+        payload: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> aiohttp.ClientResponse:
         """
         Executes an asynchronous HTTP request and returns the raw response object.
         Includes retry logic for server errors.
+
+        Args:
+            method (str): The HTTP method to use (e.g. "GET", "POST").
+            endpoint (str): The API endpoint (appended to the base URL).
+            payload (Optional[Dict[str, Any]]): Optional JSON body for the request.
+            headers (Optional[Dict[str, str]]): Optional per-request header overrides
+                merged on top of the client's default headers. Used, for example, to
+                request "Accept: text/csv" when downloading a CSV report output, since
+                the default "Accept: application/json" causes the report `/output`
+                endpoint to respond with HTTP 406 (Not Acceptable).
         """
         url = self._base_url + endpoint
+
+        # Merge any per-request header overrides on top of the client defaults.
+        request_headers = self._headers if not headers else {**self._headers, **headers}
 
         # Select the method function (get, post, etc.)
         request_func = getattr(self._session, method.lower())
@@ -2641,7 +2713,7 @@ class InsightVMClient:
                 await asyncio.sleep(delay)
 
             try:
-                response = await request_func(url, headers=self._headers, json=payload, ssl=False)
+                response = await request_func(url, headers=request_headers, json=payload, ssl=False)
 
                 # 1. Handle Retryable Errors
                 if response.status in RETRYABLE_STATUSES:
@@ -6892,7 +6964,9 @@ def get_list_asset_group_command(
 ##############################################################################
 
 
-async def create_report_config_from_template(client: InsightVMClient, event_type: str) -> str:
+async def create_report_config_from_template(
+    client: InsightVMClient, event_type: str, lookback_days: int = DEFAULT_LOOKBACK_DAYS
+) -> str:
     """
     Creates a new report configuration asynchronously.
 
@@ -6905,7 +6979,7 @@ async def create_report_config_from_template(client: InsightVMClient, event_type
     payload = {
         "format": "sql-query",
         "name": f"PA_Asset_Collector_{int(time.time())}",
-        "query": BASE_QUERY.get(event_type),
+        "query": BASE_QUERY[event_type].format(lookback_days=int(lookback_days)),
         "version": "2.3.0",
     }
     log(event_type, "Creating report config.")
@@ -6944,14 +7018,28 @@ async def generate_report(client: InsightVMClient, report_id: str, event_type: s
     return instance_id
 
 
+def _monotonic() -> float:
+    """Wraps time.monotonic so tests can control the report-status clock without patching the asyncio loop's clock."""
+    return time.monotonic()
+
+
 async def check_status_of_report(client: InsightVMClient, report_id: str, instance_id: str, event_type: str) -> str:
-    """Checks the status of a report instance with non-blocking waits."""
+    """
+    Polls a report instance until it completes, with bounded regeneration and an overall timeout.
+
+    A failed/aborted instance is regenerated at most MAX_REPORT_REGENERATIONS times per invocation, with backoff,
+    and the new instance ID is persisted immediately so a killed run resumes it instead of regenerating again.
+
+    Raises:
+        DemistoException: If the report keeps failing after the allowed regenerations, or does not complete
+            within REPORT_STATUS_TIMEOUT_SECONDS.
+    """
+    regenerations = 0
+    deadline = _monotonic() + REPORT_STATUS_TIMEOUT_SECONDS
+
     while True:
         endpoint = f"/api/3/reports/{report_id}/history/{instance_id}"
-
-        # Use the client's http_request method for GET
         response = await client.http_request("GET", endpoint)
-
         status_data = await response.json()
         await response.release()
         status = status_data.get("status", "unknown").lower()
@@ -6962,11 +7050,33 @@ async def check_status_of_report(client: InsightVMClient, report_id: str, instan
             return instance_id
 
         if status in ["failed", "aborted"]:
-            log(event_type, f"Report {instance_id} status is '{status}'. Re-triggering report generation")
+            if regenerations >= MAX_REPORT_REGENERATIONS:
+                raise DemistoException(
+                    f"Rapid7 report {report_id} (instance {instance_id}) ended with status '{status}' after "
+                    f"{regenerations + 1} attempt(s). Not regenerating again in this run to avoid adding load to the "
+                    "Rapid7 console. The next scheduled fetch will retry."
+                )
+            backoff = REPORT_REGENERATION_BACKOFF_SECONDS[min(regenerations, len(REPORT_REGENERATION_BACKOFF_SECONDS) - 1)]
+            regenerations += 1
+            log(
+                event_type,
+                f"Report {instance_id} status is '{status}'. Regenerating in {backoff}s "
+                f"(attempt {regenerations + 1} of {MAX_REPORT_REGENERATIONS + 1}).",
+            )
+            await asyncio.sleep(backoff)
             instance_id = await generate_report(client, report_id, event_type)
+            # Persist now: if this run is killed before the report completes, the next run must poll this
+            # instance rather than the failed one (which would trigger yet another regeneration).
+            update_integration_context_by_event_type(event_type, {"instance_id": instance_id})
+        else:
+            log(event_type, f"Report {instance_id} still processing. Waiting {REPORT_DOWNLOAD_WAIT_TIME} seconds")
 
-        if status in ["generated", "running", "unknown"]:
-            log(event_type, f"Report {instance_id} still processing. Waiting 60 seconds")
+        if _monotonic() >= deadline:
+            raise DemistoException(
+                f"Rapid7 report {report_id} (instance {instance_id}) did not complete within "
+                f"{REPORT_STATUS_TIMEOUT_SECONDS // 3600} hours (last status: '{status}'). The next scheduled fetch "
+                "will resume polling this instance."
+            )
 
         await asyncio.sleep(REPORT_DOWNLOAD_WAIT_TIME)
 
@@ -6981,9 +7091,14 @@ async def stream_report(
     endpoint = f"/api/3/reports/{report_id}/history/{instance_id}/output"
     log(event_type, f"Starting report download stream from: {endpoint}")
 
-    response = await client.http_request("GET", endpoint)
+    # The report `/output` endpoint serves CSV, not JSON. The client's default
+    # "Accept: application/json" header causes the server to respond with HTTP 406
+    # (Not Acceptable), surfacing as "Failed to parse CSV header on line 1".
+    # Explicitly request CSV (falling back to any type) for this download.
+    response = await client.http_request("GET", endpoint, headers={"Accept": "text/csv, */*"})
 
     buffer = b""  # Buffer to hold partial lines across chunks
+    total_lines = 0
 
     try:
         content_stream = response.content
@@ -7004,6 +7119,7 @@ async def stream_report(
 
             # Yield all complete lines found
             for line_bytes in lines:
+                total_lines += 1
                 # CRITICAL: Decode the byte string (bytes) into a text string (str).
                 # The .strip() is REMOVED to preserve any trailing whitespace/newlines
                 # for the CSV parser (though newlines are usually handled by splitlines).
@@ -7011,10 +7127,18 @@ async def stream_report(
 
         # Process any final content left in the buffer
         if buffer:
+            total_lines += 1
             yield buffer.decode("utf-8")
 
-        log(event_type, "Finished streaming report.")
+        log(event_type, f"Finished streaming report. Received {total_lines} lines.")
 
+    except (Exception, asyncio.CancelledError) as e:
+        # Log how far the download got before failing so a stalled/cut-off stream is diagnosable.
+        # asyncio.CancelledError (raised on timeout cancellation) derives from BaseException and has an
+        # empty str(), so it must be caught explicitly and its type logged, or the failure vanishes.
+        log(event_type, f"Report download stream stopped after {total_lines} lines with {type(e).__name__}: {e}")
+        demisto.error(traceback.format_exc())
+        raise
     finally:
         # Crucial: Always ensure the response object is released/closed
         await response.release()
@@ -7089,8 +7213,11 @@ async def stream_and_parse_report(
         else:
             log(event_type, "No data rows to process.")
 
-    except Exception as e:
-        raise DemistoException(f"\nFATAL ERROR during streaming or sending events: {e}")
+    except (Exception, asyncio.CancelledError) as e:
+        error_message = f"Error during streaming or sending events ({type(e).__name__}): {e}"
+        log(event_type, error_message)
+        demisto.error(traceback.format_exc())
+        raise DemistoException(error_message) from e
 
 
 async def process_data_stream(
@@ -7175,6 +7302,17 @@ async def process_data_stream(
             current_batch = []
 
             log(event_type, f"Batch task created. Continuing stream. (Current line: {current_line_count})")
+
+            # Backpressure: don't let the producer race arbitrarily far ahead of the senders (XSUP-69895).
+            # Once too many batch tasks are in flight, wait for some to complete before reading more of the
+            # stream. This bounds memory and in-flight connections, and surfaces a failed send promptly.
+            while len(pending_tasks) >= MAX_IN_FLIGHT_BATCH_TASKS:
+                done, _ = await asyncio.wait(pending_tasks, return_when=asyncio.FIRST_COMPLETED)
+                for finished in done:
+                    # Re-raise the first task exception so the workflow aborts instead of continuing to
+                    # stream a report whose events are no longer being ingested.
+                    if exc := finished.exception():
+                        raise exc
 
         # Move processing to the next line:
         line_to_process = next_line
@@ -7699,6 +7837,19 @@ def split_data_by_slices(data, target_chunk_size):  # pragma: no cover
         yield chunk
 
 
+# Lazily-initialized concurrency guard for send-to-XSIAM requests. It is created on first use inside the
+# running event loop (rather than at import time) so it binds to the correct loop across asyncio.run calls.
+_XSIAM_SEND_SEMAPHORE: "asyncio.Semaphore | None" = None
+
+
+def get_xsiam_send_semaphore() -> "asyncio.Semaphore":
+    """Return a process-wide semaphore that caps concurrent send-to-XSIAM requests (XSUP-69895)."""
+    global _XSIAM_SEND_SEMAPHORE
+    if _XSIAM_SEND_SEMAPHORE is None:
+        _XSIAM_SEND_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_XSIAM_SENDS)
+    return _XSIAM_SEND_SEMAPHORE
+
+
 async def xsiam_api_call_async_with_retries(
     xsiam_url,
     zipped_data,
@@ -7708,6 +7859,16 @@ async def xsiam_api_call_async_with_retries(
 ):  # pragma: no cover
     """
     Send the fetched events or assets into the XDR data-collector private api.
+
+    Concurrency is bounded by a shared semaphore (MAX_CONCURRENT_XSIAM_SENDS) so that, no matter how many
+    batch tasks the stream loop spawns, only a limited number of HTTP requests are in flight at once. This
+    prevents overloading the ingestion endpoint, which previously caused truncated responses
+    (aiohttp.TransferEncodingError) and connection timeouts (XSUP-69895).
+
+    Retries cover transient transport failures (connection errors/timeouts, truncated payloads,
+    asyncio timeouts) and retryable status codes (429 + 5xx) using exponential backoff. Non-retryable
+    HTTP errors (e.g. 4xx other than 429) fail immediately.
+
     :type xsiam_url: ``str``
     :param xsiam_url: The URL of XSIAM to send the api request.
     :type zipped_data: ``bytes``
@@ -7721,47 +7882,67 @@ async def xsiam_api_call_async_with_retries(
     :return: Response object or DemistoException
     :rtype: ``requests.Response`` or ``DemistoException``
     """
-    # retry mechanism in case there is a rate limit (429) from xsiam.
     status_code = None
     attempt_num = 1
     response = None
-    while status_code != 200 and attempt_num < num_of_attempts + 1:
-        demisto.debug(f"Sending {data_type} into xsiam, attempt number {attempt_num}")
-        # in the last try we should raise an exception if any error occurred, including 429
-        ok_codes = (200, 429) if attempt_num < num_of_attempts else None
-        async with aiohttp.ClientSession() as session:  # noqa: SIM117
-            async with session.post(urljoin(xsiam_url, "/logs/v1/xsiam"), data=zipped_data, headers=headers) as response:
-                try:
-                    response.raise_for_status()  # This raises an exception for non-2xx status codes
-                    status_code = response.status
-                except aiohttp.ClientResponseError as e:
-                    if ok_codes and e.status in ok_codes:
-                        demisto.debug(f"Got retryable status code {e.status} on attempt {attempt_num}, will retry.")
-                        continue
-                    else:
-                        header_msg = f"Error sending new {data_type} into XSIAM.\n"
-                        demisto.debug(
-                            f"XSIAM API returned a non-retryable error. Status: {e.status}, "
-                            f"Message: {e.message}, Request URL: {e.request_info}"
-                        )
-                        # Convert CIMultiDictProxy headers to a plain dict for JSON serialization
-                        serializable_headers = dict(e.headers) if e.headers else {}
-                        api_call_info = (
-                            "Parameters used:\n"
-                            f"\tURL: {xsiam_url}\n"
-                            f"\tHeaders: {json.dumps(serializable_headers, indent=8)}\n\n"
-                            f"Response status code: {e.status}\n"
-                            f"Error received:\n\t{e.message}\n"
-                            f"additional request info: \n\t{e.request_info}"
-                        )
+    header_msg = f"Error sending new {data_type} into XSIAM.\n"
+    timeout = aiohttp.ClientTimeout(total=XSIAM_SEND_TIMEOUT_SECONDS)
+    # Bound the number of concurrent in-flight send requests across the whole run.
+    async with get_xsiam_send_semaphore():
+        while status_code != 200 and attempt_num < num_of_attempts + 1:
+            demisto.debug(f"Sending {data_type} into xsiam, attempt number {attempt_num}")
+            is_last_attempt = attempt_num >= num_of_attempts
+            # On the last attempt we want any error to propagate (raise) instead of being retried.
+            ok_codes = (200, 429) if not is_last_attempt else None
+            try:
+                async with aiohttp.ClientSession(timeout=timeout) as session:  # noqa: SIM117
+                    async with session.post(urljoin(xsiam_url, "/logs/v1/xsiam"), data=zipped_data, headers=headers) as response:
+                        try:
+                            response.raise_for_status()  # This raises an exception for non-2xx status codes
+                            status_code = response.status
+                        except aiohttp.ClientResponseError as e:
+                            # 429 (and, when not the last attempt, 5xx) are retryable; everything else is fatal.
+                            is_retryable_status = e.status == 429 or 500 <= e.status < 600
+                            if ok_codes and is_retryable_status:
+                                demisto.debug(f"Got retryable status code {e.status} on attempt {attempt_num}, will retry.")
+                                status_code = e.status
+                            else:
+                                demisto.debug(
+                                    f"XSIAM API returned a non-retryable error. Status: {e.status}, "
+                                    f"Message: {e.message}, Request URL: {e.request_info}"
+                                )
+                                serializable_headers = dict(e.headers) if e.headers else {}
+                                api_call_info = (
+                                    "Parameters used:\n"
+                                    f"\tURL: {xsiam_url}\n"
+                                    f"\tHeaders: {json.dumps(serializable_headers, indent=8)}\n\n"
+                                    f"Response status code: {e.status}\n"
+                                    f"Error received:\n\t{e.message}\n"
+                                    f"additional request info: \n\t{e.request_info}"
+                                )
+                                demisto.error(header_msg + api_call_info)
+                                demisto.updateModuleHealth(header_msg + e.message, is_error=True)
+                                raise
+            except (
+                aiohttp.ClientConnectionError,
+                aiohttp.ClientPayloadError,
+                asyncio.TimeoutError,
+            ) as e:
+                # Transient transport-level failures: truncated responses (TransferEncodingError is a
+                # ClientPayloadError), connection resets/timeouts, and request timeouts. These previously
+                # bypassed the retry loop entirely and aborted the whole fetch (XSUP-69895).
+                if is_last_attempt:
+                    demisto.error(f"{header_msg}Transport error after {attempt_num} attempts: {e!r}")
+                    demisto.updateModuleHealth(f"{header_msg}{e!r}", is_error=True)
+                    raise
+                demisto.debug(f"Got retryable transport error on attempt {attempt_num}: {e!r}. Will retry.")
+                status_code = None
 
-                        demisto.error(header_msg + api_call_info)
-                        demisto.updateModuleHealth(header_msg + e.message, is_error=True)
-
-        demisto.debug(f"received status code: {status_code}")
-        if status_code == 429:
-            await asyncio.sleep(1)
-        attempt_num += 1
+            demisto.debug(f"received status code: {status_code}")
+            if status_code != 200:
+                # Exponential backoff (1s, 2s, 4s, ... capped at 30s) to let the endpoint recover.
+                await asyncio.sleep(min(2 ** (attempt_num - 1), 30))
+            attempt_num += 1
     return response
 
 
@@ -7913,7 +8094,9 @@ async def run_full_collector_workflow(client: InsightVMClient, event_type: str, 
     log(event_type, "--- Cleanup Phase Complete ---")
 
 
-async def ensure_report_config_exists(client: InsightVMClient, event_type: str, context: dict) -> None:
+async def ensure_report_config_exists(
+    client: InsightVMClient, event_type: str, context: dict, lookback_days: int = DEFAULT_LOOKBACK_DAYS
+) -> None:
     """
     Checks if a report configuration exists in the integration context.
     If not, it creates one sequentially and updates the context.
@@ -7927,7 +8110,7 @@ async def ensure_report_config_exists(client: InsightVMClient, event_type: str, 
     log(event_type, "No report config found. Creating new configuration.")
 
     # We await this call so it finishes completely before moving on
-    new_report_id = await create_report_config_from_template(client, event_type)
+    new_report_id = await create_report_config_from_template(client, event_type, lookback_days)
 
     update_integration_context_by_event_type(event_type, {"report_id": new_report_id})
     log(event_type, f"Context updated with new Report ID: {new_report_id}")
@@ -7936,6 +8119,7 @@ async def ensure_report_config_exists(client: InsightVMClient, event_type: str, 
 async def run_all_collectors(
     client: InsightVMClient,
     batch_size: int = DEFAULT_BATCH_SIZE,
+    lookback_days: int = DEFAULT_LOOKBACK_DAYS,
 ):
     """
     Runs the Asset and Vulnerability report collector workflows concurrently,
@@ -7944,8 +8128,8 @@ async def run_all_collectors(
 
     try:
         context = get_integration_context()
-        await ensure_report_config_exists(client, "asset", context)
-        await ensure_report_config_exists(client, "vulnerability", context)
+        await ensure_report_config_exists(client, "asset", context, lookback_days)
+        await ensure_report_config_exists(client, "vulnerability", context, lookback_days)
 
     except Exception as e:
         raise DemistoException(f"FATAL: Failed during report configuration setup. Aborting run. Error: {e}")
@@ -7983,7 +8167,8 @@ async def fetch_assets_command(params: dict, token: str) -> None:
     The platform's fetch-assets scheduler handles re-invocation at the configured interval.
     Each invocation runs the full collector pipeline once.
     """
-    demisto.debug("Starting fetch-assets execution")
+    lookback_days = get_lookback_days(params)
+    demisto.debug(f"Starting fetch-assets execution with a lookback of {lookback_days} days")
     async with InsightVMClient(
         base_url=params["server"],
         username=params["credentials"].get("identifier"),
@@ -7991,7 +8176,7 @@ async def fetch_assets_command(params: dict, token: str) -> None:
         token=token,
         verify=not params.get("unsecure"),
     ) as client:
-        await run_all_collectors(client, batch_size=DEFAULT_BATCH_SIZE)
+        await run_all_collectors(client, batch_size=DEFAULT_BATCH_SIZE, lookback_days=lookback_days)
     demisto.debug("Finished fetch-assets execution")
 
 
@@ -8019,12 +8204,14 @@ def main():  # pragma: no cover
             password=params["credentials"].get("password"),
             token=token,
             verify=not params.get("unsecure"),
-            connection_error_retries=arg_to_number(params.get("connection_error_retries")) or CONNECTION_ERRORS_RETRIES,
+            connection_error_retries=arg_to_number(params.get("connection_error_retries", CONNECTION_ERRORS_RETRIES))
+            or CONNECTION_ERRORS_RETRIES,
         )
 
         results: CommandResults | list[CommandResults] | dict | str
 
         if command == "test-module":
+            get_lookback_days(params)
             client.get_assets(page_size=1, limit=1)
             results = "ok"
         elif command == "fetch-assets":

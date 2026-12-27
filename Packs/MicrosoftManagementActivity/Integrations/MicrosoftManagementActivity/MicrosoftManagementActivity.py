@@ -574,7 +574,8 @@ def main():
         self_deployed = params.get("self_deployed", False) or managed_identities_client_id is not None
         redirect_uri = params.get("redirect_uri", "")
         tenant_id = refresh_token if self_deployed else ""
-        auth_id = params.get("credentials_auth_id", {}).get("password") or params.get("auth_id")
+        auth_id_creds = params.get("credentials_auth_id") or {}
+        auth_id = auth_id_creds.get("identifier") or auth_id_creds.get("password") or params.get("auth_id")
         enc_key = params.get("credentials_enc_key", {}).get("password") or params.get("enc_key")
         auth_code = params.get("credentials_auth_code", {}).get("password") or params.get("auth_code", "")
         certificate_thumbprint = params.get("credentials_certificate_thumbprint", {}).get("password") or params.get(
@@ -613,8 +614,8 @@ def main():
         if command == "test-module":
             return_results(test_module(client=client, auth_code=auth_code))
 
-        # in the generate login url command we still don't't have the auth code do get the token
-        if command != "ms-management-activity-generate-login-url":
+        # in the generate-login-url and auth-reset commands we still don't have the auth code to get the token
+        if command not in ("ms-management-activity-generate-login-url", "ms-management-activity-auth-reset"):
             access_token, token_data = client.get_access_token_data()
             client.access_token = access_token
             client.tenant_id = token_data["tid"]

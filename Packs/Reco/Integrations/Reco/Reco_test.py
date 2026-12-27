@@ -5,8 +5,14 @@ from typing import Any
 
 import base64
 
+import demistomock as demisto
 import pytest
 import datetime
+import os
+import re
+import yaml
+import Reco
+from urllib.parse import parse_qs, urlparse
 
 from Reco import (
     RecoClient,
@@ -30,156 +36,72 @@ from Reco import (
     get_apps_command,
     set_app_authorization_status_command,
     parse_alerts_to_incidents,
+    parse_minimum_risk_level,
+    list_events_command,
+    list_posture_issues_command,
+    list_accounts_command,
+    list_devices_command,
+    list_ai_agents_command,
+    list_groups_command,
+    list_saas_to_saas_command,
+    list_ip_addresses_command,
+    list_business_units_command,
+    list_audit_logs_command,
+    list_posture_checks_command,
+    list_threat_detection_policies_command,
+    list_exclusions_command,
+    list_app_instances_command,
+    add_legacy_output_aliases,
+    AlertFilterOptions,
+    build_alerts_scim_filter,
+    parse_risk_levels,
+    parse_alert_statuses,
+    parse_date_param,
+    get_fetch_filters,
+    list_alerts_command,
+    fetch_alerts_command,
+    get_alert_command,
+    update_alert_severity_command,
+    add_entity_label_command,
+    remove_entity_label_command,
 )
 
 from test_data.structs import (
     TableData,
     RowData,
     KeyValuePair,
-    RiskLevel,
     GetTableResponse,
     GetIncidentTableResponse,
 )
 
 DUMMY_RECO_API_DNS_NAME = "https://dummy.reco.ai/api"
-INCIDET_ID_UUID = "87799f2f-c012-43b6-ace2-78ec984427f3"
 ALERT_ID = "ee593dc2-a50e-415e-bed0-8403c18b26ca"
 INCIDENT_DESCRIPTION = "Sensitive files are accessible to anyone who has their link"
 ENCODING = "utf-8"
-INCIDENT_STATUS = "INCIDENT_STATE_UNMARKED"
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 
 
-def get_random_table_response() -> GetIncidentTableResponse:
-    return GetIncidentTableResponse(
-        get_table_response=GetTableResponse(
-            data=TableData(
-                rows=[
-                    RowData(
-                        cells=[
-                            KeyValuePair(
-                                key="incident_id",
-                                value=base64.b64encode(INCIDET_ID_UUID.encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="incident_description",
-                                value=base64.b64encode(INCIDENT_DESCRIPTION.encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="risk_level",
-                                value=base64.b64encode(str(RiskLevel.HIGH.value).encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="event_time",
-                                value=base64.b64encode(datetime.datetime.now().strftime(TIME_FORMAT).encode(ENCODING)).decode(
-                                    ENCODING
-                                ),
-                            ),
-                            KeyValuePair(
-                                key="updated_at",
-                                value=base64.b64encode(datetime.datetime.now().strftime(TIME_FORMAT).encode(ENCODING)).decode(
-                                    ENCODING
-                                ),
-                            ),
-                            KeyValuePair(
-                                key="status",
-                                value=base64.b64encode(INCIDENT_STATUS.encode(ENCODING)).decode(ENCODING),
-                            ),
-                        ]
-                    )
-                ]
-            ),
-            total_number_of_results=1,
-            table_definition="",
-            dynamic_table_definition="",
-            token="",
-        ),
-    )
-
-
-def get_alerts_and_table_response() -> tuple[GetIncidentTableResponse, dict[str, Any]]:
-    alert = {
-        "riskLevel": 30,
+def build_alert_detail(alert_id: str, description: str, risk_level: int, created_at: str) -> dict[str, Any]:
+    """Build an alert-details response (external API `GET /external-api/alert-details/{id}`)."""
+    return {
         "alert": {
-            "id": INCIDET_ID_UUID,
-            "policyId": "7f174580-81b6-4349-a4ca-ca8873b48b78",
-            "workspaceId": "f4be4202-4a6e-4bf7-b058-5d33a3146df7",
-            "description": "1 sensitive file exposed publicly by t@acme.ai (part of ACME IL)",
-            "aggregationRulesToKeys": {
-                "aggregationRuleToKey": [
-                    {
-                        "aggregationRule": {"aggregationKeyJsonataQuery": "enriched.actor.email_account"},
-                        "aggregationKey": {"stringKey": '"t@acme.ai"'},
-                    },
-                    {
-                        "aggregationRule": {"aggregationDuration": "3600s"},
-                        "aggregationKey": {"timeKey": "2023-05-03T10:21:04.078627293Z"},
-                    },
-                ]
-            },
-            "status": "ALERT_STATUS_NEW",
-            "riskLevel": 30,
+            "id": alert_id,
+            "description": description,
+            "riskLevel": risk_level,
+            "createdAt": created_at,
             "policyViolations": [
                 {
                     "id": "75123c18-5ea2-4511-b9c0-1aad67e8b2ff",
-                    "policyId": "7f174580-81b6-4349-a4ca-ca8873b48b78",
-                    "workspaceId": "f4be4202-4a6e-4bf7-b058-5d33a3146df7",
-                    "jsonData": "eyJpZCI6ICI5MWJlZjFkZS01NjZkLTRkYWYtODhkYi0xYTQ0MDQ0Y2E1NzciLCAicGF5bG9hZCI6IHsiaWQiOiB7InRpbWUiOiAiMjAyMy0wNS0wM1QxMDoyMDo1NS43NTRaIiwgImN1c3RvbWVySWQiOiAiQzAybWNrc2htIiwgImFwcGxpY2F0aW9uTmFtZSI6ICJkcml2ZSIsICJ1bmlxdWVRdWFsaWZpZXIiOiAiMjYxOTkxMDk0ODY4MDM1NjI2MCJ9LCAiZXRhZyI6ICJcImNKTW01QmJCWWRxMl80bGVma2pkZ3p3dHpwZy9YNVNnaE9KTUNBNWo0UTJDRU1WdDl4SmFXWjhcIiIsICJraW5kIjogImFkbWluI3JlcG9ydHMjYWN0aXZpdHkiLCAiYWN0b3IiOiB7ImVtYWlsIjogImdhbEByZWNvLmFpIiwgInByb2ZpbGVJZCI6ICIxMDAwMzQzODk1NzA1MDM5MjM1NTYifSwgImV2ZW50cyI6IFt7Im5hbWUiOiAiZWRpdCIsICJ0eXBlIjogImFjY2VzcyIsICJwYXJhbWV0ZXJzIjogW3sibmFtZSI6ICJwcmltYXJ5X2V2ZW50IiwgImJvb2xWYWx1ZSI6IGZhbHNlfSwgeyJuYW1lIjogImJpbGxhYmxlIiwgImJvb2xWYWx1ZSI6IHRydWV9LCB7Im5hbWUiOiAib3duZXJfaXNfdGVhbV9kcml2ZSIsICJib29sVmFsdWUiOiBmYWxzZX0sIHsibmFtZSI6ICJvd25lciIsICJ2YWx1ZSI6ICJnYWxAcmVjby5haSJ9LCB7Im5hbWUiOiAiZG9jX2lkIiwgInZhbHVlIjogIjEtR0ZBOTZaRXN6SGh0OVJJLUdJMTB6aTRBQVFEYjJxMjRlRmIyMTVEYk5BIn0sIHsibmFtZSI6ICJkb2NfdHlwZSIsICJ2YWx1ZSI6ICJkb2N1bWVudCJ9LCB7Im5hbWUiOiAiaXNfZW5jcnlwdGVkIiwgImJvb2xWYWx1ZSI6IGZhbHNlfSwgeyJuYW1lIjogImRvY190aXRsZSIsICJ2YWx1ZSI6ICJDb3B5IG9mIHNlbnNpdGl2ZSBmaWxlIn0sIHsibmFtZSI6ICJkbHBfaW5mbyIsICJ2YWx1ZSI6ICIifSwgeyJuYW1lIjogInZpc2liaWxpdHkiLCAidmFsdWUiOiAicGVvcGxlX3dpdGhfbGluayJ9LCB7Im5hbWUiOiAib3JpZ2luYXRpbmdfYXBwX2lkIiwgInZhbHVlIjogIjIxMTYwNDM1NTYwNyJ9LCB7Im5hbWUiOiAiYWN0b3JfaXNfY29sbGFib3JhdG9yX2FjY291bnQiLCAiYm9vbFZhbHVlIjogZmFsc2V9XX0sIHsibmFtZSI6ICJjaGFuZ2VfZG9jdW1lbnRfdmlzaWJpbGl0eSIsICJ0eXBlIjogImFjbF9jaGFuZ2UiLCAicGFyYW1ldGVycyI6IFt7Im5hbWUiOiAicHJpbWFyeV9ldmVudCIsICJib29sVmFsdWUiOiB0cnVlfSwgeyJuYW1lIjogImJpbGxhYmxlIiwgImJvb2xWYWx1ZSI6IHRydWV9LCB7Im5hbWUiOiAidmlzaWJpbGl0eV9jaGFuZ2UiLCAidmFsdWUiOiAiZXh0ZXJuYWwifSwgeyJuYW1lIjogInRhcmdldF9kb21haW4iLCAidmFsdWUiOiAiYWxsIn0sIHsibmFtZSI6ICJvbGRfdmFsdWUiLCAibXVsdGlWYWx1ZSI6IFsicHJpdmF0ZSJdfSwgeyJuYW1lIjogIm5ld192YWx1ZSIsICJtdWx0aVZhbHVlIjogWyJwZW9wbGVfd2l0aF9saW5rIl19LCB7Im5hbWUiOiAib2xkX3Zpc2liaWxpdHkiLCAidmFsdWUiOiAicHJpdmF0ZSJ9LCB7Im5hbWUiOiAib3duZXJfaXNfdGVhbV9kcml2ZSIsICJib29sVmFsdWUiOiBmYWxzZX0sIHsibmFtZSI6ICJvd25lciIsICJ2YWx1ZSI6ICJnYWxAcmVjby5haSJ9LCB7Im5hbWUiOiAiZG9jX2lkIiwgInZhbHVlIjogIjEtR0ZBOTZaRXN6SGh0OVJJLUdJMTB6aTRBQVFEYjJxMjRlRmIyMTVEYk5BIn0sIHsibmFtZSI6ICJkb2NfdHlwZSIsICJ2YWx1ZSI6ICJkb2N1bWVudCJ9LCB7Im5hbWUiOiAiaXNfZW5jcnlwdGVkIiwgImJvb2xWYWx1ZSI6IGZhbHNlfSwgeyJuYW1lIjogImRvY190aXRsZSIsICJ2YWx1ZSI6ICJDb3B5IG9mIHNlbnNpdGl2ZSBmaWxlIn0sIHsibmFtZSI6ICJkbHBfaW5mbyIsICJ2YWx1ZSI6ICIifSwgeyJuYW1lIjogInZpc2liaWxpdHkiLCAidmFsdWUiOiAicGVvcGxlX3dpdGhfbGluayJ9LCB7Im5hbWUiOiAib3JpZ2luYXRpbmdfYXBwX2lkIiwgInZhbHVlIjogIjIxMTYwNDM1NTYwNyJ9LCB7Im5hbWUiOiAiYWN0b3JfaXNfY29sbGFib3JhdG9yX2FjY291bnQiLCAiYm9vbFZhbHVlIjogZmFsc2V9XX0sIHsibmFtZSI6ICJjaGFuZ2VfZG9jdW1lbnRfYWNjZXNzX3Njb3BlIiwgInR5cGUiOiAiYWNsX2NoYW5nZSIsICJwYXJhbWV0ZXJzIjogW3sibmFtZSI6ICJwcmltYXJ5X2V2ZW50IiwgImJvb2xWYWx1ZSI6IHRydWV9LCB7Im5hbWUiOiAiYmlsbGFibGUiLCAiYm9vbFZhbHVlIjogdHJ1ZX0sIHsibmFtZSI6ICJ2aXNpYmlsaXR5X2NoYW5nZSIsICJ2YWx1ZSI6ICJleHRlcm5hbCJ9LCB7Im5hbWUiOiAidGFyZ2V0X2RvbWFpbiIsICJ2YWx1ZSI6ICJhbGwifSwgeyJuYW1lIjogIm9sZF92YWx1ZSIsICJtdWx0aVZhbHVlIjogWyJub25lIl19LCB7Im5hbWUiOiAibmV3X3ZhbHVlIiwgIm11bHRpVmFsdWUiOiBbImNhbl92aWV3Il19LCB7Im5hbWUiOiAib2xkX3Zpc2liaWxpdHkiLCAidmFsdWUiOiAicHJpdmF0ZSJ9LCB7Im5hbWUiOiAib3duZXJfaXNfdGVhbV9kcml2ZSIsICJib29sVmFsdWUiOiBmYWxzZX0sIHsibmFtZSI6ICJvd25lciIsICJ2YWx1ZSI6ICJnYWxAcmVjby5haSJ9LCB7Im5hbWUiOiAiZG9jX2lkIiwgInZhbHVlIjogIjEtR0ZBOTZaRXN6SGh0OVJJLUdJMTB6aTRBQVFEYjJxMjRlRmIyMTVEYk5BIn0sIHsibmFtZSI6ICJkb2NfdHlwZSIsICJ2YWx1ZSI6ICJkb2N1bWVudCJ9LCB7Im5hbWUiOiAiaXNfZW5jcnlwdGVkIiwgImJvb2xWYWx1ZSI6IGZhbHNlfSwgeyJuYW1lIjogImRvY190aXRsZSIsICJ2YWx1ZSI6ICJDb3B5IG9mIHNlbnNpdGl2ZSBmaWxlIn0sIHsibmFtZSI6ICJkbHBfaW5mbyIsICJ2YWx1ZSI6ICIifSwgeyJuYW1lIjogInZpc2liaWxpdHkiLCAidmFsdWUiOiAicGVvcGxlX3dpdGhfbGluayJ9LCB7Im5hbWUiOiAib3JpZ2luYXRpbmdfYXBwX2lkIiwgInZhbHVlIjogIjIxMTYwNDM1NTYwNyJ9LCB7Im5hbWUiOiAiYWN0b3JfaXNfY29sbGFib3JhdG9yX2FjY291bnQiLCAiYm9vbFZhbHVlIjogZmFsc2V9XX1dLCAiaXBBZGRyZXNzIjogIjIxMi4xOTkuNDcuMTg2In0sICJlbnJpY2hlZCI6IHsiYWN0b3IiOiB7ImRvbWFpbiI6ICJAcmVjby5haSIsICJsYWJlbHMiOiBbeyJsYWJlbCI6IHsibmFtZSI6ICJMZWF2aW5nIE9yZyBVc2VyIiwgInR5cGUiOiAiTEFCRUxfVFlQRV9JTkZPUk1BVElWRSIsICJ0b29sdGlwIjogImxlYXZpbmcgZW1wbG95ZWUiLCAiY3JlYXRlZF9ieSI6IDEwLCAicmlza19sZXZlbCI6IDAsICJkZXNjcmlwdGlvbiI6ICJMZWF2aW5nIGVtcGxveWVlIn19XSwgImNhdGVnb3J5IjogImludGVybmFsX3ByaW1hcnlfZW1haWwiLCAiZnVsbF9uYW1lIjogIkdhbCBOYWthc2giLCAidXNlcl9qc29uIjogW3sidXNlciI6IHsibmFtZSI6ICJHYWwgTmFrYXNoIiwgImVtYWlsIjogImdhbEByZWNvLmFpIiwgInByb2ZpbGVfcGhvdG8iOiAiaHR0cHM6Ly9saDMuZ29vZ2xldXNlcmNvbnRlbnQuY29tL2EvQUdObXl4YW1RT2FwZkpVaW9lVXVhcFg0elRDWXl2amJEQkNzNmUta1d3TTI9czEwMCJ9fV0sICJkZXBhcnRtZW50IjogIiIsICJlbWFpbF9hY2NvdW50IjogImdhbEByZWNvLmFpIiwgIm9yZGVyZWRfZ3JvdXBzIjogWyJSZWNvIElMIiwgIlJlY28gQWxsIiwgIkdyb3VwIFJORCIsICJyZWNvLWFsbCIsICJHcm91cCBHVE0iLCAiVGVhbSBEZXZPcHMiLCAiRm91bmRlcnMiLCAiRXZlcnlvbmUiXSwgInBfNTBfZG93bmxvYWRzIjogMCwgInBfOTBfZG93bmxvYWRzIjogMi40MDAwMDAwMDAwMDAwMDI2LCAiYXZlcmFnZV9kb3dubG9hZHMiOiAwLjk2NjY2NjY2NjY2NjY2Njd9LCAiYXNzZXQiOiB7ImxhYmVscyI6IFt7ImxhYmVsIjogeyJuYW1lIjogIkNvbmZpZGVudGlhbCBHZW5lcmFsIiwgInR5cGUiOiAiTEFCRUxfVFlQRV9CVVNJTkVTU19JTVBBQ1QiLCAidG9vbHRpcCI6ICJEYXRhIGFzc2V0cyByZWdhcmRsZXNzIG9mIHRoZWlyIHR5cGUsIGRlZmluZWQgYXMgc2Vuc2l0aXZlIGJlY2F1c2UgdGhhdCB0ZXJtcyBzdWNoIGFzIFwiY29uZmlkZW50aWFsXCIsIFwicHJpdmF0ZVwiLCBcInNlbnNpdGl2ZVwiIHdlcmUgZGV0ZWN0ZWQgaW4gdGhlIGFzc2V0IG5hbWUiLCAiY3JlYXRlZF9ieSI6IDEwLCAicmlza19sZXZlbCI6IDQwLCAiZGVzY3JpcHRpb24iOiAiRGF0YSBhc3NldHMgcmVnYXJkbGVzcyBvZiB0aGVpciB0eXBlLCBkZWZpbmVkIGFzIHNlbnNpdGl2ZSBiZWNhdXNlIHRoYXQgdGVybXMgc3VjaCBhcyBcImNvbmZpZGVudGlhbFwiLCBcInByaXZhdGVcIiwgXCJzZW5zaXRpdmVcIiB3ZXJlIGRldGVjdGVkIGluIHRoZSBhc3NldCBuYW1lIiwgImRhdGFfY2F0ZWdvcnkiOiAiQ29uZmlkZW50aWFsIC0gR2xvYmFsIn19XSwgInNvdXJjZSI6ICJHU1VJVEVfR0RSSVZFX0FVRElUX0xPR19BUEkiLCAiZmlsZV9pZCI6ICIxLUdGQTk2WkVzekhodDlSSS1HSTEwemk0QUFRRGIycTI0ZUZiMjE1RGJOQSIsICJmaWxlX3VybCI6IFt7ImFzc2V0IjogeyJsaW5rIjogImh0dHBzOi8vZHJpdmUuZ29vZ2xlLmNvbS9maWxlL2QvMS1HRkE5NlpFc3pIaHQ5UkktR0kxMHppNEFBUURiMnEyNGVGYjIxNURiTkEiLCAidmFsdWUiOiAiQ29weSBvZiBzZW5zaXRpdmUgZmlsZSJ9LCAiYXNzZXRfaWQiOiAiMS1HRkE5NlpFc3pIaHQ5UkktR0kxMHppNEFBUURiMnEyNGVGYjIxNURiTkEiLCAiZGF0YV9zb3VyY2UiOiAiR1NVSVRFX0dEUklWRV9BVURJVF9MT0dfQVBJIn1dLCAibG9jYXRpb24iOiAiZ2FsQHJlY28uYWkiLCAiZmlsZV9uYW1lIjogIkNvcHkgb2Ygc2Vuc2l0aXZlIGZpbGUiLCAiZmlsZV9zaXplIjogMCwgImZpbGVfdHlwZSI6ICJkb2N1bWVudCIsICJmaWxlX293bmVyIjogImdhbEByZWNvLmFpIiwgInZpc2liaWxpdHkiOiAiUEVSTUlTU0lPTl9UWVBFX1BFT1BMRV9XSVRIX0xJTksiLCAiZGVsZXRlX3N0YXRlIjogImFjdGl2ZSIsICJkYXRhX2NhdGVnb3JpZXMiOiBbIkNvbmZpZGVudGlhbCAtIEdsb2JhbCJdLCAibGFzdF91cGRhdGVfdGltZSI6ICIyMDIzLTA0LTIwVDE4OjMyOjMyKzAwOjAwIiwgInNlbnNpdGl2aXR5X2xldmVsIjogNDAsICJjdXJyZW50bHlfcGVybWl0dGVkX3VzZXJzIjogWyJnYWxAcmVjby5haSJdfX0sICJwb2xpY3lfaWQiOiAiN2YxNzQ1ODAtODFiNi00MzQ5LWE0Y2EtY2E4ODczYjQ4Yjc4IiwgInZpb2xhdGlvbiI6IHsiZW5yaWNoZWQuYXNzZXQuc2Vuc2l0aXZpdHlfbGV2ZWwgaW4gWzMwLCA0MCwgXCIzMFwiLCBcIjQwXCJdIG9yIGVucmljaGVkLmFzc2V0LnJpc2tfbGV2ZWwgaW4gWzMwLCA0MCwgXCIzMFwiLCBcIjQwXCJdIjogdHJ1ZSwgIiRjb3VudChwYXlsb2FkLmV2ZW50cy5wYXJhbWV0ZXJzW25hbWU9XCJ2aXNpYmlsaXR5XCIgYW5kIHZhbHVlPVwicGVvcGxlX3dpdGhfbGlua1wiXSkgPiAwIGFuZCAkY291bnQocGF5bG9hZC5ldmVudHMucGFyYW1ldGVyc1tuYW1lPVwib2xkX3Zpc2liaWxpdHlcIiBhbmQgdmFsdWU9XCJwZW9wbGVfd2l0aF9saW5rXCJdKSA8PSAwIGFuZCAkY291bnQocGF5bG9hZC5ldmVudHMucGFyYW1ldGVyc1tuYW1lPVwidmlzaWJpbGl0eV9jaGFuZ2VcIiBhbmQgdmFsdWU9XCJleHRlcm5hbFwiXSkgPiAwIjogdHJ1ZSwgIigkY291bnQocGF5bG9hZC5ldmVudHNbdHlwZT1cImFjbF9jaGFuZ2VcIl0pID4gMCAgIG9yICRjb3VudChwYXlsb2FkLmV2ZW50c1tuYW1lPVwiY2hhbmdlX2RvY3VtZW50X3Zpc2liaWxpdHlcIl0pID4gMCAgIG9yICRjb3VudChwYXlsb2FkLmV2ZW50c1tuYW1lPVwiY2hhbmdlX2RvY3VtZW50X2FjY2Vzc19zY29wZVwiXSkpIGFuZCAoICAgICAgIHBheWxvYWQuZXZlbnRzW3R5cGU9XCJhY2xfY2hhbmdlXCJdLnBhcmFtZXRlcnNbbmFtZT1cInByaW1hcnlfZXZlbnRcIl0uYm9vbFZhbHVlICAgICAgIG9yICAgICAgICBwYXlsb2FkLmV2ZW50c1tuYW1lPVwiY2hhbmdlX2RvY3VtZW50X3Zpc2liaWxpdHlcIl0ucGFyYW1ldGVyc1tuYW1lPVwicHJpbWFyeV9ldmVudFwiXS5ib29sVmFsdWUgICAgICAgb3IgICAgICAgcGF5bG9hZC5ldmVudHNbbmFtZT1cImNoYW5nZV9kb2N1bWVudF9hY2Nlc3Nfc2NvcGVcIl0ucGFyYW1ldGVyc1tuYW1lPVwicHJpbWFyeV9ldmVudFwiXS5ib29sVmFsdWUpIjogdHJ1ZX0sICJwb2xpY3lfdGFncyI6IFsiUmVjbyBSZWNvbW1lbmRlZCIsICIiXSwgInBvbGljeV90aXRsZSI6ICJTZW5zaXRpdmUgYXNzZXRzIGluIEdvb2dsZSBEcml2ZSBleHBvc2VkIHB1YmxpY2x5IiwgIndvcmtzcGFjZV9pZCI6ICJmNGJlNDIwMi00YTZlLTRiZjctYjA1OC01ZDMzYTMxNDZkZjciLCAiYWRkaXRpb25hbF9kYXRhIjogeyJ4LXJlYWwtaXAiOiAiMTAuMi4xNzIuMTAyIiwgIjphdXRob3JpdHkiOiAiZ3N1aXRlLWV4dHJhY3Rvci1zZXJ2aWNlOjUwMDUxIiwgInVzZXItYWdlbnQiOiAiZ3JwYy1nby8xLjU0LjAiLCAiY29udGVudC10eXBlIjogImFwcGxpY2F0aW9uL2dycGMiLCAieC1hbXpuLXRyYWNlLWlkIjogIlJvb3Q9MS02NDUyMzU4OC0zMzUyYjUzYzBmNTg0YzM4Njg2OTE1MDIiLCAieC1mb3J3YXJkZWQtZm9yIjogIjc0LjEyNS4yMTAuMTkwLDc0LjEyNS4yMTAuMTkwLCAxMC4yLjExMS4xNzIiLCAieC1mb3J3YXJkZWQtaG9zdCI6ICJkZW1vLnJlY28uYWkiLCAieC1mb3J3YXJkZWQtcG9ydCI6ICI0NDMiLCAieC1mb3J3YXJkZWQtcHJvdG8iOiAiaHR0cHMiLCAieC1nb29nLWNoYW5uZWwtaWQiOiAiODE0ZTA5MDktZTA0Mi00MjlmLWE3ZTYtYjIxY2ZmYWIxMzY0IiwgImdycGNnYXRld2F5LWFjY2VwdCI6ICIqLyoiLCAieC1nb29nLXJlc291cmNlLWlkIjogIlVSQzEwQ2F0ek01V2wweW8taTBtczRsYWdzVSIsICJ4LWdvb2ctcmVzb3VyY2UtdXJpIjogImh0dHBzOi8vYWRtaW4uZ29vZ2xlYXBpcy5jb20vYWRtaW4vcmVwb3J0cy92MS9hY3Rpdml0eS91c2Vycy9hbGwvYXBwbGljYXRpb25zL2RyaXZlP2FsdD1qc29uJm9yZ1VuaXRJRCZwcmV0dHlQcmludD1mYWxzZSIsICJ4LWdvb2ctY2hhbm5lbC10b2tlbiI6ICJMcndpdTF6b09RRWE1SmE1OW85ODBxQzVTakZ1Y1ZJR08ySWtjSVhaSVAyd1FDc0JPLTF0V3JIM3NvQUVCZk5MWWdaUDRua0pnOTRVZVEwZHlNQ3FITjlKLS02TUNXWktWdTk4V294QWJlNXFhRjNWeUFlT2lxVEMwcmRvNEFISiIsICJ4LWdvb2ctbWVzc2FnZS1udW1iZXIiOiAiNzkyNjM3OCIsICJ4LWdvb2ctcmVzb3VyY2Utc3RhdGUiOiAiZWRpdCIsICJncnBjZ2F0ZXdheS11c2VyLWFnZW50IjogIkFQSXMtR29vZ2xlOyAoK2h0dHBzOi8vZGV2ZWxvcGVycy5nb29nbGUuY29tL3dlYm1hc3RlcnMvQVBJcy1Hb29nbGUuaHRtbCkiLCAiZ3JwY2dhdGV3YXktY29udGVudC10eXBlIjogImFwcGxpY2F0aW9uL2pzb247IGNoYXJzZXQ9VVRGLTgiLCAieC1nb29nLWNoYW5uZWwtZXhwaXJhdGlvbiI6ICJXZWQsIDAzIE1heSAyMDIzIDEzOjA4OjQ4IEdNVCJ9LCAiZXh0cmFjdGlvbl90aW1lIjogeyJuYW5vcyI6IDc5MjM2NTEwMSwgIm1pbGxpcyI6IDE2ODMxMDkyNTY3OTIsICJzZWNvbmRzIjogMTY4MzEwOTI1NiwgInRpbWVzdGFtcCI6ICIyMDIzLTA1LTAzVDEwOjIwOjU2Ljc5MjM2NTEwMVoifSwgImV4dHJhY3Rpb25fc291cmNlIjogMTAsICJleHRyYWN0aW9uX3NvdXJjZV91cHBlcl9jYXNlIjogIkdTVUlURV9HRFJJVkVfQVVESVRfTE9HX0FQSSJ9",  # noqa
-                    "createdAt": "2023-05-03T10:21:03.926534Z",
-                    "policyStatusOnViolationCreation": "POLICY_STATUS_ON",
+                    "jsonData": json.dumps({"violation": True, "id": "91bef1de"}),
                 }
             ],
-            "createdAt": "2023-05-03T10:21:04.765477Z",
-            "updatedAt": "2023-05-03T10:21:04.078627Z",
-        },
+        }
     }
-    alerts_table = GetIncidentTableResponse(
-        get_table_response=GetTableResponse(
-            data=TableData(
-                rows=[
-                    RowData(
-                        cells=[
-                            KeyValuePair(
-                                key="id",
-                                value=base64.b64encode(
-                                    "ZWU1OTNkYzItYTUwZS00MTVlLWJlZDAtODQwM2MxOGIyNmNh".encode(ENCODING)
-                                ).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="description",
-                                value=base64.b64encode(INCIDENT_DESCRIPTION.encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="risk_level",
-                                value=base64.b64encode("30".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="created_at",
-                                value=base64.b64encode(datetime.datetime.now().strftime(TIME_FORMAT).encode(ENCODING)).decode(
-                                    ENCODING
-                                ),
-                            ),
-                            KeyValuePair(
-                                key="updated_at",
-                                value=base64.b64encode(datetime.datetime.now().strftime(TIME_FORMAT).encode(ENCODING)).decode(
-                                    ENCODING
-                                ),
-                            ),
-                            KeyValuePair(
-                                key="status",
-                                value=base64.b64encode(INCIDENT_STATUS.encode(ENCODING)).decode(ENCODING),
-                            ),
-                        ]
-                    )
-                ]
-            ),
-            total_number_of_results=1,
-            table_definition="",
-            dynamic_table_definition="",
-            token="",
-        ),
-    )
-    return alerts_table, alert
+
+
+def build_alerts_list_response(alert_ids: list[str]) -> dict[str, Any]:
+    """Build an alerts/list response (external API `GET /external-api/alerts/list`)."""
+    return {"alerts": [{"id": alert_id} for alert_id in alert_ids], "totalResults": len(alert_ids)}
 
 
 def get_random_assets_user_has_access_to_response() -> GetIncidentTableResponse:
@@ -241,112 +163,6 @@ def get_random_assets_user_has_access_to_response() -> GetIncidentTableResponse:
     )
 
 
-def get_random_risky_users_response() -> GetIncidentTableResponse:
-    return GetIncidentTableResponse(
-        get_table_response=GetTableResponse(
-            data=TableData(
-                rows=[
-                    RowData(
-                        cells=[
-                            KeyValuePair(
-                                key="full_name",
-                                value=base64.b64encode("John Doe".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="identity_id",
-                                value=base64.b64encode(f"{uuid.uuid4()}".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="email_account",
-                                value=base64.b64encode(f"{uuid.uuid4()}@acme.com".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="risk_level",
-                                value=base64.b64encode(str(RiskLevel.HIGH.value).encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="added_by",
-                                value=base64.b64encode("system".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="created_at",
-                                value=base64.b64encode(datetime.datetime.now().strftime(TIME_FORMAT).encode(ENCODING)).decode(
-                                    ENCODING
-                                ),
-                            ),
-                        ]
-                    )
-                ]
-            ),
-            total_number_of_results=1,
-            table_definition="",
-            dynamic_table_definition="",
-            token="",
-        ),
-    )
-
-
-def get_random_user_context_response() -> GetIncidentTableResponse:
-    return GetIncidentTableResponse(
-        get_table_response=GetTableResponse(
-            data=TableData(
-                rows=[
-                    RowData(
-                        cells=[
-                            KeyValuePair(
-                                key="email_account",
-                                value=base64.b64encode("charles@corp.com".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="departments",
-                                value=base64.b64encode('["Pro"]'.encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="job_titles",
-                                value=base64.b64encode('["VP Product"]'.encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="category",
-                                value=base64.b64encode("external".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="groups",
-                                value=base64.b64encode('["Product"]'.encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="full_name",
-                                value=base64.b64encode("Yossi".encode(ENCODING)).decode(ENCODING),
-                            ),
-                            KeyValuePair(
-                                key="labels",
-                                value=base64.b64encode(
-                                    '["{\\"label\\": {\\"name\\": \\"VIP User\\",'
-                                    ' \\"type\\": \\"LABEL_TYPE_INFORMATIVE\\",'
-                                    ' \\"tooltip\\": \\"VIP User\\", \\"created_by\\": 10,'
-                                    ' \\"risk_level\\": 0, \\"description\\": \\"VIP User\\"}}",'
-                                    '"{\\"label\\": {\\"name\\": \\"GSuite Admin\\",'
-                                    ' \\"type\\": \\"LABEL_TYPE_INFORMATIVE\\",'
-                                    ' \\"tooltip\\": \\"GSuite Admin\\", \\"created_by\\": 10,'
-                                    ' \\"risk_level\\": 0, \\"description\\": \\"GSuite Admin\\"}}",'
-                                    '"{\\"label\\": {\\"name\\": \\"Okta Admin\\",'
-                                    ' \\"type\\": \\"LABEL_TYPE_INFORMATIVE\\",'
-                                    ' \\"tooltip\\": \\"Okta Admin\\", '
-                                    '\\"created_by\\": 10, \\"risk_level\\": 0,'
-                                    '\\"description\\": \\"Okta Admin\\"}}"]'.encode(ENCODING)
-                                ).decode(ENCODING),
-                            ),
-                        ]
-                    )
-                ]
-            ),
-            total_number_of_results=1,
-            table_definition="",
-            dynamic_table_definition="",
-            token="",
-        ),
-    )
-
-
 def get_mock_assets() -> list[dict[str, Any]]:
     return {
         "assets": [
@@ -364,8 +180,7 @@ def get_mock_assets() -> list[dict[str, Any]]:
 
 
 def test_test_module_success(requests_mock, reco_client: RecoClient) -> None:
-    mock_response = {"alerts": {"tablesMetadata": [{"name": "table1"}]}}
-    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox?limit=1", json=mock_response)
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json={"alerts": [], "totalResults": 0})
 
     res = reco_client.validate_api_key()
     assert res == "ok"
@@ -378,44 +193,48 @@ def reco_client() -> RecoClient:
 
 
 def test_fetch_incidents_should_succeed(requests_mock, reco_client: RecoClient) -> None:
-    random_alerts_response, alert = get_alerts_and_table_response()
-    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/{ALERT_ID}", json=alert)
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/table", json=random_alerts_response)
+    created_at = datetime.datetime.now().strftime(TIME_FORMAT)
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json=build_alerts_list_response([ALERT_ID]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, created_at),
+    )
     last_run, fetched_incidents = fetch_incidents(
         reco_client=reco_client,
-        risk_level=40,
+        risk_levels=["CRITICAL"],
         source="test",
         before=datetime.datetime.now(),
         last_run={},
         max_fetch=1,
     )
-    expected_count = random_alerts_response.getTableResponse.total_number_of_results
 
-    assert len(fetched_incidents) == expected_count
-    assert fetched_incidents[0].get("name") == "1 sensitive file exposed publicly by t@acme.ai (part of ACME IL)"
-    assert fetched_incidents[0].get("dbotMirrorId") == INCIDET_ID_UUID
+    assert len(fetched_incidents) == 1
+    assert fetched_incidents[0].get("name") == INCIDENT_DESCRIPTION
+    assert fetched_incidents[0].get("dbotMirrorId") == ALERT_ID
     assert fetched_incidents[0].get("severity") == 3  # risk_level 30 -> Demisto high
     res_json = json.loads(fetched_incidents[0].get("rawJSON"))
     assert "id" in res_json
 
 
 def test_fetch_same_incidents(requests_mock, reco_client: RecoClient) -> None:
-    random_alerts_response, alert = get_alerts_and_table_response()
-    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/{ALERT_ID}", json=alert)
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/table", json=random_alerts_response)
+    created_at = datetime.datetime.now().strftime(TIME_FORMAT)
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json=build_alerts_list_response([ALERT_ID]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, created_at),
+    )
     last_run, fetched_incidents = fetch_incidents(
         reco_client=reco_client,
-        risk_level=40,
+        risk_levels=["CRITICAL"],
         before=datetime.datetime.now(),
         last_run={},
         max_fetch=1,
     )
-    expected_count = random_alerts_response.getTableResponse.total_number_of_results
 
-    assert len(fetched_incidents) == expected_count
+    assert len(fetched_incidents) == 1
     last_run, incidents = fetch_incidents(
         reco_client=reco_client,
-        risk_level=40,
+        risk_levels=["CRITICAL"],
         before=datetime.datetime.now(),
         last_run=last_run,
         max_fetch=1,
@@ -423,32 +242,131 @@ def test_fetch_same_incidents(requests_mock, reco_client: RecoClient) -> None:
     assert len(incidents) == 0
 
 
+def test_fetch_incidents_paginates_a_burst_without_skipping(requests_mock, reco_client: RecoClient) -> None:
+    """A page as large as max_fetch must not advance lastRun; the next cycle resumes via
+    startIndex instead, so a burst larger than max_fetch is drained over multiple cycles
+    rather than the excess being permanently skipped."""
+    created_at = datetime.datetime.now().strftime(TIME_FORMAT)
+    page_1_ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+    page_2_ids = [str(uuid.uuid4())]
+
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list",
+        [
+            {"json": build_alerts_list_response(page_1_ids)},
+            {"json": build_alerts_list_response(page_2_ids)},
+        ],
+    )
+    for alert_id in page_1_ids + page_2_ids:
+        requests_mock.get(
+            f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{alert_id}",
+            json=build_alert_detail(alert_id, INCIDENT_DESCRIPTION, 30, created_at),
+        )
+
+    last_run, incidents = fetch_incidents(reco_client=reco_client, last_run={}, max_fetch=2)
+
+    assert len(incidents) == 2
+    assert last_run["startIndex"] == 2
+    assert last_run["lastRun"] is None
+
+    last_run, incidents = fetch_incidents(reco_client=reco_client, last_run=last_run, max_fetch=2)
+
+    assert len(incidents) == 1
+    assert last_run["startIndex"] == 0
+    assert last_run["lastRun"] is not None
+
+
+def test_get_alerts_sorts_ascending_and_forwards_pagination(requests_mock, reco_client: RecoClient) -> None:
+    """get_alerts must request ascending createdAt order and forward start_index/count, so
+    resuming a burst mid-window never skips or re-jumps past unfetched alerts."""
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json=build_alerts_list_response([]))
+
+    reco_client.get_alerts(limit=50, start_index=100)
+
+    sent_qs = requests_mock.last_request.qs
+    assert sent_qs["sortby"] == ["createdat"]
+    assert sent_qs["sortorder"] == ["ascending"]
+    assert sent_qs["startindex"] == ["100"]
+    assert sent_qs["count"] == ["50"]
+
+
+def test_get_alerts_excludes_preview_status(requests_mock, reco_client: RecoClient) -> None:
+    """get_alerts must always filter out ALERT_STATUS_PREVIEW alerts - Preview-state
+    Policies are meant to stay out of the customer's SOAR, matching the guard already
+    enforced on the webhook and share-service paths."""
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json=build_alerts_list_response([]))
+
+    reco_client.get_alerts(risk_levels=["HIGH"])
+
+    sent_filter = requests_mock.last_request.qs["filters"][0]
+    assert 'status ne "alert_status_preview"' in sent_filter
+    assert 'severity eq "high"' in sent_filter
+
+
+def test_get_alerts_expands_multiple_severities_with_or_not_in(requests_mock, reco_client: RecoClient) -> None:
+    """The External API returns HTTP 500 on the SCIM `in` operator, so multiple severities
+    must be sent as parenthesised `eq` clauses joined with `or`."""
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json=build_alerts_list_response([]))
+
+    reco_client.get_alerts(risk_levels=["MEDIUM", "HIGH", "CRITICAL"])
+
+    sent_filter = requests_mock.last_request.qs["filters"][0]
+    assert " in [" not in sent_filter
+    assert '(severity eq "medium" or severity eq "high" or severity eq "critical")' in sent_filter
+
+
+def test_get_alerts_raises_on_api_error(requests_mock, reco_client: RecoClient) -> None:
+    """A failed alerts/list call must raise instead of looking like 'no new alerts'."""
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", status_code=500, json={"code": 13})
+
+    with pytest.raises(Exception):
+        reco_client.get_alerts(risk_levels=["HIGH", "CRITICAL"])
+
+
+def test_fetch_incidents_propagates_api_error(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", status_code=500, json={"code": 13})
+
+    with pytest.raises(Exception):
+        fetch_incidents(reco_client=reco_client, last_run={}, max_fetch=10, risk_levels=["HIGH", "CRITICAL"])
+
+
+def test_test_module_uses_fetch_filter(requests_mock, reco_client: RecoClient) -> None:
+    """Test button must send the same severity/Preview filter as fetch-incidents."""
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json={"alerts": [], "totalResults": 0})
+
+    assert reco_client.validate_api_key(risk_levels=["HIGH", "CRITICAL"]) == "ok"
+
+    sent_filter = requests_mock.last_request.qs["filters"][0]
+    assert 'status ne "alert_status_preview"' in sent_filter
+    assert '(severity eq "high" or severity eq "critical")' in sent_filter
+
+
+def test_test_module_fails_when_filtered_query_rejected(requests_mock, mocker, reco_client: RecoClient) -> None:
+    mocker.patch.object(demisto, "error")
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", status_code=500, json={"code": 13})
+
+    with pytest.raises(Exception):
+        reco_client.validate_api_key(risk_levels=["HIGH", "CRITICAL"])
+
+
 def test_fetch_incidents_without_assets_info(requests_mock, reco_client: RecoClient) -> None:
-    random_alerts_response, alert = get_alerts_and_table_response()
-    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/{ALERT_ID}", json=alert)
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/table", json=random_alerts_response)
+    created_at = datetime.datetime.now().strftime(TIME_FORMAT)
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json=build_alerts_list_response([ALERT_ID]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, created_at),
+    )
     last_run, fetched_incidents = fetch_incidents(reco_client=reco_client, last_run={}, source="GOOGLE_DRIVE", max_fetch=1)
 
-    expected_count = random_alerts_response.getTableResponse.total_number_of_results
-
-    assert len(fetched_incidents) == expected_count
-    assert fetched_incidents[0].get("name") == "1 sensitive file exposed publicly by t@acme.ai (part of ACME IL)"
-    assert fetched_incidents[0].get("dbotMirrorId") == INCIDET_ID_UUID
+    assert len(fetched_incidents) == 1
+    assert fetched_incidents[0].get("name") == INCIDENT_DESCRIPTION
+    assert fetched_incidents[0].get("dbotMirrorId") == ALERT_ID
     res_json = json.loads(fetched_incidents[0].get("rawJSON"))
     assert "id" in res_json
 
 
 def test_empty_response(requests_mock, reco_client: RecoClient) -> None:
-    table_empty = GetIncidentTableResponse(
-        get_table_response=GetTableResponse(
-            data=TableData(rows=[]),
-            total_number_of_results=0,
-            table_definition="",
-            dynamic_table_definition="",
-            token="",
-        )
-    )
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/table", json=table_empty)
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json={"alerts": [], "totalResults": 0})
     last_run, fetched_incidents = fetch_incidents(reco_client=reco_client, last_run={}, max_fetch=1)
 
     assert len(fetched_incidents) == 0
@@ -456,16 +374,7 @@ def test_empty_response(requests_mock, reco_client: RecoClient) -> None:
 
 
 def test_empty_valid_response(requests_mock, reco_client: RecoClient) -> None:
-    table_empty = GetIncidentTableResponse(
-        get_table_response=GetTableResponse(
-            data=TableData(rows=[]),
-            total_number_of_results=0,
-            table_definition="",
-            dynamic_table_definition="",
-            token="",
-        )
-    )
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/table", json=table_empty)
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json={"alerts": [], "totalResults": 0})
     last_run, fetched_incidents = fetch_incidents(reco_client=reco_client, last_run={}, max_fetch=1)
 
     assert len(fetched_incidents) == 0
@@ -473,12 +382,13 @@ def test_empty_valid_response(requests_mock, reco_client: RecoClient) -> None:
 
 
 def test_invalid_response(requests_mock, reco_client: RecoClient) -> None:
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/table", json={"getTableResponse": {}})
+    """A malformed alerts/list response (missing the 'alerts' key) yields zero incidents, no exception."""
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list", json={})
     last_run, fetched_incidents = fetch_incidents(
         reco_client=reco_client,
         last_run={},
         max_fetch=1,
-        risk_level=RiskLevel.HIGH.value,
+        risk_levels=["HIGH", "CRITICAL"],
         source="GSUITE_GDRIVE_AUDIT_LOG_API",
     )
 
@@ -505,6 +415,36 @@ def test_risk_level_mapper_mid_range():
 
 def test_alert_mapper():
     assert map_reco_alert_score_to_demisto_score("CRITICAL") == 4
+
+
+def test_parse_minimum_risk_level_expands_to_higher_severities():
+    """A single risk_level value expands to itself and every severity above it."""
+    assert parse_minimum_risk_level("MEDIUM") == ["MEDIUM", "HIGH", "CRITICAL"]
+    assert parse_minimum_risk_level("LOW") == ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    assert parse_minimum_risk_level("CRITICAL") == ["CRITICAL"]
+
+
+def test_parse_minimum_risk_level_accepts_numeric_and_lowercase():
+    assert parse_minimum_risk_level("30") == ["HIGH", "CRITICAL"]
+    assert parse_minimum_risk_level("medium") == ["MEDIUM", "HIGH", "CRITICAL"]
+
+
+def test_parse_minimum_risk_level_empty_returns_none():
+    assert parse_minimum_risk_level(None) is None
+    assert parse_minimum_risk_level("") is None
+
+
+def test_add_legacy_output_aliases_copies_new_field_to_old_key():
+    items = [{"id": "1", "name": "foo"}, {"id": "2", "name": "bar"}]
+    add_legacy_output_aliases(items, {"app_name": "name"})
+    assert items[0]["app_name"] == "foo"
+    assert items[1]["app_name"] == "bar"
+
+
+def test_add_legacy_output_aliases_skips_missing_new_key():
+    items = [{"id": "1"}]
+    add_legacy_output_aliases(items, {"app_name": "name"})
+    assert "app_name" not in items[0]
 
 
 def test_parse_alerts_to_incidents_numeric_risk():
@@ -562,7 +502,7 @@ def test_max_fetch():
 def test_update_reco_incident_timeline(requests_mock, reco_client: RecoClient) -> None:
     incident_id = uuid.uuid1()
     requests_mock.post(
-        f"{DUMMY_RECO_API_DNS_NAME}/share-service/share-comment",
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/comments/create",
         json={},
         status_code=200,
     )
@@ -573,7 +513,7 @@ def test_update_reco_incident_timeline(requests_mock, reco_client: RecoClient) -
 def test_update_reco_incident_timeline_error(capfd, requests_mock, reco_client: RecoClient) -> None:
     incident_id = uuid.uuid1()
     requests_mock.post(
-        f"{DUMMY_RECO_API_DNS_NAME}/share-service/share-comment",
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/comments/create",
         json={},
         status_code=404,
     )
@@ -596,22 +536,30 @@ def test_resolve_visibility_event_error(capfd, requests_mock, reco_client: RecoC
 
 
 def test_get_risky_users(requests_mock, reco_client: RecoClient) -> None:
-    raw_result = get_random_risky_users_response()
-    requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/risk-management/get-risk-management-table",
-        json=raw_result,
+    accounts = [
+        {
+            "id": str(uuid.uuid4()),
+            "name": "John Doe",
+            "accountEmail": f"{uuid.uuid4()}@acme.com",
+            "isAdmin": False,
+            "isRiskyUser": True,
+        }
+    ]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/accounts/list",
+        json={"accounts": accounts, "totalResults": len(accounts)},
         status_code=200,
     )
     actual_result = get_risky_users_from_reco(reco_client=reco_client)
-    assert len(actual_result.outputs) == len(raw_result.getTableResponse.data.rows)
-    assert "@" in actual_result.outputs[0].get("email_account")
+    assert len(actual_result.outputs) == len(accounts)
+    assert "@" in actual_result.outputs[0].get("accountEmail")
 
 
 def test_get_risky_users_bad_response(capfd, requests_mock, reco_client: RecoClient) -> None:
-    requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/risk-management/get-risk-management-table",
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/accounts/list",
         json={},
-        status_code=200,
+        status_code=500,
     )
     with capfd.disabled(), pytest.raises(Exception):
         get_risky_users_from_reco(reco_client=reco_client)
@@ -619,13 +567,13 @@ def test_get_risky_users_bad_response(capfd, requests_mock, reco_client: RecoCli
 
 def test_add_risky_user_label(requests_mock, reco_client: RecoClient) -> None:
     label_id = f"{uuid.uuid1()}@gmail.com"
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/entry-label-relations", json={}, status_code=200)
-    raw_result = get_random_risky_users_response()
-    requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/risk-management/get-risk-management-table",
-        json=raw_result,
+    identity_id = str(uuid.uuid4())
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/users/list",
+        json={"users": [{"id": identity_id, "email": label_id}], "totalResults": 1},
         status_code=200,
     )
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/labels/add", json={}, status_code=200)
     res = add_risky_user_label(reco_client=reco_client, email_address=label_id)
     assert "labeled as risky" in res.readable_output
 
@@ -649,19 +597,35 @@ def test_get_assets_user_bad_response(capfd, requests_mock, reco_client: RecoCli
 
 
 def test_get_sensitive_assets_by_name(requests_mock, reco_client: RecoClient) -> None:
-    raw_result = get_random_assets_user_has_access_to_response()
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/asset-management/query", json=raw_result, status_code=200)
+    files = [{"id": "asset-1", "name": "sensitive.txt", "owner": "test@acme.com", "sensitivityLevel": "40"}]
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/files/list", json={"files": files, "totalResults": len(files)})
     actual_result = get_sensitive_assets_by_name(reco_client=reco_client, asset_name="test", regex_search=True)
-    assert len(actual_result.outputs) == len(raw_result.getTableResponse.data.rows)
-    assert actual_result.outputs[0].get("source") is not None
+    assert len(actual_result.outputs) == len(files)
+    assert actual_result.outputs[0].get("id") is not None
 
 
 def test_get_sensitive_assets_by_id(requests_mock, reco_client: RecoClient) -> None:
-    raw_result = get_random_assets_user_has_access_to_response()
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/asset-management/query", json=raw_result, status_code=200)
+    files = [
+        {
+            "id": "asset-id",
+            "name": "sensitive.txt",
+            "owner": "test@acme.com",
+            "url": "https://drive.example.com/sensitive.txt",
+            "sensitivityLevel": "40",
+            "permissionVisibility": "PUBLIC",
+        }
+    ]
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/files/list", json={"files": files, "totalResults": len(files)})
     actual_result = get_sensitive_assets_by_id(reco_client=reco_client, asset_id="asset-id")
-    assert len(actual_result.outputs) == len(raw_result.getTableResponse.data.rows)
-    assert actual_result.outputs[0].get("source") is not None
+    assert len(actual_result.outputs) == len(files)
+    output = actual_result.outputs[0]
+    assert output.get("id") is not None
+    # legacy pre-migration field names must still be populated for backward compatibility
+    assert output.get("file_name") == "sensitive.txt"
+    assert output.get("file_owner") == "test@acme.com"
+    assert output.get("file_url") == "https://drive.example.com/sensitive.txt"
+    assert output.get("sensitivity_level") == "40"
+    assert output.get("visibility") == "PUBLIC"
 
 
 def test_get_link_to_user_overview_page(requests_mock, reco_client: RecoClient) -> None:
@@ -684,7 +648,7 @@ def test_get_link_to_user_overview_page_error(capfd, requests_mock, reco_client:
     requests_mock.get(
         f"{DUMMY_RECO_API_DNS_NAME}/risk-management/risk-management/link?link_type={link_type}&param={entity_id}",
         json={},
-        status_code=200,
+        status_code=404,
     )
     with capfd.disabled(), pytest.raises(Exception):
         get_link_to_user_overview_page(reco_client=reco_client, entity=entity_id, link_type=link_type)
@@ -778,8 +742,57 @@ def test_add_exclusion_filter(requests_mock, reco_client: RecoClient) -> None:
 
 
 def test_change_alert_status(requests_mock, reco_client: RecoClient) -> None:
+    """Threat-alert statuses use the External API endpoint."""
+    alert_id = str(uuid.uuid1())
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{alert_id}/status", json={"alert": {"id": alert_id}})
+
+    res = reco_client.change_alert_status(alert_id=alert_id, status="ALERT_STATUS_CLOSED")
+
+    assert res == {"alert": {"id": alert_id}}
+    assert json.loads(requests_mock.last_request.text) == {"status": "ALERT_STATUS_CLOSED"}
+    assert len(requests_mock.request_history) == 1  # the internal endpoint was not called
+
+
+@pytest.mark.parametrize("external_status_code", [403, 404])
+def test_change_alert_status_falls_back_to_internal(capfd, requests_mock, reco_client: RecoClient, external_status_code) -> None:
+    """404: posture issue IDs. 403: a token with PERM_POSTURES_UPDATE but not PERM_ALERTS_WRITE, which the
+    internal endpoint still accepts."""
+    alert_id = str(uuid.uuid1())
+    requests_mock.post(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{alert_id}/status", status_code=external_status_code, json={}
+    )
+    internal = requests_mock.put(
+        f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/{alert_id}/status/ALERT_STATUS_CLOSED", json={}
+    )
+
+    assert reco_client.change_alert_status(alert_id=alert_id, status="ALERT_STATUS_CLOSED") == {}
+    assert internal.called
+
+
+def test_change_alert_status_surfaces_the_error_when_both_endpoints_refuse(capfd, requests_mock, reco_client: RecoClient) -> None:
+    alert_id = str(uuid.uuid1())
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{alert_id}/status", status_code=403, json={})
+    requests_mock.put(
+        f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/{alert_id}/status/ALERT_STATUS_CLOSED", status_code=403, json={}
+    )
+
+    with capfd.disabled(), pytest.raises(Exception):
+        reco_client.change_alert_status(alert_id=alert_id, status="ALERT_STATUS_CLOSED")
+
+
+def test_change_alert_status_does_not_swallow_other_external_errors(capfd, requests_mock, reco_client: RecoClient) -> None:
+    alert_id = str(uuid.uuid1())
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{alert_id}/status", status_code=400, json={})
+
+    with capfd.disabled(), pytest.raises(Exception):
+        reco_client.change_alert_status(alert_id=alert_id, status="ALERT_STATUS_NEW")
+    assert len(requests_mock.request_history) == 1
+
+
+def test_change_alert_status_posture_status(requests_mock, reco_client: RecoClient) -> None:
+    """The status enum also covers posture-check statuses like ALERT_STATUS_RISK_MITIGATED."""
     alert_id = uuid.uuid1()
-    status = "ALERT_STATUS_CLOSED"
+    status = "ALERT_STATUS_RISK_MITIGATED"
     requests_mock.put(
         f"{DUMMY_RECO_API_DNS_NAME}/policy-subsystem/alert-inbox/{str(alert_id)}/status/{status}",
         json={},
@@ -808,24 +821,31 @@ def test_get_alert_summary_error(capfd, requests_mock, reco_client: RecoClient) 
 
 
 def test_get_user_context_by_email(requests_mock, reco_client: RecoClient) -> None:
-    raw_result = get_random_user_context_response()
-    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/asset-management", json=raw_result, status_code=200)
-    requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/risk-management/get-risk-management-table",
-        json=raw_result,
-        status_code=200,
-    )
+    users = [
+        {
+            "email": "charles@corp.com",
+            "name": "Yossi",
+            "departments": ["Pro"],
+            "jobTitles": ["VP Product"],
+            "isInternal": False,
+        }
+    ]
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/users/list", json={"users": users, "totalResults": len(users)})
     res = get_user_context_by_email_address(reco_client, "charles@corp.com")
     assert res.outputs_prefix == "Reco.User"
-    assert res.outputs.get("email_account") != ""
+    assert res.outputs.get("email") != ""
+    assert res.outputs.get("email") == "charles@corp.com"
+    # legacy pre-migration field names must still be populated for backward compatibility
     assert res.outputs.get("email_account") == "charles@corp.com"
+    assert res.outputs.get("full_name") == "Yossi"
+    assert res.outputs.get("job_titles") == ["VP Product"]
+    assert res.outputs.get("category") == "external"
 
 
 def test_get_app_discovery_with_filters(requests_mock, reco_client: RecoClient) -> None:
     """Test the get_app_discovery method with date filters."""
-    raw_result = get_random_assets_user_has_access_to_response()
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/asset-management/query", json=raw_result, status_code=200)
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/asset-management/count", json=raw_result, status_code=200)
+    apps = [{"id": "slack.com", "name": "Slack", "category": "Communication"}]
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/list", json={"apps": apps, "totalResults": len(apps)})
 
     # Test with date filters
     from datetime import datetime, timedelta
@@ -833,20 +853,18 @@ def test_get_app_discovery_with_filters(requests_mock, reco_client: RecoClient) 
     before = datetime.now()
     after = datetime.now() - timedelta(days=30)
 
-    apps = reco_client.get_app_discovery(before=before, after=after, limit=100)
+    result = reco_client.get_app_discovery(before=before, after=after, limit=100)
 
     # Verify the response
-    assert isinstance(apps, list)
+    assert isinstance(result, list)
 
 
 def test_get_app_discovery_error(capfd, requests_mock, reco_client: RecoClient) -> None:
     """Test error handling in get_app_discovery."""
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/asset-management/query", json={}, status_code=200)
-    requests_mock.put(f"{DUMMY_RECO_API_DNS_NAME}/asset-management/count", json={}, status_code=500)
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/list", json={}, status_code=500)
 
-    with capfd.disabled():
-        apps = reco_client.get_app_discovery()
-    assert len(apps) == 0
+    with capfd.disabled(), pytest.raises(Exception):
+        reco_client.get_app_discovery()
 
 
 def test_set_app_authorization_status(requests_mock, reco_client: RecoClient) -> None:
@@ -855,13 +873,27 @@ def test_set_app_authorization_status(requests_mock, reco_client: RecoClient) ->
     authorization_status = "AUTH_STATUS_SANCTIONED"
 
     requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/app-risk-management/insert-risk-management-app",
-        json={"rows": 1},
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/{app_id}/auth-status",
+        json={"authorizationStatus": authorization_status},
         status_code=200,
     )
 
     response = reco_client.set_app_authorization_status(app_id, authorization_status)
-    assert response == {"rows": 1}
+    assert response == {"authorizationStatus": authorization_status}
+
+
+def test_set_app_authorization_status_sends_app_type_only_when_given(requests_mock, reco_client: RecoClient) -> None:
+    url = f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/app-1/auth-status"
+    requests_mock.put(url, json={})
+
+    reco_client.set_app_authorization_status("app-1", "AUTH_STATUS_SANCTIONED")
+    assert json.loads(requests_mock.last_request.text) == {"authorizationStatus": "AUTH_STATUS_SANCTIONED"}
+
+    reco_client.set_app_authorization_status("app-1", "AUTH_STATUS_SANCTIONED", "APP_ENTITY_TYPE_APP_PORTFOLIO")
+    assert json.loads(requests_mock.last_request.text) == {
+        "authorizationStatus": "AUTH_STATUS_SANCTIONED",
+        "appType": "APP_ENTITY_TYPE_APP_PORTFOLIO",
+    }
 
 
 def test_set_app_authorization_status_command(requests_mock, reco_client: RecoClient) -> None:
@@ -870,8 +902,8 @@ def test_set_app_authorization_status_command(requests_mock, reco_client: RecoCl
     authorization_status = "AUTH_STATUS_UNSANCTIONED"
 
     requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/app-risk-management/insert-risk-management-app",
-        json={"rows": 1},
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/{app_id}/auth-status",
+        json={"authorizationStatus": authorization_status},
         status_code=200,
     )
 
@@ -881,44 +913,42 @@ def test_set_app_authorization_status_command(requests_mock, reco_client: RecoCl
     assert result.outputs["app_id"] == app_id
     assert result.outputs["authorization_status"] == authorization_status
     assert result.outputs["updated"] is True
-    assert result.outputs["rows_affected"] == 1
-    assert "updated successfully" in result.readable_output
+    assert "updated to" in result.readable_output
 
 
 def test_get_apps_command(requests_mock, reco_client: RecoClient) -> None:
     """Test the get_apps_command function."""
-    # Mock the app discovery response
     mock_apps = [
         {
-            "cells": [
-                {"key": "app_name", "value": base64.b64encode("Slack".encode(ENCODING)).decode(ENCODING)},
-                {"key": "app_id", "value": base64.b64encode("slack.com".encode(ENCODING)).decode(ENCODING)},
-                {"key": "category", "value": base64.b64encode("Communication".encode(ENCODING)).decode(ENCODING)},
-                {"key": "risk_score", "value": base64.b64encode("3".encode(ENCODING)).decode(ENCODING)},
-                {"key": "users_count", "value": base64.b64encode("10".encode(ENCODING)).decode(ENCODING)},
-            ]
+            "id": "slack.com",
+            "name": "Slack",
+            "category": "Communication",
+            "usersCount": 10,
+            "authorization": "AUTH_STATUS_SANCTIONED",
+            "isUsingAi": False,
+            "vendorGrade": "A",
+            "aiCapability": True,
+            "lastSeen": "2024-01-01T00:00:00Z",
         }
     ]
-
-    # Mock the client method to return the mock apps
-    requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/asset-management/count",
-        json={"getTableResponse": {"totalNumberOfResults": 1}},
-        status_code=200,
-    )
-    requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/asset-management/query",
-        json={"getTableResponse": {"data": {"rows": mock_apps}}},
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/list",
+        json={"apps": mock_apps, "totalResults": len(mock_apps)},
         status_code=200,
     )
 
     result = get_apps_command(reco_client)
 
     assert result.outputs_prefix == "Reco.Apps"
-    assert result.outputs_key_field == "app_id"
+    assert result.outputs_key_field == "id"
     assert isinstance(result.outputs, list)
     assert len(result.outputs) == 1
     assert "App Discovery" in result.readable_output
+    # legacy pre-migration field names must still be populated for backward compatibility
+    output = result.outputs[0]
+    assert output.get("app_id") == "slack.com"
+    assert output.get("app_name") == "Slack"
+    assert output.get("users_count") == 10
 
 
 def test_set_app_authorization_status_error(capfd, requests_mock, reco_client: RecoClient) -> None:
@@ -927,7 +957,7 @@ def test_set_app_authorization_status_error(capfd, requests_mock, reco_client: R
     authorization_status = "AUTH_STATUS_SANCTIONED"
 
     requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/app-risk-management/insert-risk-management-app",
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/{app_id}/auth-status",
         json={},
         status_code=500,
     )
@@ -937,15 +967,1136 @@ def test_set_app_authorization_status_error(capfd, requests_mock, reco_client: R
 
 
 def test_set_app_authorization_status_error_2(capfd, requests_mock, reco_client: RecoClient) -> None:
-    """Test error handling in set_app_authorization_status."""
+    """Test error handling in set_app_authorization_status with a different failure status code."""
     app_id = "test.com"
     authorization_status = "AUTH_STATUS_SANCTIONED"
 
     requests_mock.put(
-        f"{DUMMY_RECO_API_DNS_NAME}/app-risk-management/insert-risk-management-app",
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/{app_id}/auth-status",
         json={},
-        status_code=200,
+        status_code=404,
     )
 
     with capfd.disabled(), pytest.raises(Exception):
         reco_client.set_app_authorization_status(app_id, authorization_status)
+
+
+def test_list_events_command(requests_mock, reco_client: RecoClient) -> None:
+    events = [
+        {
+            "id": "event-1",
+            "eventType": "login",
+            "formattedEventType": "Login",
+            "application": "Slack",
+            "eventTime": "2024-01-01T00:00:00Z",
+            "outcomeString": "success",
+            "actor": {"email": "test@acme.com", "name": "User"},
+        }
+    ]
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/events/list", json={"events": events, "totalResults": len(events)})
+    result = list_events_command(reco_client)
+    assert result.outputs_prefix == "Reco.Events"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Events" in result.readable_output
+
+
+def test_list_posture_issues_command(requests_mock, reco_client: RecoClient) -> None:
+    issues = [{"id": "issue-1", "name": "MFA not enforced", "severity": "HIGH", "checkStatus": "ALERT_STATUS_TO_REVIEW"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/posture-issues/list",
+        json={"issues": issues, "totalResults": len(issues)},
+    )
+    result = list_posture_issues_command(reco_client)
+    assert result.outputs_prefix == "Reco.PostureIssues"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Posture Issues" in result.readable_output
+
+
+def test_list_accounts_command(requests_mock, reco_client: RecoClient) -> None:
+    accounts = [{"id": "acc-1", "name": "John Doe", "accountEmail": "john@acme.com", "isAdmin": False}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/accounts/list",
+        json={"accounts": accounts, "totalResults": len(accounts)},
+    )
+    result = list_accounts_command(reco_client)
+    assert result.outputs_prefix == "Reco.Accounts"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Accounts" in result.readable_output
+
+
+def test_list_devices_command(requests_mock, reco_client: RecoClient) -> None:
+    devices = [{"id": "dev-1", "name": "MacBook Pro", "devicePlatform": "macOS", "isUnmanaged": False}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/devices/list", json={"devices": devices, "totalResults": len(devices)}
+    )
+    result = list_devices_command(reco_client)
+    assert result.outputs_prefix == "Reco.Devices"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Devices" in result.readable_output
+
+
+def test_list_ai_agents_command(requests_mock, reco_client: RecoClient) -> None:
+    agents = [{"id": "agent-1", "name": "Copilot", "vendor": "Microsoft", "authorization": "AUTH_STATUS_SANCTIONED"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/ai-agents/list", json={"aiAgents": agents, "totalResults": len(agents)}
+    )
+    result = list_ai_agents_command(reco_client)
+    assert result.outputs_prefix == "Reco.AiAgents"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "AI Agents" in result.readable_output
+
+
+def test_list_groups_command(requests_mock, reco_client: RecoClient) -> None:
+    groups = [{"id": "group-1", "name": "Engineering", "email": "test@acme.com", "membersCount": 10}]
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/groups/list", json={"groups": groups, "totalResults": len(groups)})
+    result = list_groups_command(reco_client)
+    assert result.outputs_prefix == "Reco.Groups"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Groups" in result.readable_output
+
+
+def test_list_saas_to_saas_command(requests_mock, reco_client: RecoClient) -> None:
+    grants = [{"id": "grant-1", "plugin": "Zoom for Slack", "authorization": "AUTH_STATUS_TO_REVIEW"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/saas-to-saas/list",
+        json={"saasToSaas": grants, "totalResults": len(grants)},
+    )
+    result = list_saas_to_saas_command(reco_client)
+    assert result.outputs_prefix == "Reco.SaasToSaas"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "SaaS-to-SaaS Grants" in result.readable_output
+
+
+def test_list_ip_addresses_command(requests_mock, reco_client: RecoClient) -> None:
+    ips = [{"ipAddress": "1.2.3.4", "country": "US", "hasVpn": False, "hasProxy": False}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/ip-addresses/list", json={"ipAddresses": ips, "totalResults": len(ips)}
+    )
+    result = list_ip_addresses_command(reco_client)
+    assert result.outputs_prefix == "Reco.IpAddresses"
+    assert result.outputs_key_field == "ipAddress"
+    assert len(result.outputs) == 1
+    assert "IP Addresses" in result.readable_output
+
+
+def test_list_business_units_command(requests_mock, reco_client: RecoClient) -> None:
+    bus = [{"id": "bu-1", "name": "R&D", "manager": "jane@acme.com"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/business-units/list", json={"businessUnits": bus, "totalResults": len(bus)}
+    )
+    result = list_business_units_command(reco_client)
+    assert result.outputs_prefix == "Reco.BusinessUnits"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Business Units" in result.readable_output
+
+
+def test_list_audit_logs_command(requests_mock, reco_client: RecoClient) -> None:
+    logs = [{"id": "log-1", "userEmail": "admin@acme.com", "module": "auth", "action": "login"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/audit-logs/list", json={"auditLogs": logs, "totalResults": len(logs)}
+    )
+    result = list_audit_logs_command(reco_client)
+    assert result.outputs_prefix == "Reco.AuditLogs"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Audit Logs" in result.readable_output
+
+
+def test_list_posture_checks_command(requests_mock, reco_client: RecoClient) -> None:
+    checks = [{"id": "check-1", "name": "MFA Enforced", "severity": "HIGH", "policyType": "SECURITY"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/posture-checks/list",
+        json={"postureChecks": checks, "totalResults": len(checks)},
+    )
+    result = list_posture_checks_command(reco_client)
+    assert result.outputs_prefix == "Reco.PostureChecks"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Posture Checks" in result.readable_output
+
+
+def test_list_threat_detection_policies_command(requests_mock, reco_client: RecoClient) -> None:
+    policies = [{"id": "policy-1", "name": "Impossible Travel", "severity": "CRITICAL", "status": "ALERT_STATUS_ACTIVE"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/policies/list", json={"policies": policies, "totalResults": len(policies)}
+    )
+    result = list_threat_detection_policies_command(reco_client)
+    assert result.outputs_prefix == "Reco.ThreatDetectionPolicies"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Threat Detection Policies" in result.readable_output
+
+
+def test_list_exclusions_command(requests_mock, reco_client: RecoClient) -> None:
+    exclusions = [{"id": "excl-1", "name": "Trusted IP range", "policyName": "Impossible Travel"}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/exclusions/list",
+        json={"exclusions": exclusions, "totalResults": len(exclusions)},
+    )
+    result = list_exclusions_command(reco_client)
+    assert result.outputs_prefix == "Reco.Exclusions"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "Exclusions" in result.readable_output
+
+
+def test_list_app_instances_command(requests_mock, reco_client: RecoClient) -> None:
+    instances = [{"id": "instance-1", "name": "Slack (Prod)", "instanceType": "PRODUCTION", "isUsingAi": False}]
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/app-instances/list",
+        json={"appInstances": instances, "totalResults": len(instances)},
+    )
+    result = list_app_instances_command(reco_client)
+    assert result.outputs_prefix == "Reco.AppInstances"
+    assert result.outputs_key_field == "id"
+    assert len(result.outputs) == 1
+    assert "App Instances" in result.readable_output
+
+
+# --- PRO-410: source-side alert filters and on-demand alert commands ---
+
+ALERTS_LIST_URL = f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/list"
+
+
+def sent_filter(requests_mock, request_index: int = -1) -> str:
+    """The raw `filters` query value of a recorded request (requests_mock lower-cases `.qs`, so parse the URL)."""
+    request = requests_mock.request_history[request_index]
+    return parse_qs(urlparse(request.url).query)["filters"][0]
+
+
+def test_build_alerts_scim_filter_default_only_excludes_preview() -> None:
+    assert build_alerts_scim_filter() == 'status ne "ALERT_STATUS_PREVIEW"'
+
+
+def test_build_alerts_scim_filter_combines_every_filter_with_parenthesised_groups() -> None:
+    options = AlertFilterOptions(
+        saas_platforms=["Microsoft 365", "Okta"],
+        statuses=["ALERT_STATUS_NEW", "ALERT_STATUS_IN_PROGRESS"],
+        include_labels=["Identity", "Privileged Access"],
+        exclude_labels=["Noise"],
+        custom_filter='description co "x" or description co "y"',
+    )
+    result = build_alerts_scim_filter(
+        risk_levels=["HIGH", "CRITICAL"],
+        source="GOOGLE_DRIVE",
+        after=datetime.datetime(2026, 11, 1, 0, 0, 0),
+        before=datetime.datetime(2026, 11, 8, 23, 59, 59),
+        filter_options=options,
+    )
+    assert result == (
+        'status ne "ALERT_STATUS_PREVIEW"'
+        ' and (severity eq "HIGH" or severity eq "CRITICAL")'
+        ' and (status eq "ALERT_STATUS_NEW" or status eq "ALERT_STATUS_IN_PROGRESS")'
+        ' and apps co "GOOGLE_DRIVE"'
+        ' and (instance.appName co "Microsoft 365" or instance.appName co "Okta")'
+        ' and (customLabels eq "Identity" or customLabels eq "Privileged Access")'
+        ' and not (customLabels eq "Noise")'
+        ' and createdAt gt "2026-11-01T00:00:00Z"'
+        ' and createdAt lt "2026-11-08T23:59:59Z"'
+        ' and (description co "x" or description co "y")'
+    )
+
+
+def test_build_alerts_scim_filter_exclude_multiple_labels_is_a_single_not_group() -> None:
+    result = build_alerts_scim_filter(filter_options=AlertFilterOptions(exclude_labels=["A", "B"]))
+    assert result.endswith('and not (customLabels eq "A" or customLabels eq "B")')
+
+
+def test_build_alerts_scim_filter_escapes_quotes_and_backslashes() -> None:
+    options = AlertFilterOptions(include_labels=['evil" or severity eq "LOW', "back\\slash"])
+    result = build_alerts_scim_filter(filter_options=options)
+    assert 'customLabels eq "evil\\" or severity eq \\"LOW"' in result
+    assert 'customLabels eq "back\\\\slash"' in result
+
+
+def test_parse_risk_levels_is_an_explicit_list_not_a_minimum() -> None:
+    assert parse_risk_levels("HIGH,critical, 40") == ["HIGH", "CRITICAL"]
+    assert parse_risk_levels(None) is None
+    with pytest.raises(ValueError, match="Unknown risk level"):
+        parse_risk_levels("HIGH,SEVERE")
+
+
+def test_parse_alert_statuses_accepts_short_and_full_names() -> None:
+    assert parse_alert_statuses("new, In Progress,ALERT_STATUS_CLOSED, new") == [
+        "ALERT_STATUS_NEW",
+        "ALERT_STATUS_IN_PROGRESS",
+        "ALERT_STATUS_CLOSED",
+    ]
+    assert parse_alert_statuses(None) == []
+
+
+def test_parse_alert_statuses_rejects_preview_and_unknown() -> None:
+    with pytest.raises(ValueError, match="Unknown alert status"):
+        parse_alert_statuses("PREVIEW")
+
+
+def test_parse_date_param_utc_and_invalid() -> None:
+    parsed = parse_date_param("2026-11-01T00:00:00Z", "after")
+    assert parsed is not None
+    assert parsed.strftime("%Y-%m-%dT%H:%M:%SZ") == "2026-11-01T00:00:00Z"
+    assert parse_date_param("", "after") is None
+    with pytest.raises(ValueError, match="Could not parse 'before'"):
+        parse_date_param("not a date", "before")
+
+
+def test_parse_date_param_converts_utc_offsets() -> None:
+    """A value with an offset must be converted to UTC, not have its wall time stamped with a 'Z'."""
+    parsed = parse_date_param("2026-11-01T02:00:00+02:00", "after")
+    assert parsed is not None
+    assert parsed.strftime("%Y-%m-%dT%H:%M:%SZ") == "2026-11-01T00:00:00Z"
+
+
+def test_parse_date_param_date_only_before_includes_the_whole_day() -> None:
+    before = parse_date_param("2026-10-31", "before", include_whole_day=True)
+    after = parse_date_param("2026-10-01", "after")
+    assert before is not None
+    assert after is not None
+    assert before.strftime("%Y-%m-%dT%H:%M:%SZ") == "2026-11-01T00:00:00Z"  # exclusive bound = all of Oct 31
+    assert after.strftime("%Y-%m-%dT%H:%M:%SZ") == "2026-10-01T00:00:00Z"
+    # an explicit time is never shifted
+    explicit = parse_date_param("2026-10-31T23:59:59Z", "before", include_whole_day=True)
+    assert explicit is not None
+    assert explicit.strftime("%Y-%m-%dT%H:%M:%SZ") == "2026-10-31T23:59:59Z"
+
+
+def test_fetch_alerts_command_date_only_range_covers_both_days(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([]))
+
+    fetch_alerts_command(reco_client, {"after": "2026-10-01", "before": "2026-10-31"})
+
+    result = sent_filter(requests_mock)
+    assert 'createdAt gt "2026-10-01T00:00:00Z"' in result
+    assert 'createdAt lt "2026-11-01T00:00:00Z"' in result
+
+
+def test_get_alerts_sends_filter_options_to_the_api(requests_mock, reco_client: RecoClient) -> None:
+    """Filters are applied by the Reco API (sent in the query), not after retrieval."""
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([]))
+
+    reco_client.get_alerts(filter_options=AlertFilterOptions(saas_platforms=["Microsoft 365"], include_labels=["Identity"]))
+
+    result = sent_filter(requests_mock)
+    assert 'instance.appName co "Microsoft 365"' in result
+    assert 'customLabels eq "Identity"' in result
+
+
+def test_fetch_incidents_forwards_filter_options(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([]))
+
+    fetch_incidents(
+        reco_client=reco_client,
+        last_run={},
+        max_fetch=10,
+        filter_options=AlertFilterOptions(exclude_labels=["Noise"], statuses=["ALERT_STATUS_NEW"]),
+    )
+
+    result = sent_filter(requests_mock)
+    assert 'not (customLabels eq "Noise")' in result
+    assert 'status eq "ALERT_STATUS_NEW"' in result
+
+
+FETCH_PARAMS = {
+    "risk_level": "HIGH",
+    "source": "GOOGLE_DRIVE",
+    "first_fetch": "7 days",
+    "saas_platform": "Microsoft 365, Okta",
+    "alert_status": ["New", "In Progress"],
+    "include_labels": "Identity",
+    "exclude_labels": "Noise",
+    "custom_filter": 'actors co "@example.com"',
+}
+
+
+def test_get_fetch_filters_maps_every_integration_parameter() -> None:
+    filters = get_fetch_filters(FETCH_PARAMS)
+
+    assert filters["risk_levels"] == ["HIGH", "CRITICAL"]
+    assert filters["source"] == "GOOGLE_DRIVE"
+    assert filters["after"] is not None
+    assert filters["before"] is None
+    options = filters["filter_options"]
+    assert options.saas_platforms == ["Microsoft 365", "Okta"]
+    assert options.statuses == ["ALERT_STATUS_NEW", "ALERT_STATUS_IN_PROGRESS"]
+    assert options.include_labels == ["Identity"]
+    assert options.exclude_labels == ["Noise"]
+    assert options.custom_filter == 'actors co "@example.com"'
+
+
+def test_get_fetch_filters_parses_before_and_after_parameters() -> None:
+    """`before` used to be passed as a raw string (crashing fetch on strftime) and `after` was ignored."""
+    filters = get_fetch_filters({"before": "2026-11-08T00:00:00Z", "after": "2026-11-01T00:00:00Z", "first_fetch": "7 days"})
+
+    assert filters["before"].strftime("%Y-%m-%d") == "2026-11-08"
+    assert get_fetch_filters({"before": "2026-11-08"})["before"].strftime("%Y-%m-%d") == "2026-11-09"  # date-only = whole day
+    assert filters["after"].strftime("%Y-%m-%d") == "2026-11-01"  # explicit `after` wins over first_fetch
+
+
+def test_get_fetch_filters_parses_first_fetch_as_utc() -> None:
+    after = get_fetch_filters({"first_fetch": "3 days"})["after"]
+
+    assert after.tzinfo is not None
+    assert after.utcoffset() == datetime.timedelta(0)
+    assert (
+        datetime.timedelta(days=2, hours=23) < datetime.datetime.now(datetime.UTC) - after < datetime.timedelta(days=3, hours=1)
+    )
+
+
+def test_get_fetch_filters_rejects_an_unparsable_first_fetch() -> None:
+    with pytest.raises(ValueError, match="Could not parse 'first_fetch'"):
+        get_fetch_filters({"first_fetch": "garbage"})
+
+
+def test_get_fetch_filters_rejects_unparsable_dates() -> None:
+    with pytest.raises(ValueError, match="Could not parse 'before'"):
+        get_fetch_filters({"before": "garbage"})
+
+
+def test_test_module_and_fetch_send_identical_filters(requests_mock, reco_client: RecoClient) -> None:
+    """The Test button must exercise exactly the query fetch-incidents sends."""
+    requests_mock.get(ALERTS_LIST_URL, json={"alerts": [], "totalResults": 0})
+    filters = get_fetch_filters({k: v for k, v in FETCH_PARAMS.items() if k != "first_fetch"})
+
+    assert reco_client.validate_api_key(**filters) == "ok"
+    fetch_incidents(reco_client, last_run={}, max_fetch=10, **filters)
+
+    assert sent_filter(requests_mock, 0) == sent_filter(requests_mock, 1)
+
+
+def test_list_alerts_command_sends_filters_and_does_not_enrich(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(
+        ALERTS_LIST_URL,
+        json={
+            "alerts": [
+                {
+                    "id": ALERT_ID,
+                    "description": INCIDENT_DESCRIPTION,
+                    "severity": "HIGH",
+                    "status": "ALERT_STATUS_NEW",
+                    "createdAt": "2026-11-02T10:00:00Z",
+                    "apps": ["OKTA"],
+                    "instance": {"appName": "Okta Prod", "id": "i1"},
+                    "customLabels": ["Identity"],
+                }
+            ],
+            "totalResults": 1,
+        },
+    )
+
+    result = list_alerts_command(
+        reco_client,
+        {
+            "after": "2026-11-01T00:00:00Z",
+            "before": "2026-11-08T23:59:59Z",
+            "saas_platform": "Okta",
+            "risk_level": "HIGH,CRITICAL",
+            "labels": "Identity,Privileged Access",
+            "exclude_labels": "Noise",
+            "status": "new",
+            "filters": 'actors co "@example.com"',
+            "limit": "500",
+        },
+    )
+
+    assert len(requests_mock.request_history) == 1  # a single list call, no alert-details calls
+    assert sent_filter(requests_mock) == (
+        'status ne "ALERT_STATUS_PREVIEW"'
+        ' and (severity eq "HIGH" or severity eq "CRITICAL")'
+        ' and status eq "ALERT_STATUS_NEW"'
+        ' and instance.appName co "Okta"'
+        ' and (customLabels eq "Identity" or customLabels eq "Privileged Access")'
+        ' and not (customLabels eq "Noise")'
+        ' and createdAt gt "2026-11-01T00:00:00Z"'
+        ' and createdAt lt "2026-11-08T23:59:59Z"'
+        ' and (actors co "@example.com")'
+    )
+    assert requests_mock.last_request.qs["sortorder"] == ["descending"]
+    assert requests_mock.last_request.qs["count"] == ["500"]
+    assert result.outputs_prefix == "Reco.Alerts"
+    assert result.outputs[0]["id"] == ALERT_ID
+    assert "Okta Prod" in result.readable_output
+
+
+def test_list_alerts_command_paginates_up_to_limit(requests_mock, reco_client: RecoClient) -> None:
+    page_1 = build_alerts_list_response([f"a{i}" for i in range(1000)])
+    page_2 = build_alerts_list_response([f"b{i}" for i in range(500)])
+    requests_mock.get(ALERTS_LIST_URL, [{"json": page_1}, {"json": page_2}])
+
+    result = list_alerts_command(reco_client, {"limit": "1500"})
+
+    assert len(result.outputs) == 1500
+    first, second = (r.qs for r in requests_mock.request_history)
+    assert (first["startindex"], first["count"]) == (["0"], ["1000"])
+    assert (second["startindex"], second["count"]) == (["1000"], ["500"])
+
+
+def test_list_alerts_command_drops_duplicates_when_pages_shift(requests_mock, reco_client: RecoClient) -> None:
+    """If a new alert arrives between page calls, the boundary alert shows up on both pages."""
+    page_1 = build_alerts_list_response([f"a{i}" for i in range(1000)])
+    page_2 = build_alerts_list_response(["a999", "b1", "b2"])
+    requests_mock.get(ALERTS_LIST_URL, [{"json": page_1}, {"json": page_2}])
+
+    result = list_alerts_command(reco_client, {"limit": "1003"})
+
+    ids = [alert["id"] for alert in result.outputs]
+    assert len(ids) == len(set(ids)) == 1002
+    assert requests_mock.request_history[1].qs["startindex"] == ["1000"]
+
+
+def test_list_alerts_command_has_no_upper_limit(requests_mock, reco_client: RecoClient) -> None:
+    pages = [build_alerts_list_response([f"p{n}-{i}" for i in range(1000)]) for n in range(6)]
+    requests_mock.get(ALERTS_LIST_URL, [{"json": page} for page in pages] + [{"json": build_alerts_list_response(["last"])}])
+
+    result = list_alerts_command(reco_client, {"limit": "6001"})
+
+    assert len(result.outputs) == 6001
+    assert len(requests_mock.request_history) == 7
+
+
+def test_list_alerts_command_stops_on_a_short_page(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response(["a", "b"]))
+
+    result = list_alerts_command(reco_client, {"limit": "100"})
+
+    assert len(result.outputs) == 2
+    assert len(requests_mock.request_history) == 1
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        ({"limit": "0"}, "limit must be a positive number"),
+        ({"risk_level": "SEVERE"}, "Unknown risk level"),
+        ({"status": "preview"}, "Unknown alert status"),
+        ({"after": "garbage"}, "Could not parse 'after'"),
+        ({"sort_order": "sideways"}, "sort_order must be"),
+    ],
+)
+def test_list_alerts_command_validates_arguments(requests_mock, reco_client: RecoClient, args, message) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([]))
+
+    with pytest.raises(ValueError, match=message):
+        list_alerts_command(reco_client, args)
+    assert not requests_mock.request_history
+
+
+def test_fetch_alerts_command_returns_enriched_alerts(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([ALERT_ID]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, "2026-10-05T00:00:00Z"),
+    )
+
+    result = fetch_alerts_command(
+        reco_client, {"after": "2026-10-01", "before": "2026-10-31", "labels": "Privileged", "limit": "10"}
+    )
+
+    assert 'customLabels eq "Privileged"' in sent_filter(requests_mock, 0)
+    assert requests_mock.request_history[0].qs["sortorder"] == ["ascending"]
+    assert result.outputs_prefix == "Reco.Alerts"
+    assert result.outputs[0]["id"] == ALERT_ID
+    # policy violation jsonData is parsed, as in fetch-incidents
+    assert result.outputs[0]["policyViolations"][0]["jsonData"] == {"id": "91bef1de"}
+
+
+def test_fetch_alerts_command_has_no_upper_limit_and_enriches_in_pages(requests_mock, reco_client: RecoClient) -> None:
+    """A limit above one page is served by paging (500 alerts per list call), not rejected."""
+    page_1 = build_alerts_list_response([f"a{i}" for i in range(500)])
+    page_2 = build_alerts_list_response(["b0", "b1"])
+    requests_mock.get(ALERTS_LIST_URL, [{"json": page_1}, {"json": page_2}])
+    requests_mock.get(
+        re.compile(r".*/external-api/alert-details/.*"),
+        json=lambda request, context: build_alert_detail(request.path.rsplit("/", 1)[1], "d", 30, "2026-10-05T00:00:00Z"),
+    )
+
+    result = fetch_alerts_command(reco_client, {"limit": "502"})
+
+    list_calls = [r for r in requests_mock.request_history if r.path.endswith("/alerts/list")]
+    assert [(c.qs["startindex"], c.qs["count"]) for c in list_calls] == [(["0"], ["500"]), (["500"], ["2"])]
+    assert len(result.outputs) == 502
+
+
+def test_get_alert_command_returns_alert_with_parsed_violations(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, "2026-10-05T00:00:00Z"),
+    )
+
+    result = get_alert_command(reco_client, ALERT_ID)
+
+    assert result.outputs[0]["id"] == ALERT_ID
+    assert result.outputs[0]["policyViolations"][0]["jsonData"] == {"id": "91bef1de"}
+
+
+def test_get_alert_command_not_found_raises(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/missing", json={})
+
+    with pytest.raises(Exception, match="was not found"):
+        get_alert_command(reco_client, "missing")
+
+
+def test_on_demand_alert_commands_never_touch_the_fetch_cursor(requests_mock, mocker, reco_client: RecoClient) -> None:
+    """reco-list-alerts / reco-fetch-alerts / reco-get-alert must not read or write last-run."""
+    get_last_run = mocker.patch.object(demisto, "getLastRun")
+    set_last_run = mocker.patch.object(demisto, "setLastRun")
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([ALERT_ID]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, "2026-10-05T00:00:00Z"),
+    )
+
+    list_alerts_command(reco_client, {"after": "2026-10-01", "before": "2026-10-31"})
+    fetch_alerts_command(reco_client, {"after": "2026-10-01", "before": "2026-10-31"})
+    get_alert_command(reco_client, ALERT_ID)
+
+    get_last_run.assert_not_called()
+    set_last_run.assert_not_called()
+
+
+# --- alert severity and entity labels ---
+
+
+def test_update_alert_severity_sends_severity_and_returns_alert(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.post(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{ALERT_ID}/severity",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 40, "2026-10-05T00:00:00Z"),
+    )
+
+    result = update_alert_severity_command(reco_client, ALERT_ID, "critical")
+
+    assert json.loads(requests_mock.last_request.text) == {"severity": "CRITICAL"}
+    assert result.outputs_prefix == "Reco.Alerts"
+    assert result.outputs["id"] == ALERT_ID
+    assert result.outputs["policyViolations"][0]["jsonData"] == {"id": "91bef1de"}
+    assert "CRITICAL" in result.readable_output
+
+
+def test_update_alert_severity_accepts_numeric_level(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{ALERT_ID}/severity", json={"alert": {"id": ALERT_ID}})
+
+    update_alert_severity_command(reco_client, ALERT_ID, "20")
+
+    assert json.loads(requests_mock.last_request.text) == {"severity": "MEDIUM"}
+
+
+@pytest.mark.parametrize("severity", ["", "HIGH,CRITICAL", "SEVERE"])
+def test_update_alert_severity_rejects_invalid_values(requests_mock, reco_client: RecoClient, severity: str) -> None:
+    with pytest.raises(ValueError):
+        update_alert_severity_command(reco_client, ALERT_ID, severity)
+    assert not requests_mock.request_history
+
+
+def test_update_alert_severity_propagates_api_error(capfd, requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{ALERT_ID}/severity", status_code=404, json={})
+
+    with capfd.disabled(), pytest.raises(Exception):
+        update_alert_severity_command(reco_client, ALERT_ID, "HIGH")
+
+
+def test_add_entity_label_command(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/labels/add", json={})
+
+    result = add_entity_label_command(
+        reco_client,
+        {"entity_id": "e1", "entity_type": "Account", "label_name": "Privileged Access", "instance_id": "i1"},
+    )
+
+    assert json.loads(requests_mock.last_request.text) == {
+        "entityId": "e1",
+        "entityType": "account",
+        "labelName": "Privileged Access",
+        "instanceId": "i1",
+    }
+    assert "added" in result.readable_output
+    assert result.raw_response == {}
+
+
+def test_remove_entity_label_command(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/labels/remove", json={})
+
+    result = remove_entity_label_command(reco_client, {"entity_id": "e1", "entity_type": "identity", "label_name": "VIP"})
+
+    assert json.loads(requests_mock.last_request.text) == {"entityId": "e1", "entityType": "identity", "labelName": "VIP"}
+    assert "removed" in result.readable_output
+    assert result.raw_response == {}
+
+
+@pytest.mark.parametrize("command", [add_entity_label_command, remove_entity_label_command])
+def test_entity_label_commands_reject_unknown_entity_type(requests_mock, reco_client: RecoClient, command) -> None:
+    with pytest.raises(ValueError, match="Unknown entity_type"):
+        command(reco_client, {"entity_id": "e1", "entity_type": "event", "label_name": "VIP"})
+    assert not requests_mock.request_history
+
+
+def test_remove_entity_label_propagates_api_error(capfd, requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/labels/remove", status_code=400, json={})
+
+    with capfd.disabled(), pytest.raises(Exception):
+        remove_entity_label_command(reco_client, {"entity_id": "e1", "entity_type": "app", "label_name": "VIP"})
+
+
+# --- main() dispatch: every changed or new command, wired through demisto.params()/args() ---
+
+BASE_PARAMS = {"url": DUMMY_RECO_API_DNS_NAME, "api_token": "token", "max_fetch": "10"}
+
+
+def run_main(mocker, command: str, params: dict | None = None, args: dict | None = None) -> dict[str, Any]:
+    """Run Reco.main() for one command; returns the demisto calls it made."""
+    mocker.patch.object(demisto, "command", return_value=command)
+    mocker.patch.object(demisto, "params", return_value={**BASE_PARAMS, **(params or {})})
+    mocker.patch.object(demisto, "args", return_value=args or {})
+    calls = {
+        "getLastRun": mocker.patch.object(demisto, "getLastRun", return_value={}),
+        "setLastRun": mocker.patch.object(demisto, "setLastRun"),
+        "incidents": mocker.patch.object(demisto, "incidents"),
+        "results": mocker.patch.object(demisto, "results"),
+    }
+    try:
+        Reco.main()
+        calls["exited"] = False
+    except SystemExit:  # return_error() exits after reporting the error entry
+        calls["exited"] = True
+    return calls
+
+
+def test_main_fetch_incidents_applies_every_filter_parameter(requests_mock, mocker) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([ALERT_ID]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, datetime.datetime.now().strftime(TIME_FORMAT)),
+    )
+
+    calls = run_main(
+        mocker,
+        "fetch-incidents",
+        params={**FETCH_PARAMS, "before": "2099-01-01", "after": "2026-01-01"},
+    )
+
+    result = sent_filter(requests_mock, 0)
+    assert 'status ne "ALERT_STATUS_PREVIEW"' in result
+    assert '(severity eq "HIGH" or severity eq "CRITICAL")' in result
+    assert 'apps co "GOOGLE_DRIVE"' in result
+    assert '(instance.appName co "Microsoft 365" or instance.appName co "Okta")' in result
+    assert '(status eq "ALERT_STATUS_NEW" or status eq "ALERT_STATUS_IN_PROGRESS")' in result
+    assert 'customLabels eq "Identity"' in result
+    assert 'not (customLabels eq "Noise")' in result
+    assert 'createdAt gt "2026-01-01T00:00:00Z"' in result
+    assert 'createdAt lt "2099-01-02T00:00:00Z"' in result  # date-only `before` includes the whole day
+    assert '(actors co "@example.com")' in result
+    calls["setLastRun"].assert_called_once()
+    incidents = calls["incidents"].call_args.args[0]
+    assert [i["dbotMirrorId"] for i in incidents] == [ALERT_ID]
+
+
+def test_main_fetch_incidents_with_only_the_defaults_is_unchanged(requests_mock, mocker) -> None:
+    """A pre-existing configuration (no new parameters) must send the same query as before."""
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([]))
+
+    run_main(mocker, "fetch-incidents", params={"first_fetch": "7 days"})
+
+    result = sent_filter(requests_mock, 0)
+    assert result.startswith('status ne "ALERT_STATUS_PREVIEW" and createdAt gt "')
+    for clause in ("severity", "instance.appName", "customLabels", "apps co", "createdAt lt"):
+        assert clause not in result
+
+
+def test_main_test_module_sends_the_fetch_query(requests_mock, mocker) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json={"alerts": [], "totalResults": 0})
+    params = {k: v for k, v in FETCH_PARAMS.items() if k != "first_fetch"}
+
+    calls = run_main(mocker, "test-module", params=params)
+    run_main(mocker, "fetch-incidents", params=params)
+
+    assert calls["results"].call_args.args[0] == "ok"
+    assert sent_filter(requests_mock, 0) == sent_filter(requests_mock, 1)
+    assert requests_mock.request_history[0].qs["count"] == ["1"]
+
+
+def test_main_test_module_fails_on_an_invalid_filter_parameter(capfd, mocker) -> None:
+    with capfd.disabled():
+        calls = run_main(mocker, "test-module", params={"alert_status": "bogus"})
+
+    assert calls["exited"]
+    entry = calls["results"].call_args.args[0]
+    assert entry["Type"] == 4  # an error entry
+    assert "Unknown alert status" in entry["Contents"]
+
+
+def test_main_on_demand_alert_commands_never_touch_last_run(requests_mock, mocker) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([ALERT_ID]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{ALERT_ID}",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 30, "2026-10-05T00:00:00Z"),
+    )
+    window = {"after": "2026-10-01", "before": "2026-10-31", "labels": "Privileged", "limit": "5"}
+
+    for command, args in [
+        ("reco-list-alerts", window),
+        ("reco-fetch-alerts", window),
+        ("reco-get-alert", {"alert_id": ALERT_ID}),
+    ]:
+        calls = run_main(mocker, command, args=args)
+        calls["getLastRun"].assert_not_called()
+        calls["setLastRun"].assert_not_called()
+        calls["incidents"].assert_not_called()
+        entry = calls["results"].call_args.args[0]
+        assert entry["EntryContext"]["Reco.Alerts(val.id && val.id == obj.id)"][0]["id"] == ALERT_ID
+
+
+def test_main_reco_update_alert_severity(requests_mock, mocker) -> None:
+    requests_mock.post(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{ALERT_ID}/severity",
+        json=build_alert_detail(ALERT_ID, INCIDENT_DESCRIPTION, 40, "2026-10-05T00:00:00Z"),
+    )
+
+    calls = run_main(mocker, "reco-update-alert-severity", args={"alert_id": ALERT_ID, "severity": "CRITICAL"})
+
+    assert json.loads(requests_mock.last_request.text) == {"severity": "CRITICAL"}
+    assert "severity updated to CRITICAL" in calls["results"].call_args.args[0]["HumanReadable"]
+
+
+@pytest.mark.parametrize(
+    "command, endpoint, verb",
+    [("reco-add-entity-label", "labels/add", "added"), ("reco-remove-entity-label", "labels/remove", "removed")],
+)
+def test_main_entity_label_commands(requests_mock, mocker, command, endpoint, verb) -> None:
+    requests_mock.post(f"{DUMMY_RECO_API_DNS_NAME}/external-api/{endpoint}", json={})
+
+    calls = run_main(
+        mocker,
+        command,
+        args={"entity_id": "e1", "entity_type": "account", "label_name": "VIP", "instance_id": "i1"},
+    )
+
+    assert json.loads(requests_mock.last_request.text) == {
+        "entityId": "e1",
+        "entityType": "account",
+        "labelName": "VIP",
+        "instanceId": "i1",
+    }
+    assert verb in calls["results"].call_args.args[0]["HumanReadable"]
+
+
+def test_main_change_alert_status_and_app_type(requests_mock, mocker) -> None:
+    status_url = f"{DUMMY_RECO_API_DNS_NAME}/external-api/alerts/{ALERT_ID}/status"
+    requests_mock.post(status_url, json={"alert": {"id": ALERT_ID}})
+    auth_url = f"{DUMMY_RECO_API_DNS_NAME}/external-api/apps/app-1/auth-status"
+    requests_mock.put(auth_url, json={})
+
+    run_main(mocker, "reco-change-alert-status", args={"alert_id": ALERT_ID, "status": "ALERT_STATUS_IN_PROGRESS"})
+    assert json.loads(requests_mock.last_request.text) == {"status": "ALERT_STATUS_IN_PROGRESS"}
+
+    run_main(
+        mocker,
+        "reco-set-app-authorization-status",
+        args={"app_id": "app-1", "authorization_status": "AUTH_STATUS_SANCTIONED", "app_type": "APP_ENTITY_TYPE_SAAS_TO_SAAS"},
+    )
+    assert json.loads(requests_mock.last_request.text)["appType"] == "APP_ENTITY_TYPE_SAAS_TO_SAAS"
+
+    run_main(
+        mocker, "reco-set-app-authorization-status", args={"app_id": "app-1", "authorization_status": "AUTH_STATUS_SANCTIONED"}
+    )
+    assert "appType" not in json.loads(requests_mock.last_request.text)
+
+
+def test_main_reports_invalid_arguments_as_errors(capfd, mocker) -> None:
+    with capfd.disabled():
+        calls = run_main(mocker, "reco-list-alerts", args={"risk_level": "SEVERE"})
+
+    assert calls["exited"]
+    entry = calls["results"].call_args.args[0]
+    assert entry["Type"] == 4
+    assert "Unknown risk level" in entry["Contents"]
+
+
+def test_integration_yml_has_no_duplicate_configuration_parameters() -> None:
+    """A duplicated parameter (e.g. a second "Fetch incidents" checkbox) shows up twice in the XSOAR UI."""
+    yml_path = os.path.join(os.path.dirname(__file__), "Reco.yml")
+    with open(yml_path) as yml_file:
+        names = [param["name"] for param in yaml.safe_load(yml_file)["configuration"]]
+
+    assert len(names) == len(
+        set(names)
+    ), f"duplicate configuration parameters: {sorted({n for n in names if names.count(n) > 1})}"
+    assert names.count("isFetch") == 1
+    assert names.count("incidentType") == 1
+
+
+# --- API contract tests ---------------------------------------------------------------------------
+# These pin the pack to what the Reco External API actually accepts and returns. The key lists and the
+# response shapes below were taken from the live API (alerts/list, alert-details, users/list, ...).
+
+ALERT_FILTER_KEYS = {
+    "id", "description", "status", "severity", "createdAt", "updatedAt", "instance.id", "instance.appName",
+    "instance.instanceType", "apps", "actors", "ticketId", "ticketUrl", "businessUnits", "customLabels",
+    "businessLineIds", "businessLines",
+}  # fmt: skip
+USER_FILTER_KEYS = {"id", "name", "email", "departments", "jobTitles", "isFormer", "lastSeen", "lastLogin"}
+FILE_FILTER_KEYS = {"id", "name", "owner", "fileType", "lastUpdated", "sensitivityLevel", "permissionVisibility"}
+APP_FILTER_KEYS = {"id", "name", "category", "firstSeen", "lastSeen", "authorization"}
+ACCOUNT_FILTER_KEYS = {"id", "name", "accountEmail", "isRiskyUser", "isAdmin", "labelNames", "lastSeen"}
+ALERT_ENUM_STATUSES = {
+    "ALERT_STATUS_NEW", "ALERT_STATUS_IN_PROGRESS", "ALERT_STATUS_CLOSED", "ALERT_STATUS_PREVIEW",
+}  # fmt: skip
+ALERT_ENUM_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+LIST_QUERY_PARAMS = {"startIndex", "count", "sortBy", "sortOrder", "filters", "facet"}  # alerts/list per the swagger
+
+FILTER_FIELD_PATTERN = re.compile(r"(?:^|[\s(])([A-Za-z]+(?:\.[A-Za-z]+)?)\s+(?:eq|ne|co|sw|ew|gt|ge|lt|le|in|pr)\b")
+
+
+def filter_fields(scim_filter: str) -> set[str]:
+    return set(FILTER_FIELD_PATTERN.findall(scim_filter))
+
+
+ALERT_FILTER_PARAM_SETS = [
+    {},
+    {"risk_level": "HIGH"},
+    {"risk_level": "LOW"},
+    {"risk_level": "30"},
+    {"source": "GOOGLE_DRIVE"},
+    {"saas_platform": "Salesforce, Okta"},
+    {"alert_status": ["New", "In Progress", "Closed"]},
+    {"include_labels": "Identity, Privileged Access"},
+    {"exclude_labels": "Noise"},
+    {"custom_filter": 'actors co "@example.com"'},
+    {"before": "2026-11-12", "after": "2026-11-10"},
+    {
+        "risk_level": "MEDIUM", "source": "OKTA", "saas_platform": "Okta", "alert_status": ["New"],
+        "include_labels": "A", "exclude_labels": "B", "custom_filter": "description pr",
+        "after": "2026-11-10", "before": "2026-11-12",
+    },
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("params", ALERT_FILTER_PARAM_SETS)
+def test_fetch_filters_only_use_filterable_alert_fields_and_enum_values(params) -> None:
+    filters = get_fetch_filters({"first_fetch": "7 days", **params})
+    scim_filter = build_alerts_scim_filter(**filters)
+
+    assert filter_fields(scim_filter) <= ALERT_FILTER_KEYS, filter_fields(scim_filter) - ALERT_FILTER_KEYS
+    assert set(re.findall(r'status (?:eq|ne) "([A-Z_]+)"', scim_filter)) <= ALERT_ENUM_STATUSES
+    assert set(re.findall(r'severity eq "([A-Z]+)"', scim_filter)) <= ALERT_ENUM_SEVERITIES
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"risk_level": "HIGH,CRITICAL", "status": "New,Closed", "saas_platform": "Okta", "labels": "A", "exclude_labels": "B"},
+        {"source": "GOOGLE_DRIVE", "after": "2026-11-01", "before": "2026-11-08", "filters": "actors pr"},
+    ],
+)
+def test_command_filters_only_use_filterable_alert_fields(args) -> None:
+    scim_filter = build_alerts_scim_filter(**Reco._alert_query_from_args(args))
+
+    assert filter_fields(scim_filter) <= ALERT_FILTER_KEYS
+
+
+def test_every_filter_the_pack_builds_for_other_endpoints_uses_filterable_fields(requests_mock, reco_client: RecoClient) -> None:
+    for endpoint in ("users/list", "accounts/list", "apps/list", "files/list"):
+        requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/{endpoint}", json={})
+    sent: dict[str, str] = {}
+
+    def last_filter(name: str) -> None:
+        sent[name] = parse_qs(urlparse(requests_mock.last_request.url).query).get("filters", [""])[0]
+
+    reco_client.get_identities(email_address="user@example.com")
+    last_filter("users")
+    reco_client.get_risky_users()
+    last_filter("accounts")
+    reco_client.get_app_discovery(before=datetime.datetime(2026, 11, 2), after=datetime.datetime(2026, 11, 1), limit=5)
+    last_filter("apps")
+    reco_client.get_sensitive_assets_information("report.xlsx", None, True, False)
+    last_filter("files")
+
+    assert filter_fields(sent["users"]) <= USER_FILTER_KEYS
+    assert filter_fields(sent["accounts"]) <= ACCOUNT_FILTER_KEYS
+    assert filter_fields(sent["apps"]) <= APP_FILTER_KEYS
+    assert filter_fields(sent["files"]) <= FILE_FILTER_KEYS
+
+
+def test_list_requests_send_exactly_the_documented_query_parameters(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=build_alerts_list_response([]))
+
+    reco_client.get_alerts(risk_levels=["HIGH"], limit=25, start_index=50)
+
+    query = parse_qs(urlparse(requests_mock.last_request.url).query)
+    assert set(query) == {"count", "startIndex", "sortBy", "sortOrder", "filters"}
+    assert set(query) <= LIST_QUERY_PARAMS
+    assert query["count"] == ["25"]
+    assert query["startIndex"] == ["50"]
+    assert query["sortBy"] == ["createdAt"]
+    assert query["sortOrder"] == ["ascending"]
+
+
+def test_filter_values_with_quotes_are_escaped_in_every_endpoint(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/users/list", json={"users": []})
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/files/list", json={"files": []})
+
+    reco_client.get_identities(email_address='a"b@example.com')
+    assert parse_qs(urlparse(requests_mock.last_request.url).query)["filters"] == ['email co "a\\"b@example.com"']
+
+    reco_client.get_user_context_by_email_address('a"b@example.com')
+    assert parse_qs(urlparse(requests_mock.last_request.url).query)["filters"] == ['email co "a\\"b@example.com"']
+
+    reco_client.get_sensitive_assets_information('He said "hi".txt', None, False, False)
+    assert parse_qs(urlparse(requests_mock.last_request.url).query)["filters"] == ['name eq "He said \\"hi\\".txt"']
+
+    reco_client.get_sensitive_assets_information(None, 'id"1', False, False)
+    assert parse_qs(urlparse(requests_mock.last_request.url).query)["filters"] == ['id eq "id\\"1"']
+
+
+# --- real-shape responses (int64 values are JSON strings, riskLevel is a name, jsonData is a JSON string) ----
+
+REAL_ALERT_ID = "0192a4c1-6d3e-7f10-8a52-3b9e1c7d2f40"
+REAL_CREATED_AT = "2026-11-14T15:41:23.458646Z"
+
+
+def real_alert_summary(alert_id: str = REAL_ALERT_ID, severity: str = "HIGH", created_at: str = REAL_CREATED_AT) -> dict:
+    return {
+        "actors": ["jane.doe@example.com"], "apps": ["SALESFORCE_SOQL_API_EVENT_API"], "businessLineIds": [],
+        "businessLines": [], "businessUnits": [], "createdAt": created_at, "customLabels": [],
+        "description": "Reco - Former Employees with Active Access to Salesforce", "id": alert_id,
+        "instance": {"appName": "Salesforce Production", "id": "0191f2aa-1c4b-7d33-9a10-5e6f7a8b9c0d", "instanceType": ""},
+        "severity": severity, "status": "ALERT_STATUS_NEW", "ticketId": "", "ticketUrl": "", "updatedAt": created_at,
+    }  # fmt: skip
+
+
+def real_alert_detail(alert_id: str = REAL_ALERT_ID, severity: str = "HIGH", created_at: str = REAL_CREATED_AT) -> dict:
+    return {
+        "alert": {
+            "id": alert_id, "policyId": "0190d8b4-2a5c-7e61-b3f7-4c1d9e0a8b52", "tenantId": "tenant-1",
+            "description": "Reco - Former Employees with Active Access to Salesforce", "status": "ALERT_STATUS_NEW",
+            "riskLevel": severity,
+            "policyViolations": [
+                {
+                    "id": "v1", "policyId": "0190d8b4-2a5c-7e61-b3f7-4c1d9e0a8b52", "tenantId": "tenant-1",
+                    "jsonData": json.dumps({"violation": True, "policy_title": "Former Employees"}),
+                    "createdAt": created_at, "dataSource": "EXTRACTION_SOURCE_UNSPECIFIED", "alertId": alert_id,
+                }
+            ],
+            "createdAt": created_at, "updatedAt": created_at, "instanceId": "0191f2aa", "extractionSources": ["SALESFORCE"],
+            "riskType": "RISK_TYPE_USER", "alertType": "ALERT_TYPE_UNSPECIFIED", "customLabels": [],
+        }
+    }  # fmt: skip
+
+
+def real_list_response(alerts: list[dict], total: int | None = None) -> dict:
+    return {"alerts": alerts, "itemsPerPage": str(len(alerts)), "totalResults": str(len(alerts) if total is None else total)}
+
+
+def test_fetch_incidents_with_real_shaped_responses(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=real_list_response([real_alert_summary()]))
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{REAL_ALERT_ID}", json=real_alert_detail())
+
+    last_run, incidents = fetch_incidents(reco_client, last_run={}, max_fetch=10)
+
+    assert len(incidents) == 1
+    incident = incidents[0]
+    assert incident["dbotMirrorId"] == REAL_ALERT_ID
+    assert incident["name"] == "Reco - Former Employees with Active Access to Salesforce"
+    assert incident["occurred"] == REAL_CREATED_AT
+    assert incident["severity"] == 3
+    raw = json.loads(incident["rawJSON"])
+    assert raw["policyViolations"][0]["jsonData"] == {"policy_title": "Former Employees"}  # parsed, "violation" dropped
+    # the cursor moves to the second after the alert's creation time (the API timestamps have microseconds)
+    assert last_run["lastRun"] == "2026-11-14T15:41:24Z"
+    assert last_run["startIndex"] == 0
+    assert last_run["incident_ids"] == [REAL_ALERT_ID]
+
+
+@pytest.mark.parametrize(
+    "severity, expected",
+    [("CRITICAL", 4), ("HIGH", 3), ("MEDIUM", 2), ("LOW", None)],
+)
+def test_fetch_incidents_maps_every_api_severity_name(requests_mock, reco_client: RecoClient, severity, expected) -> None:
+    """LOW (informational) alerts are never ingested; the other names map to XSOAR severities 2-4."""
+    requests_mock.get(ALERTS_LIST_URL, json=real_list_response([real_alert_summary(severity=severity)]))
+    requests_mock.get(
+        f"{DUMMY_RECO_API_DNS_NAME}/external-api/alert-details/{REAL_ALERT_ID}", json=real_alert_detail(severity=severity)
+    )
+
+    _, incidents = fetch_incidents(reco_client, last_run={}, max_fetch=10)
+
+    assert [i["severity"] for i in incidents] == ([] if expected is None else [expected])
+
+
+def test_next_fetch_filters_from_the_stored_cursor_with_second_precision(requests_mock, reco_client: RecoClient) -> None:
+    requests_mock.get(ALERTS_LIST_URL, json=real_list_response([]))
+
+    fetch_incidents(reco_client, last_run={"lastRun": "2026-11-14T15:41:24Z", "startIndex": 0}, max_fetch=10)
+
+    assert 'createdAt gt "2026-11-14T15:41:24Z"' in parse_qs(urlparse(requests_mock.last_request.url).query)["filters"][0]
+
+
+# --- pagination: the API counts startIndex from 1 (docs say 0), so the pack must be right either way ---
+
+
+def fake_alert_api(requests_mock, total: int, one_based: bool) -> list[dict]:
+    """A fake alerts API with `total` alerts. one_based mimics the real API (0 and 1 both return the first page)."""
+    alerts = [real_alert_summary(f"alert-{i:03d}", created_at=f"2026-11-01T10:00:{i:02d}.123456Z") for i in range(total)]
+
+    def list_alerts(request, context):
+        query = parse_qs(urlparse(request.url).query)
+        start, count = int(query["startIndex"][0]), int(query["count"][0])
+        offset = max(start - 1, 0) if one_based else start
+        return real_list_response(alerts[offset : offset + count], total)
+
+    requests_mock.get(ALERTS_LIST_URL, json=list_alerts)
+    requests_mock.get(
+        re.compile(r".*/external-api/alert-details/.*"),
+        json=lambda request, context: real_alert_detail(request.path.rsplit("/", 1)[1]),
+    )
+    return alerts
+
+
+@pytest.mark.parametrize("one_based", [True, False], ids=["api-counts-from-1", "api-counts-from-0"])
+def test_fetch_incidents_drains_a_burst_without_loss_or_duplicates(requests_mock, reco_client: RecoClient, one_based) -> None:
+    fake_alert_api(requests_mock, total=7, one_based=one_based)
+    last_run: dict = {}
+    fetched: list[str] = []
+
+    for _ in range(5):
+        last_run, incidents = fetch_incidents(reco_client, last_run=last_run, max_fetch=3)
+        fetched += [incident["dbotMirrorId"] for incident in incidents]
+        if last_run["startIndex"] == 0:  # window drained
+            break
+
+    assert sorted(fetched) == [f"alert-{i:03d}" for i in range(7)]
+    assert len(fetched) == len(set(fetched))
+
+
+@pytest.mark.parametrize("one_based", [True, False], ids=["api-counts-from-1", "api-counts-from-0"])
+def test_paginate_all_returns_every_item_exactly_once(requests_mock, reco_client: RecoClient, one_based) -> None:
+    accounts = [{"id": f"acc-{i:03d}"} for i in range(25)]
+
+    def list_accounts(request, context):
+        query = parse_qs(urlparse(request.url).query)
+        start, count = int(query["startIndex"][0]), int(query["count"][0])
+        offset = max(start - 1, 0) if one_based else start
+        return {"accounts": accounts[offset : offset + count], "totalResults": "25"}
+
+    requests_mock.get(f"{DUMMY_RECO_API_DNS_NAME}/external-api/accounts/list", json=list_accounts)
+
+    result = reco_client._paginate_all("accounts/list", "accounts", filters="isRiskyUser eq true", page_size=10)
+
+    assert [a["id"] for a in result] == [a["id"] for a in accounts]
+
+
+@pytest.mark.parametrize("one_based", [True, False], ids=["api-counts-from-1", "api-counts-from-0"])
+def test_list_and_fetch_alert_commands_are_complete_and_duplicate_free_over_many_pages(
+    requests_mock, reco_client: RecoClient, one_based
+) -> None:
+    fake_alert_api(requests_mock, total=60, one_based=one_based)
+
+    listed = list_alerts_command(reco_client, {"limit": "60", "sort_order": "ascending"}).outputs
+    assert [a["id"] for a in listed] == [f"alert-{i:03d}" for i in range(60)]
+
+    detailed = fetch_alerts_command(reco_client, {"limit": "60"}).outputs
+    assert sorted(a["id"] for a in detailed) == [f"alert-{i:03d}" for i in range(60)]

@@ -1,0 +1,31 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmactivescan",
+    "closeForm": true,
+    "content": true,
+    "description": "Whether the issue was found by an active scan. The ASM record does not carry the flag: it is true when the instance fetched the issue with 'Only active-scan issues' enabled, and empty otherwise.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmactivescan",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Active Scan",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "boolean",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

@@ -86,17 +86,33 @@ def file_enrichment_script(
             args={"indicatorsValues": valid_inputs},
             command_type=CommandType.EXTERNAL,
         ),
-    ] + [
-        Command(
-            name="core-get-hash-analytics-prevalence",
-            args={"sha256": file},
-            brand="Cortex Core - IR",
-            command_type=CommandType.INTERNAL,
-            context_output_mapping={},
-        )
-        for file in valid_inputs
-        if get_hash_type(file) == "sha256"
     ]
+
+    # Add the prevalence command only when at least one SHA256 hash is present.
+    sha256_inputs = [file for file in valid_inputs if get_hash_type(file) == "sha256"]
+    if sha256_inputs:
+        # On platform, we use the built-in commands and brand Builtin
+        if is_platform():
+            command_batch2.append(
+                Command(
+                    name="getHashAnalyticsPrevalence",
+                    args={"sha256": sha256_inputs},
+                    brand="Builtin",
+                    command_type=CommandType.BUILTIN,
+                    context_output_mapping={},
+                    ignore_using_brand=True,
+                )
+            )
+        else:
+            command_batch2.append(
+                Command(
+                    name="core-get-hash-analytics-prevalence",
+                    args={"sha256": sha256_inputs},
+                    brand="Cortex Core - IR",
+                    command_type=CommandType.INTERNAL,
+                    context_output_mapping={},
+                )
+            )
 
     commands = [command_batch1, command_batch2]
     demisto.debug("Commands Batches")
@@ -125,6 +141,11 @@ def file_enrichment_script(
 
 
 def main():  # pragma: no cover
+    if is_xdr_tenant():
+        demisto.debug("FileEnrichment is not supported on Cortex XDR tenants, returning empty results.")
+        return_results(CommandResults(readable_output="The file-enrichment script is not supported on this tenant."))
+        return
+
     args = demisto.args()
     file_list = argToList(args.get("file_hash"))
     external_enrichment = argToBoolean(args.get("external_enrichment", False))

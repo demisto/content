@@ -14,6 +14,8 @@ from CommonServerPython import *
 # Disable insecure warnings
 urllib3.disable_warnings()
 BATCH_SIZE = 10000
+CREATE_INDICATORS_BATCH_SIZE = 1000
+CREATE_INDICATORS_MAX_ATTEMPTS = 3
 CHUNK_SIZE = 1024 * 1024 * 10 * 5  # 50 MB
 DEFAULT_MALICIOUS_THRESHOLD_VALUE: int = 65
 DEFAULT_SUSPICIOUS_THRESHOLD_VALUE: int = 25
@@ -183,9 +185,15 @@ class Client(BaseClient):
         demisto.info("RF: done build_iterator")
 
     def stream_compressed_data(self, response: requests.Response, chunk_size: int) -> None:
-        """This will stream the response's compressed data and write it to a file. The streamed data is compressed,
-        therefore, for every chunk that we stream, we will decode it, but we may decode A PART of a character, for which
-        the decoder will throw an error.
+        """This will stream the response's data and write it to a file. The Recorded Future API may
+        intermittently return uncompressed data (e.g. Content-Type: text/plain) for a request that
+        explicitly requested GZIP compression. Therefore, before attempting to
+        gzip-decompress the streamed data, we check the response's Content-Type header, which reliably
+        reflects whether the returned data is actually GZIP compressed. If the response is not GZIP
+        compressed, the raw content is streamed to the file as-is.
+
+        Once we determine whether the streamed data is compressed, for every chunk that we stream, we will
+        decode it, but we may decode A PART of a character, for which the decoder will throw an error.
         We solve this by removing one byte form the chunk and decode again, until we decode
         successfully, and the bytes that were removed will be concatenated to the next chunk.
         UTf-8 uses at most 4 bytes to represent a character, therefore we only need to cut off at most 3 bytes to
@@ -195,7 +203,13 @@ class Client(BaseClient):
             response (requests.Response): The response object.
             chunk_size (int): The chunk size to use while streaming the data.
         """
-        demisto.debug("RF: Will now stream the response's compressed data")
+        demisto.debug("RF: Will now stream the response's data")
+        content_type = response.headers.get("Content-Type", "")
+        is_gzip_compressed = "gzip" in content_type.lower()
+        demisto.info(
+            f"RF: Response Content-Type='{content_type}'. Treating the response's data as "
+            f"{'GZIP compressed' if is_gzip_compressed else 'NOT compressed'}."
+        )
         # Since we need to decompress gzip compressed data, we add 16 to zlib.MAX_WBITS, to tell the decompressor object
         # that we are dealing with gzip
         decompressor = zlib.decompressobj(zlib.MAX_WBITS + 16)
@@ -206,7 +220,7 @@ class Client(BaseClient):
             for chunk in response.iter_content(chunk_size):
                 if chunk:
                     chunks_counter += 1
-                    decompressed_chunk = decompressor.decompress(chunk)
+                    decompressed_chunk = decompressor.decompress(chunk) if is_gzip_compressed else chunk
                     if cut_off_bytes:
                         # To concatenate cut off bytes from previous chunk
                         decompressed_chunk = cut_off_bytes + decompressed_chunk
@@ -460,8 +474,31 @@ def fetch_and_create_indicators(client, risk_rule: str | None = None):
 
     """
     for indicators in fetch_indicators_command(client, client.indicator_type, risk_rule):
-        demisto.debug("RF: Creating indicators")
-        demisto.createIndicators(indicators)
+        for indicators_batch in batch(indicators, batch_size=CREATE_INDICATORS_BATCH_SIZE):
+            create_indicators_with_retry(indicators_batch)
+
+
+def create_indicators_with_retry(indicators: list[dict]) -> None:
+    """Sends one batch of indicators to the server, retrying when the call fails.
+
+    The server response can be cut off on its way back to the integration, which fails the call
+    even though the server already processed the batch. Sending the same batch again is safe.
+
+    Args:
+        indicators(list): The indicators to create.
+
+    Returns: None.
+    """
+    for attempt in range(1, CREATE_INDICATORS_MAX_ATTEMPTS + 1):
+        try:
+            demisto.debug(f"RF: Creating {len(indicators)} indicators, attempt {attempt}")
+            demisto.createIndicators(indicators)
+            return
+        except Exception as e:
+            if attempt == CREATE_INDICATORS_MAX_ATTEMPTS:
+                raise
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"RF: createIndicators failed on attempt {attempt}, retrying. Error: {str(e)[-300:]}")
 
 
 def fetch_indicators_command(client, indicator_type, risk_rule: str | None = None, limit: int | None = None):
@@ -608,6 +645,39 @@ def get_risk_rules_command(client: Client, args) -> tuple[str, dict, dict]:
     return hr, {"RecordedFutureFeed.RiskRule(val.Name == obj.Name)": entry_result}, result
 
 
+def parse_services(raw_services: Any, _depth: int = 0) -> list[str]:
+    """Normalizes the 'services' parameter into a list of service names.
+
+    Handles standard lists/CSV strings, JSON-encoded array strings, and UCP Edit
+    Wizard character-split arrays where a JSON string was spread into single-character
+    elements (e.g. ['[', '"', 'c', ..., 'connectApi']).
+    """
+    if not raw_services or _depth > 10:
+        return []
+
+    items = [str(item) for item in argToList(raw_services) if item is not None]
+    if not items:
+        return []
+
+    multi_char_items: list[str] = []
+    for item in items:
+        if len(item) > 1:
+            if item.startswith("[") and item.endswith("]"):
+                multi_char_items.extend(parse_services(item, _depth + 1))
+            else:
+                multi_char_items.append(item)
+
+    if multi_char_items:
+        return list(dict.fromkeys(multi_char_items))
+
+    # All items are single characters (e.g. ['[', '"', 'c', 'o', ..., '"', ']']).
+    joined = "".join(items)
+    if joined.startswith("[") and joined.endswith("]"):
+        return parse_services(joined, _depth + 1)
+
+    return list(dict.fromkeys(items))
+
+
 def main():  # pragma: no cover
     params = demisto.params()
     api_token = params.get("credentials_api_token", {}).get("password") or params.get("api_token")
@@ -617,7 +687,7 @@ def main():  # pragma: no cover
     client = Client(
         RF_INDICATOR_TYPES[params.get("indicator_type")],
         api_token,
-        params.get("services"),
+        parse_services(params.get("services")),
         params.get("risk_rule"),
         params.get("fusion_file_path"),
         params.get("insecure"),

@@ -328,13 +328,11 @@ tasks:
                 - operator: RegexGroups
                   args:
                     flags: {}
-                    groups:
-                      value:
-                        simple: "1"
+                    groups: {}
                     keys: {}
                     regex:
                       value:
-                        simple: uploaded\s(.*(MB|GB|TB))
+                        simple: uploaded\s(?:\d+(?:[.]\d+)?(MB|GB|TB))\b
             iscontext: true
           right:
             value:
@@ -350,13 +348,11 @@ tasks:
                 - operator: RegexGroups
                   args:
                     flags: {}
-                    groups:
-                      value:
-                        simple: "1"
+                    groups: {}
                     keys: {}
                     regex:
                       value:
-                        simple: uploaded\s(.*(MB|GB|TB))
+                        simple: uploaded\s(?:\d+(?:[.]\d+)?(MB|GB|TB))\b
             iscontext: true
           right:
             value:
@@ -3970,6 +3966,7 @@ outputs: []
 tests:
 - No tests (auto formatted)
 fromversion: 6.10.0
+toversion: 8.15.0
 marketplaces:
 - marketplacev2
 - platform

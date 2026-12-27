@@ -5,7 +5,19 @@ from csv import DictReader
 
 import pytest
 from CommonServerPython import argToList
-from FeedRecordedFuture import Client, fetch_indicators_command, get_indicator_type, get_indicators_command, requests
+from FeedRecordedFuture import (
+    CREATE_INDICATORS_BATCH_SIZE,
+    CREATE_INDICATORS_MAX_ATTEMPTS,
+    Client,
+    create_indicators_with_retry,
+    fetch_and_create_indicators,
+    fetch_indicators_command,
+    get_indicator_type,
+    get_indicators_command,
+    main,
+    parse_services,
+    requests,
+)
 from pytest_mock import MockerFixture
 
 
@@ -27,6 +39,7 @@ class TestStreamCompressedData:
         response_mocker = requests.Response()
         response_mocker.raw = io.BytesIO(gzip_compressed_data)
         response_mocker.encoding = "utf-8"
+        response_mocker.headers["Content-Type"] = "application/gzip;charset=utf-8"
         return response_mocker
 
     def test_stream_compressed_data_iterations(self, mocker: MockerFixture, mock_response: requests.Response):
@@ -80,6 +93,38 @@ class TestStreamCompressedData:
         # We want to check if the code is able to decode the chunks correctly
         with open("test_data/test_gzip_compressed.txt") as file:
             assert file.read() == file_content
+
+    def test_stream_compressed_data_uncompressed_content(self):
+        """
+        Given:
+        - A response with HTTP 200 whose body is NOT gzip-compressed (plain text), and whose Content-Type
+          header reflects that (e.g. 'text/plain'), even though the request asked for gzip.
+          This reproduces XSUP-72509, where the Recorded Future API intermittently returns uncompressed
+          content for a risk list (e.g. recentReportedCnc) despite gzip=True being requested.
+
+        When:
+        - Fetching indicators using the connectApi service, which calls 'stream_compressed_data'.
+
+        Then:
+        - The plain text content is written to the output file as-is, without raising a
+          zlib.error (Error -3 while decompressing data: incorrect header check).
+        """
+        import io
+
+        plain_text_data = "indicator,risk\n1.2.3.4,90\nexample.com,10\n"
+        response_mocker = requests.Response()
+        response_mocker.raw = io.BytesIO(plain_text_data.encode("utf-8"))
+        response_mocker.encoding = "utf-8"
+        response_mocker.headers["Content-Type"] = "text/plain; charset=UTF-8"
+
+        client = Client(indicator_type="ip", api_token="123", services=["connectApi"])
+        client.stream_compressed_data(response=response_mocker, chunk_size=1024)
+
+        with open("response.txt") as file_stream:
+            file_content = file_stream.read()
+        os.remove("response.txt")
+
+        assert file_content == plain_text_data
 
 
 GET_INDICATOR_TYPE_INPUTS = [
@@ -595,3 +640,169 @@ def test_client_init_with_null_values():
      - Verify that no errors were thrown (especially the part that check that malicious_threshold <= suspicious_threshold)
     """
     Client(indicator_type="ip", api_token="123", services=["fusion"], malicious_threshold=None, suspicious_threshold=None)
+
+
+@pytest.mark.parametrize(
+    "services_param, expected_services",
+    [
+        (["connectApi"], ["connectApi"]),
+        ('["connectApi"]', ["connectApi"]),
+        ("connectApi", ["connectApi"]),
+        ("connectApi,fusion", ["connectApi", "fusion"]),
+        (
+            ["[", '"', "c", "o", "n", "n", "e", "c", "t", "A", "p", "i", '"', "]", "fusion"],
+            ["fusion"],
+        ),
+        (
+            ["[", '"', "c", "o", "n", "n", "e", "c", "t", "A", "p", "i", '"', "]"],
+            ["connectApi"],
+        ),
+        (
+            '["[","\\"","c","o","n","n","e","c","t","A","p","i","\\"","]"]',
+            ["connectApi"],
+        ),
+        (
+            '["[","\\"","[","\\"",",","\\"","\\\\","\\"","\\"",",","\\"","c","\\"",",","\\"","o",",","\\"","i","\\"",",","\\"","\\\\","\\"","\\"",",","\\"","]","\\"","]","connectApi"]',
+            ["connectApi"],
+        ),
+        (None, []),
+    ],
+)
+def test_parse_services(services_param: list | str | None, expected_services: list[str]):
+    """
+    Given:
+     - Various 'services' parameter representations including native lists, JSON strings,
+       and UCP character-split strings/arrays.
+
+    When:
+     - Calling parse_services().
+
+    Then:
+     - Verify it normalizes to the expected list of service names without single-character artifacts.
+    """
+    assert parse_services(services_param) == expected_services
+
+
+@pytest.mark.parametrize(
+    "services_param",
+    [
+        ["connectApi"],
+        '["connectApi"]',
+        "connectApi",
+        ["[", '"', "c", "o", "n", "n", "e", "c", "t", "A", "p", "i", '"', "]", "connectApi"],
+        '["[","\\"","[","\\"",",","\\"","\\\\","\\"","\\"",",","\\"","c","\\"",",","\\"","o",",","\\"","i","\\"",",","\\"","\\\\","\\"","\\"",",","\\"","]","\\"","]","connectApi"]',
+        '["[","\\"","c","o","n","n","e","c","t","A","p","i","\\"","]"]',
+    ],
+)
+def test_main_services_param_normalization(mocker, services_param: list | str):
+    """
+    Given:
+     - The 'services' parameter from demisto.params() in different formats:
+       1. A native list (first configuration).
+       2. A JSON-encoded string (after save and re-edit on XSIAM).
+       3. A plain string.
+
+    When:
+     - Running main() with the 'test-module' command.
+
+    Then:
+     - Verify the client is initialized with a proper list of services and test_module completes without
+       raising a 'Service unknown' error.
+    """
+    mocker.patch.object(
+        Client,
+        "build_iterator",
+    )
+    mocker.patch.object(
+        Client,
+        "get_batches_from_file",
+    )
+    mocker.patch(
+        "demistomock.params",
+        return_value={
+            "credentials_api_token": {"password": "dummytoken"},
+            "indicator_type": "ip",
+            "services": services_param,
+            "polling_timeout": "20",
+            "insecure": False,
+            "proxy": False,
+            "threshold": "65",
+            "suspicious_threshold": "25",
+            "risk_score_threshold": "0",
+            "performance": True,
+        },
+    )
+    mocker.patch("demistomock.command", return_value="test-module")
+    mock_return_outputs = mocker.patch("FeedRecordedFuture.return_outputs")
+
+    main()
+
+    mock_return_outputs.assert_called_once_with("ok", {}, {})
+
+
+def test_fetch_and_create_indicators_pushes_in_small_batches(mocker: MockerFixture):
+    """
+    Given:
+        - A Recorded Future risk list file with more domains than CREATE_INDICATORS_BATCH_SIZE (read as one file batch)
+    When:
+        - Running fetch_and_create_indicators
+    Then:
+        - The indicators are sent in several createIndicators calls of at most CREATE_INDICATORS_BATCH_SIZE each
+        - Every indicator is sent exactly once
+    """
+    total = CREATE_INDICATORS_BATCH_SIZE * 2 + 200
+    rows = "".join(f'domain{i}.test,72,4/24,{{"EvidenceDetails": []}}\n' for i in range(total))
+    with open("response.txt", "w") as f:
+        f.write("Name,Risk,RiskString,EvidenceDetails\n" + rows)
+    mocker.patch("FeedRecordedFuture.Client.build_iterator")
+    mock_create_indicators = mocker.patch("FeedRecordedFuture.demisto.createIndicators")
+    client = Client(indicator_type="domain", api_token="123", services=["fusion"])
+
+    fetch_and_create_indicators(client)
+
+    batch_sizes = [len(call.args[0]) for call in mock_create_indicators.call_args_list]
+    sent_values = [indicator["value"] for call in mock_create_indicators.call_args_list for indicator in call.args[0]]
+    assert batch_sizes == [CREATE_INDICATORS_BATCH_SIZE, CREATE_INDICATORS_BATCH_SIZE, 200]
+    assert len(set(sent_values)) == total
+    assert not os.path.exists("response.txt")
+
+
+def test_create_indicators_with_retry_recovers_from_truncated_response(mocker: MockerFixture):
+    """
+    Given:
+        - createIndicators fails once with a cut-off server response ("failed copying response body to response writer")
+    When:
+        - Running create_indicators_with_retry
+    Then:
+        - The same batch is sent again and the call succeeds
+    """
+    truncated_response_error = Exception('{"sourceBrand":"Rfailed copying response body to response writer')
+    mock_create_indicators = mocker.patch(
+        "FeedRecordedFuture.demisto.createIndicators", side_effect=[truncated_response_error, None]
+    )
+    indicators = [{"value": "domain.test", "type": "Domain"}]
+
+    create_indicators_with_retry(indicators)
+
+    assert mock_create_indicators.call_count == 2
+    assert all(call.args[0] == indicators for call in mock_create_indicators.call_args_list)
+
+
+def test_create_indicators_with_retry_raises_after_last_attempt(mocker: MockerFixture):
+    """
+    Given:
+        - createIndicators fails on every attempt
+    When:
+        - Running create_indicators_with_retry
+    Then:
+        - The error is raised after CREATE_INDICATORS_MAX_ATTEMPTS attempts
+    """
+    mock_create_indicators = mocker.patch(
+        "FeedRecordedFuture.demisto.createIndicators",
+        side_effect=Exception("failed copying response body to response writer"),
+    )
+
+    with pytest.raises(Exception, match="failed copying response body"):
+        create_indicators_with_retry([{"value": "domain.test", "type": "Domain"}])
+
+    assert mock_create_indicators.call_count == CREATE_INDICATORS_MAX_ATTEMPTS

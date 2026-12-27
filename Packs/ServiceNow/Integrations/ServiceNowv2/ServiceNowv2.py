@@ -195,6 +195,25 @@ DEFAULT_RECORD_FIELDS = {
 
 MIRROR_DIRECTION = {"None": None, "Incoming": "In", "Outgoing": "Out", "Incoming And Outgoing": "Both"}
 
+# Cortex severity label → ServiceNow em_event severity integer.
+EVENT_SEVERITY_MAP: dict[str, str] = {
+    "Clear": "0",
+    "Critical": "1",
+    "High": "2",
+    "Medium": "3",
+    "Low": "4",
+    "Info": "5",
+}
+
+# Cortex resolution state label → ServiceNow em_event resolution_state string.
+EVENT_RESOLUTION_STATE_MAP: dict[str, str] = {
+    "New": "New",
+    "Resolved": "Closing",
+}
+
+# ServiceNow em_event.time_of_event required format (UTC/GMT).
+SN_EVENT_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+
 
 def arg_to_timestamp(arg: Any, arg_name: str, required: bool = False) -> int:
     """
@@ -1271,6 +1290,22 @@ class Client(BaseClient):
         """
         return self.send_request(f"change/standard/{template}", "POST", body={}, cr_api=True)
 
+    def create_event(self, event: dict) -> dict:
+        """Create an event in ServiceNow Event Management.
+
+        Sends the event to the /api/global/em/jsonv2 webhook endpoint which writes
+        to the em_events table.
+
+        Args:
+            event: Event dictionary with fields such as source, node, type, resource,
+                   severity, description, time_of_event, and additional_info.
+
+        Returns:
+            Response dict from ServiceNow.
+        """
+        body = {"records": [event]}
+        return self.send_request(path="", method="POST", body=body, custom_api="/api/global/em/jsonv2")
+
     def get_co_tasks(self, sys_id: str) -> dict:
         """Get item details from service catalog by sending a GET request to the Change Request REST API.
 
@@ -1908,6 +1943,7 @@ def get_ticket_notes_command(
 
 def get_entries_for_notes(notes: list[dict], params) -> list[dict]:
     entries = []
+    comment_format = params.get("comment_format") or "source"
     for note in notes:
         if "Mirrored from Cortex XSOAR" not in note.get("value", ""):
             comments_context = {"comments_and_work_notes": note.get("value")}
@@ -1924,25 +1960,39 @@ def get_entries_for_notes(notes: list[dict], params) -> list[dict]:
                 else:
                     tags = tagsstr + params.get("work_notes_tag_from_servicenow", "WorkNoteFromServiceNow")
                     tags = argToList(tags)
+            rendered_value = note.get("value")
+            if comment_format and comment_format != "source":
+                if comment_format == "html" and isinstance(rendered_value, str):
+                    stripped = rendered_value.strip()
+                    if stripped.startswith("[code]") and stripped.endswith("[/code]"):
+                        rendered_value = stripped[len("[code]") : -len("[/code]")]
+                entry_format = comment_format
+            else:
+                entry_format = note.get("format")
 
-            human_readable = (
-                f"Type: {note.get('element')}\nCreated By: "
-                f"{note.get('sys_created_by')}\nCreated On: "
-                f"{note.get('sys_created_on')}\n{note.get('value')}"
+            is_html = entry_format == "html"
+            separator = "<br>" if is_html else "\n"
+            contents = separator.join(
+                [
+                    f"Type: {note.get('element')}",
+                    f"Created By: {note.get('sys_created_by')}",
+                    f"Created On: {note.get('sys_created_on')}",
+                    str(rendered_value),
+                ]
             )
-            entries.append(
-                {
-                    "Type": note.get("type", 1),
-                    "Category": note.get("category"),
-                    "HumanReadable": human_readable,
-                    "Contents": human_readable,
-                    "created": note.get("sys_created_on", ""),
-                    "ContentsFormat": note.get("format"),
-                    "Tags": tags,
-                    "Note": True,
-                    "EntryContext": comments_context,
-                }
-            )
+            entry = {
+                "Type": note.get("type", 1),
+                "Category": note.get("category"),
+                "created": note.get("sys_created_on", ""),
+                "Contents": contents,
+                "ContentsFormat": entry_format,
+                "Tags": tags,
+                "Note": True,
+                "EntryContext": comments_context,
+            }
+            if not is_html:
+                entry["HumanReadable"] = contents
+            entries.append(entry)
 
     return entries
 
@@ -2475,6 +2525,72 @@ def get_item_details_command(client: Client, args: dict) -> tuple[Any, dict[Any,
     return human_readable, entry_context, result, True
 
 
+def create_event_command(client: Client, args: dict) -> CommandResults:
+    """Create an event in ServiceNow Event Management via the /api/global/em/jsonv2 webhook.
+
+    Builds the event from named arguments. ``source`` defaults to ``"Cortex"``.
+    ``node``, ``type``, and ``time_of_event`` are required.
+
+    Args:
+        client: Authenticated ServiceNow client.
+        args: Command arguments, usually ``demisto.args()``.
+
+    Returns:
+        ``CommandResults`` with a human-readable success message.
+    """
+    time_of_event_str: str | None = None
+    if time_of_event_raw := args.get("time_of_event"):
+        try:
+            dt = arg_to_datetime(time_of_event_raw, arg_name="time_of_event")
+        except ValueError:
+            raise DemistoException(
+                f"Could not parse time_of_event '{time_of_event_raw}'. "
+                "Expected a parseable date (ISO 8601, epoch, or YYYY-MM-DD HH:MM:SS)."
+            )
+        if dt is None:
+            raise DemistoException(f"Could not parse time_of_event '{time_of_event_raw}'.")
+        if dt.tzinfo:
+            dt = dt.astimezone(UTC)
+        time_of_event_str = dt.strftime(SN_EVENT_TIME_FORMAT)
+
+    event: dict = assign_params(
+        source=args.get("source") or "Cortex",
+        node=args.get("node"),
+        type=args.get("type"),
+        time_of_event=time_of_event_str,
+        resource=args.get("resource"),
+        description=args.get("description"),
+        message_key=args.get("message_key"),
+    )
+
+    if (additional_info_raw := args.get("additional_info")) is not None:
+        try:
+            json.loads(additional_info_raw)  # validate well-formed JSON
+        except json.JSONDecodeError as e:
+            raise DemistoException(
+                f"Invalid additional_info: must be a valid JSON string, "
+                f'e.g. \'{{"key": "value"}}\'. Got: {additional_info_raw!r}. Error: {e}'
+            )
+        event["additional_info"] = additional_info_raw
+
+    if (severity := args.get("severity")) is not None:
+        if (severity_int := EVENT_SEVERITY_MAP.get(str(severity).capitalize())) is None:
+            raise DemistoException(f"Invalid severity '{severity}'. Use {list(EVENT_SEVERITY_MAP)}.")
+        event["severity"] = severity_int
+
+    if (state := args.get("resolution_state")) is not None:
+        if (resolution_state := EVENT_RESOLUTION_STATE_MAP.get(str(state).capitalize())) is None:
+            raise DemistoException(f"Invalid resolution_state '{state}'. Valid values: {list(EVENT_RESOLUTION_STATE_MAP)}.")
+        event["resolution_state"] = resolution_state
+
+    response = client.create_event(event)
+
+    return CommandResults(
+        readable_output="Event successfully sent to ServiceNow Event Management.",
+        raw_response=response,
+    )
+
+
 def create_order_item_command(client: Client, args: dict) -> tuple[Any, dict[Any, Any], dict[Any, Any], bool]:
     """Create item order.
 
@@ -2979,6 +3095,7 @@ def get_remote_data_command(client: Client, args: dict[str, Any], params: dict) 
     demisto.debug(f"Getting update for remote {ticket_id}")
     last_update = arg_to_timestamp(arg=args.get("lastUpdate"), arg_name="lastUpdate", required=True)
     demisto.debug(f"last_update is {last_update}")
+    mark_attachments_as_note = argToBoolean(params.get("mark_attachments_as_note", False))
 
     ticket_type = client.ticket_type
     result = client.get(ticket_type, ticket_id, use_display_value=client.use_display_value)
@@ -3025,6 +3142,9 @@ def get_remote_data_command(client: Client, args: dict[str, Any], params: dict) 
         for file in file_entries:
             if "_mirrored_from_xsoar" not in file.get("File"):
                 file["Tags"] = [params.get("file_tag_from_service_now")]
+                if mark_attachments_as_note:
+                    file["Note"] = True
+
                 entries.append(file)
 
     if client.use_display_value:
@@ -3950,6 +4070,10 @@ def main():
             demisto.results(get_ticket_command(client, args))
         elif command == "servicenow-delete-ticket":
             return_results(delete_ticket_command(client, args))
+        elif command == "servicenow-create-event":
+            return_results(create_event_command(client, args))
+        elif command == "servicenow-create-event-quick-action":
+            return_results(create_event_command(client, args))
         elif command == "servicenow-generic-api-call":
             return_results(generic_api_call_command(client, args))
         elif command == "get-remote-data":

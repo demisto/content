@@ -28,6 +28,7 @@ from ServiceNowv2 import (
     check_assigned_to_field,
     convert_to_notes_result,
     converts_close_code_or_state_to_close_reason,
+    create_event_command,
     create_order_item_command,
     create_record_command,
     create_ticket_command,
@@ -698,6 +699,129 @@ def test_get_entries_for_notes_with_comment(notes, params, expected):
         - Should return a list of entry contexts
     """
     assert get_entries_for_notes(notes, params) == expected
+
+
+@pytest.mark.parametrize(
+    "notes, params, expected",
+    [
+        (
+            [
+                {
+                    "value": "[code]<p>test</p>[/code]",
+                    "sys_created_by": "Test User",
+                    "sys_created_on": "2022-11-21 20:45:37",
+                    "element": "comments",
+                }
+            ],
+            {"comment_tag_from_servicenow": "CommentFromServiceNow", "comment_format": "html"},
+            [
+                {
+                    "Type": 1,
+                    "Category": None,
+                    "Contents": "Type: comments<br>Created By: Test User<br>Created On: 2022-11-21 20:45:37<br><p>test</p>",
+                    "created": "2022-11-21 20:45:37",
+                    "ContentsFormat": "html",
+                    "Tags": ["CommentFromServiceNow"],
+                    "Note": True,
+                    "EntryContext": {"comments_and_work_notes": "[code]<p>test</p>[/code]"},
+                }
+            ],
+        )
+    ],
+)
+def test_get_entries_for_notes_with_comment_and_format(notes, params, expected):
+    """
+    Given
+        - A list of notes
+        - Params containing comment tag
+    When
+        - Calling get_entries_for_notes
+    Then
+        - Should return a list of entry contexts
+    """
+    assert get_entries_for_notes(notes, params) == expected
+
+
+@pytest.mark.parametrize(
+    "notes, params, expected_format, expected_value",
+    [
+        # comment_format="source" (explicit) -> use the note's own format, value unchanged.
+        (
+            [
+                {
+                    "value": "[code]<p>test</p>[/code]",
+                    "sys_created_by": "Test User",
+                    "sys_created_on": "2022-11-21 20:45:37",
+                    "element": "comments",
+                    "format": "html",
+                }
+            ],
+            {"comment_tag_from_servicenow": "CommentFromServiceNow", "comment_format": "source"},
+            "html",
+            "[code]<p>test</p>[/code]",
+        ),
+        # comment_format="text" -> force the format, no [code] stripping.
+        (
+            [
+                {
+                    "value": "[code]<p>test</p>[/code]",
+                    "sys_created_by": "Test User",
+                    "sys_created_on": "2022-11-21 20:45:37",
+                    "element": "comments",
+                }
+            ],
+            {"comment_tag_from_servicenow": "CommentFromServiceNow", "comment_format": "text"},
+            "text",
+            "[code]<p>test</p>[/code]",
+        ),
+        # comment_format="html" but no [code] wrapper -> value left intact.
+        (
+            [
+                {
+                    "value": "<p>plain</p>",
+                    "sys_created_by": "Test User",
+                    "sys_created_on": "2022-11-21 20:45:37",
+                    "element": "comments",
+                }
+            ],
+            {"comment_tag_from_servicenow": "CommentFromServiceNow", "comment_format": "html"},
+            "html",
+            "<p>plain</p>",
+        ),
+        # No comment_format -> defaults to "source", uses the note's own format.
+        (
+            [
+                {
+                    "value": "Plain comment",
+                    "sys_created_by": "Test User",
+                    "sys_created_on": "2022-11-21 20:45:37",
+                    "element": "comments",
+                    "format": "text",
+                }
+            ],
+            {"comment_tag_from_servicenow": "CommentFromServiceNow"},
+            "text",
+            "Plain comment",
+        ),
+    ],
+)
+def test_get_entries_for_notes_comment_format_variations(notes, params, expected_format, expected_value):
+    """
+    Given
+        - A list of notes and a comment_format param (source / text / html-without-code / absent)
+    When
+        - Calling get_entries_for_notes
+    Then
+        - The entry ContentsFormat and value reflect the comment_format handling:
+          'source' (or absent) uses the note's own format, non-html formats are passed through without
+          stripping, and 'html' only strips a [code]...[/code] wrapper when present.
+    """
+    result = get_entries_for_notes(notes, params)
+    assert len(result) == 1
+    assert result[0]["ContentsFormat"] == expected_format
+    assert result[0]["EntryContext"]["comments_and_work_notes"] == notes[0]["value"]
+    # "html" entries only carry "Contents" (no "HumanReadable"); other formats carry both.
+    assert result[0]["Contents"].endswith(expected_value)
 
 
 @pytest.mark.parametrize(
@@ -2982,6 +3106,154 @@ def test_generic_api_call_command(command, args, response, mocker):
     assert result.outputs == response
 
 
+_REQUIRED_FIELDS = {"node": "web-server-01", "type": "CPU Utilization", "time_of_event": "2026-01-01 00:00:00"}
+_EXPECTED_REQUIRED = {
+    "source": "Cortex",
+    "node": "web-server-01",
+    "type": "CPU Utilization",
+    "time_of_event": "2026-01-01 00:00:00",
+}
+
+
+@pytest.mark.parametrize(
+    "args, expected_event",
+    [
+        # Individual fields — all required + optional resource/severity/description.
+        (
+            {
+                "source": "SCOM",
+                "node": "web-server-01",
+                "type": "CPU Utilization",
+                "time_of_event": "2026-01-01 00:00:00",
+                "resource": "CPU",
+                "severity": "high",
+                "description": "CPU usage exceeded 90%",
+            },
+            {
+                "source": "SCOM",
+                "node": "web-server-01",
+                "type": "CPU Utilization",
+                "time_of_event": "2026-01-01 00:00:00",
+                "resource": "CPU",
+                "severity": "2",
+                "description": "CPU usage exceeded 90%",
+            },
+        ),
+        # source defaults to "Cortex" when omitted.
+        (
+            {**_REQUIRED_FIELDS},
+            {**_EXPECTED_REQUIRED},
+        ),
+        # Cortex severity label "high" → ServiceNow "2".
+        (
+            {**_REQUIRED_FIELDS, "severity": "high"},
+            {**_EXPECTED_REQUIRED, "severity": "2"},
+        ),
+        # Cortex severity label "critical" → ServiceNow "1".
+        (
+            {**_REQUIRED_FIELDS, "severity": "critical"},
+            {**_EXPECTED_REQUIRED, "severity": "1"},
+        ),
+        # Cortex resolution_state "resolved" → ServiceNow "Closing".
+        (
+            {**_REQUIRED_FIELDS, "resolution_state": "resolved"},
+            {**_EXPECTED_REQUIRED, "resolution_state": "Closing"},
+        ),
+        # Cortex resolution_state "new" → ServiceNow "New".
+        (
+            {**_REQUIRED_FIELDS, "resolution_state": "new"},
+            {**_EXPECTED_REQUIRED, "resolution_state": "New"},
+        ),
+        # ISO 8601 time_of_event is normalized to YYYY-MM-DD HH:MM:SS UTC.
+        (
+            {**_REQUIRED_FIELDS, "time_of_event": "2026-01-01T00:00:00Z"},
+            {**_EXPECTED_REQUIRED},
+        ),
+        # additional_info JSON string is validated and passed through as-is.
+        (
+            {**_REQUIRED_FIELDS, "additional_info": '{"ci": "web-server-01", "env": "prod"}'},
+            {**_EXPECTED_REQUIRED, "additional_info": '{"ci": "web-server-01", "env": "prod"}'},
+        ),
+    ],
+    ids=[
+        "all_fields_with_named_severity",
+        "default_source_cortex",
+        "severity_high_maps_to_2",
+        "severity_critical_maps_to_1",
+        "resolution_state_resolved_maps_to_closing",
+        "resolution_state_new_maps_to_new",
+        "iso8601_time_normalized_to_utc",
+        "additional_info_string_passthrough",
+    ],
+)
+def test_create_event_command_sends_correct_payload(args, expected_event, mock_client):
+    """
+    Given:
+        - Case 1: Individual field arguments with all required fields and optional ones.
+        - Case 2: source defaults to "Cortex" when omitted.
+        - Case 3-4: Cortex severity labels are mapped to ServiceNow integers.
+        - Case 5-6: Cortex resolution_state labels are mapped to ServiceNow values.
+        - Case 7: ISO 8601 time_of_event is normalized to YYYY-MM-DD HH:MM:SS UTC.
+        - Case 8: additional_info JSON string is validated and passed through as-is.
+    When:
+        - Running create_event_command.
+    Then:
+        - The client's create_event method is called with the correct event dict.
+        - additional_info strings are validated and passed through unchanged.
+        - CommandResults are returned with the expected readable output.
+    """
+    snow_response = "Default Bulk Endpoint:1 events were inserted"
+    mock_client.create_event.return_value = snow_response
+
+    result = create_event_command(mock_client, args)
+
+    mock_client.create_event.assert_called_once_with(expected_event)
+    assert result.outputs is None
+    assert "Event successfully sent to ServiceNow Event Management." in result.readable_output
+
+
+@pytest.mark.parametrize(
+    "args, expected_error",
+    [
+        # Invalid severity.
+        (
+            {**_REQUIRED_FIELDS, "severity": "extreme"},
+            "Invalid severity 'extreme'",
+        ),
+        # Invalid resolution_state.
+        (
+            {**_REQUIRED_FIELDS, "resolution_state": "in progress"},
+            "Invalid resolution_state 'in progress'",
+        ),
+        # Malformed additional_info (not valid JSON).
+        (
+            {**_REQUIRED_FIELDS, "additional_info": "not-json"},
+            "Invalid additional_info",
+        ),
+        # Unparseable time_of_event.
+        (
+            {**_REQUIRED_FIELDS, "time_of_event": "not-a-date"},
+            "Could not parse time_of_event",
+        ),
+    ],
+    ids=["invalid_severity", "invalid_resolution_state", "malformed_additional_info", "unparseable_time"],
+)
+def test_create_event_command_raises_on_invalid_args(args, expected_error, mock_client):
+    """
+    Given:
+        - Case 1: An invalid severity value.
+        - Case 2: An invalid resolution_state value.
+        - Case 3: A malformed additional_info string.
+        - Case 4: An unparseable time_of_event string.
+    When:
+        - Running create_event_command.
+    Then:
+        - A DemistoException is raised with an informative message.
+    """
+    with pytest.raises(DemistoException, match=expected_error):
+        create_event_command(mock_client, args)
+
+
 @pytest.mark.parametrize(
     "file_type , expected", [(EntryType.FILE, True), (3, True), (EntryType.IMAGE, True), (EntryType.NOTE, False), (15, False)]
 )
@@ -3775,6 +4047,58 @@ def test_get_remote_data_with_new_attachment(mock_is_new_incident: MagicMock, mo
         assert isinstance(result, list)
         assert len(result) == 2
         assert result[1]["File"] == "evidence.txt"
+        assert result[1]["Tags"] == [mock_params["file_tag_from_service_now"]]
+        # mark_attachments_as_note is not set -> the attachment entry must not be marked as a note.
+        assert "Note" not in result[1]
+
+
+@patch("ServiceNowv2.is_new_incident", return_value=False)
+def test_get_remote_data_with_new_attachment_attachment_is_note(
+    mock_is_new_incident: MagicMock, mock_client: MagicMock, mock_params
+) -> None:
+    """
+    Tests that new file attachments are fetched and formatted correctly.
+
+    Args:
+        mock_is_new_incident: Mock of is_new_incident function.
+        mock_client: The mocked ServiceNow client.
+        mock_params: The mocked integration parameters.
+    """
+    # Arrange
+    ticket_id = "INC12345"
+    last_update_ts = int((datetime.now() - timedelta(days=1)).timestamp())
+    ticket_updated_on = datetime.now()
+
+    args = {"id": ticket_id, "lastUpdate": str(last_update_ts)}
+
+    ticket_data = {
+        "result": [
+            {
+                "sys_id": ticket_id,
+                "sys_updated_on": ticket_updated_on.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        ]
+    }
+
+    new_mock_params = mock_params | {"mark_attachments_as_note": True}
+
+    attachment_entry = {"File": "evidence.txt", "FileID": "mock_file_id", "Tags": [mock_params["file_tag_from_service_now"]]}
+
+    mock_client.get.return_value = ticket_data
+    mock_client.get_ticket_attachment_entries.return_value = [attachment_entry]
+    mock_client.query.return_value = {"result": []}  # No new comments
+
+    with patch("ServiceNowv2.demisto") as mock_demisto:
+        mock_demisto.params.return_value = {"isFetch": True}
+
+        # Act
+        result = get_remote_data_command(mock_client, args, new_mock_params)
+
+        # Assert
+        assert isinstance(result, list)
+        assert len(result) == 2
+        assert result[1]["File"] == "evidence.txt"
+        assert result[1]["Note"] is True
         assert result[1]["Tags"] == [mock_params["file_tag_from_service_now"]]
 
 

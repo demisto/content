@@ -1,0 +1,33 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmassetdiscovered",
+    "closeForm": true,
+    "content": true,
+    "description": "How the asset entered the attack surface: auto, enrich, manual, cloud or integration. On an issue or leak it describes the affected asset; on an asset incident, the asset itself.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmassetdiscovered",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Asset Discovered",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

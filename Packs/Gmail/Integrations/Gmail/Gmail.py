@@ -9,6 +9,9 @@ from CommonServerUserPython import *
 import base64
 import concurrent.futures
 import copy
+import http.client
+import importlib
+import traceback
 import itertools as it
 import json
 import mimetypes
@@ -87,6 +90,8 @@ DATE_FORMAT = "%Y-%m-%d"  # sample - 2020-08-23
 BATCH_DIVIDER = 5
 MAX_USERS = 2500
 MAX_WITHOUT_POLLING = 500
+ARRIVAL_CURSOR = "arrival"  # last run marker: the fetch cursor is built from the email arrival date
+MAX_LAST_FETCHED_IDS = 500
 
 """ HELPER FUNCTIONS """
 
@@ -179,9 +184,7 @@ def get_credentials(additional_scopes=None, delegated_user=None):
     """
     if not delegated_user or delegated_user == "me":
         delegated_user = ADMIN_EMAIL
-    scopes = SCOPES
-    if additional_scopes is not None:
-        scopes += additional_scopes
+    scopes = SCOPES + (additional_scopes or [])
 
     json_acct_info = json.loads(PRIVATE_KEY_CONTENT)  # type: ignore
     credentials = service_account.Credentials.from_service_account_info(json_acct_info)
@@ -319,33 +322,42 @@ def create_base_time(internal_date_timestamp, header_date):
     return base_time
 
 
-def get_occurred_date(email_data: dict) -> Tuple[datetime, bool]:
-    """Get the occurred date of an email. The date gmail uses is actually the X-Received or the top Received
-    dates in the header. If fails finding these dates will fall back to internal date.
+def get_received_header_date(email_data: dict) -> Optional[datetime]:
+    """Get the date of the top X-Received header, falling back to the top Received header.
+    This is when the email arrived in the mailbox, which is the time the Gmail `after:` search filters on.
     Args:
         email_data (dict): email to extract from
     Returns:
-        Tuple[datetime, bool]: occurred datetime, can be used for incrementing search date
+        Optional[datetime]: the arrival datetime in UTC, or None if no such header could be parsed.
     """
     headers = demisto.get(email_data, "payload.headers")
-    output = None
     if not headers or not isinstance(headers, list):
         demisto.error(f"couldn't get headers for msg (shouldn't happen): {email_data}")
-    else:
-        # use x-received or recvived. We want to use x-received first and fallback to received.
-        for name in [
-            "x-received",
-            "received",
-        ]:
-            header = next(filter(lambda ht: ht.get("name", "").lower() == name, headers), None)
-            if header:
-                val = header.get("value")
-                if val:
-                    res = get_date_from_email_header(val)
-                    if res:
-                        output = datetime.fromtimestamp(res.timestamp(), tz=timezone.utc)
-                        demisto.debug(f"The timing from header: {name} value: {val} the result: {res}, the UTC time is {output}")
-                        break
+        return None
+    # use x-received or recvived. We want to use x-received first and fallback to received.
+    for name in [
+        "x-received",
+        "received",
+    ]:
+        header = next(filter(lambda ht: ht.get("name", "").lower() == name, headers), None)
+        if header:
+            val = header.get("value")
+            if val:
+                res = get_date_from_email_header(val)
+                if res:
+                    output = datetime.fromtimestamp(res.timestamp(), tz=timezone.utc)
+                    demisto.debug(f"The timing from header: {name} value: {val} the result: {res}, the UTC time is {output}")
+                    return output
+    return None
+
+
+def get_internal_date(email_data: dict) -> Optional[datetime]:
+    """Get the Gmail internalDate of an email (when Google first accepted the message).
+    Args:
+        email_data (dict): email to extract from
+    Returns:
+        Optional[datetime]: the internalDate in UTC, or None if missing.
+    """
     internalDate = email_data.get("internalDate")
     demisto.info(f"trying internalDate: {internalDate}")
     if internalDate and internalDate != "0":
@@ -356,11 +368,43 @@ def get_occurred_date(email_data: dict) -> Tuple[datetime, bool]:
             internalDate = str(internalDate)[:timestamp_len]
             internalDate_dt = datetime.fromtimestamp(int(internalDate), tz=timezone.utc)
             demisto.debug(f"{internalDate=} {internalDate_dt=}")
-            if output and internalDate_dt:
-                # check which time is earlier, return it
-                output = min(output, internalDate_dt)
-            elif internalDate_dt and not output:
-                output = internalDate_dt
+            return internalDate_dt
+    return None
+
+
+def get_arrival_date(email_data: dict) -> Optional[datetime]:
+    """Get the date an email arrived in the mailbox, used for the fetch cursor and the fetch skip check.
+    The Gmail `after:` search filters on arrival, which is the top X-Received/Received header date. The internalDate
+    can be earlier than the arrival (e.g. mail relayed through a Google Group), so it is only a fallback.
+    Args:
+        email_data (dict): email to extract from
+    Returns:
+        Optional[datetime]: the arrival datetime in UTC (never later than now), or None if no date was found.
+    """
+    arrival = get_received_header_date(email_data) or get_internal_date(email_data)
+    now = datetime.now(tz=timezone.utc)
+    if arrival and arrival > now:
+        # A header dated in the future (e.g. a wrong timezone) must not move the fetch cursor past emails not yet fetched.
+        demisto.debug(f"arrival date {arrival} is in the future, using the current time {now}")
+        return now
+    return arrival
+
+
+def get_occurred_date(email_data: dict) -> Tuple[datetime, bool]:
+    """Get the occurred date of an email: the earlier of the top X-Received/Received header date and the internalDate.
+    Note: this can be earlier than the arrival date, so it must not be used for the fetch cursor (see get_arrival_date).
+    Args:
+        email_data (dict): email to extract from
+    Returns:
+        Tuple[datetime, bool]: occurred datetime, and whether the date was found in the email
+    """
+    output = get_received_header_date(email_data)
+    internalDate_dt = get_internal_date(email_data)
+    if output and internalDate_dt:
+        # check which time is earlier, return it
+        output = min(output, internalDate_dt)
+    elif internalDate_dt and not output:
+        output = internalDate_dt
     if output:
         demisto.debug(f"The final occurred time is {output}")
         return output, True
@@ -1120,9 +1164,6 @@ def get_autoreply(user_id):
         "gmail",
         "v1",
         additional_scopes=[
-            "https://mail.google.com",
-            "https://www.googleapis.com/auth/gmail.modify",
-            "https://www.googleapis.com/auth/gmail.readonly",
             "https://www.googleapis.com/auth/gmail.settings.basic",
         ],
         delegated_user=user_id,
@@ -2615,9 +2656,6 @@ def forwarding_address_get(user_id: str, forwarding_email: str) -> dict:
         "gmail",
         "v1",
         [
-            "https://www.googleapis.com/auth/gmail.readonly",
-            "https://www.googleapis.com/auth/gmail.modify",
-            "https://mail.google.com/",
             "https://www.googleapis.com/auth/gmail.settings.basic",
         ],
         delegated_user=user_id,
@@ -2691,9 +2729,6 @@ def forwarding_address_list(user_id: str) -> dict:
         "v1",
         [
             "https://www.googleapis.com/auth/gmail.settings.basic",
-            "https://mail.google.com/",
-            "https://www.googleapis.com/auth/gmail.modify",
-            "https://www.googleapis.com/auth/gmail.readonly",
         ],
         delegated_user=user_id,
     )
@@ -2730,6 +2765,55 @@ def forwarding_address_list_command() -> CommandResults:
 """FETCH INCIDENTS"""
 
 
+def _optional_error_types(module_name: str, names: tuple[str, ...]) -> tuple[type, ...]:
+    """Returns the exception classes that exist in the given module (empty if the module or a class is missing)."""
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError:
+        return ()
+    return tuple(error_type for name in names if isinstance(error_type := getattr(module, name, None), type))
+
+
+# Errors caused by the content of one specific email (httplib2 >= 0.32 rejects responses that decompress too much).
+EMAIL_SPECIFIC_ERROR_TYPES: tuple[type, ...] = _optional_error_types(
+    "httplib2.decode", ("DecodeRatioError", "DecodeLimitError")
+) + (httplib2.FailedToDecompressContent,)
+# Network and authentication errors. These are not about one email, so they must fail the fetch.
+TRANSIENT_ERROR_TYPES: tuple[type, ...] = (
+    (OSError, http.client.HTTPException, httplib2.HttpLib2Error)
+    + _optional_error_types("oauth2client.client", ("Error",))
+    + _optional_error_types("google.auth.exceptions", ("GoogleAuthError",))
+)
+EMAIL_SPECIFIC_HTTP_STATUS_CODES = (400, 404)
+
+
+def is_email_specific_error(error: Exception, during_parsing: bool = False) -> bool:
+    """
+    Checks whether an error is caused by one specific email, so that email can be skipped during fetch.
+    Network, authentication, quota and server errors are not email-specific: they must fail the fetch,
+    so no email is skipped because of a temporary problem.
+
+    Args:
+        error (Exception): The error raised while retrieving or parsing an email.
+        during_parsing (bool): Whether the error was raised while parsing the retrieved email.
+
+    Returns:
+        bool: True if the email can be skipped.
+    """
+    if isinstance(error, EMAIL_SPECIFIC_ERROR_TYPES):
+        return True
+    if isinstance(error, HttpError):
+        status_code = getattr(error, "status_code", None) or getattr(getattr(error, "resp", None), "status", None)
+        try:
+            return int(status_code) in EMAIL_SPECIFIC_HTTP_STATUS_CODES  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return False
+    if isinstance(error, TRANSIENT_ERROR_TYPES):
+        return False
+    # Any other error while parsing an email that was retrieved successfully is caused by that email.
+    return during_parsing
+
+
 def fetch_incidents():
     params = demisto.params()
     user_key = params.get("queryUserKey")
@@ -2743,6 +2827,12 @@ def fetch_incidents():
     page_token = last_run.get("page_token") or None
     ignore_ids: List[str] = last_run.get("ignore_ids") or []
     ignore_list_used = last_run.get("ignore_list_used") or False  # can we reset the ignore list if we haven't used it
+    last_fetched_ids: List[str] = last_run.get("last_fetched_ids") or []
+    # A last run saved by an older version holds a cursor built from the occurred date (which can be earlier than the
+    # arrival date). For that one run keep the old occurred-based skip check, so emails fetched by the previous run are
+    # not created again.
+    legacy_cursor = bool(last_fetch) and last_run.get("cursor_type") != ARRIVAL_CURSOR
+    skip_unparsable_emails = argToBoolean(params.get("skip_unparsable_emails") or False)
     # handle first time fetch - gets current GMT time -1 day
     if not last_fetch:
         last_fetch = dateparser.parse(date_string=FETCH_TIME, settings={"TIMEZONE": "UTC"})
@@ -2766,6 +2856,7 @@ def fetch_incidents():
     result = service.users().messages().list(userId=user_key, maxResults=max_results, pageToken=page_token, q=query).execute()
 
     incidents = []
+    fetched_ids: List[str] = []
     # so far, so good
     demisto.debug(f"GMAIL: possible new incidents are {result}")
     for msg in result.get("messages", []):
@@ -2774,21 +2865,49 @@ def fetch_incidents():
             demisto.info(f"Ignoring msg id: {msg_id} as it is in the ignore list")
             ignore_list_used = True
             continue
-        msg_result = service.users().messages().get(id=msg_id, userId=user_key).execute()
-        incident, occurred, is_valid_date = mail_to_incident(msg_result, service, user_key)
+        if msg_id in last_fetched_ids:
+            demisto.debug(f"Skipping msg id: {msg_id} as it was already fetched in the previous run")
+            continue
+        during_parsing = False
+        try:
+            msg_result = service.users().messages().get(id=msg_id, userId=user_key).execute()
+            during_parsing = True
+            incident, occurred, is_valid_date = mail_to_incident(msg_result, service, user_key)
+        except Exception as e:
+            # By default, fail the whole fetch so the error is visible. When skip_unparsable_emails is enabled,
+            # skip only an email whose error is caused by that email, so one bad email can't block the fetch on every run.
+            if not skip_unparsable_emails or not is_email_specific_error(e, during_parsing=during_parsing):
+                raise
+            error_msg = f"Skipping email with message ID {msg_id}: it could not be retrieved or parsed during fetch. Error: {e}"
+            demisto.error(f"GMAIL: {error_msg}\n{traceback.format_exc()}")
+            demisto.updateModuleHealth(error_msg, is_error=False)
+            ignore_ids.append(msg_id)
+            ignore_list_used = True
+            continue
         if not is_valid_date:  # if  we can't trust the date store the msg id in the ignore list
             demisto.info(f'appending to ignore list msg id: {msg_id}. name: {incident.get("name")}')
             ignore_list_used = True
             ignore_ids.append(msg_id)
-        # update last run only if we trust the occurred timestamp
-        if is_valid_date and occurred >= next_last_fetch:
-            next_last_fetch = occurred + timedelta(seconds=1)
+            incidents.append(incident)
+            continue
+
+        # The cursor and the skip check use the arrival date, which is what the `after:` query filters on.
+        # The occurred date can be earlier (e.g. mail relayed through a Google Group), and using it here
+        # skipped emails that the query had returned.
+        arrival = get_arrival_date(msg_result) or occurred
+        if arrival >= next_last_fetch:
+            next_last_fetch = arrival + timedelta(seconds=1)
 
         # avoid duplication due to weak time query
-        if (not is_valid_date) or (occurred >= last_fetch):
+        skip_date = occurred if legacy_cursor else arrival
+        if skip_date >= last_fetch:
             incidents.append(incident)
+            fetched_ids.append(msg_id)
         else:
-            demisto.info(f'skipped incident with lower date: {occurred} than fetch: {last_fetch} name: {incident.get("name")}')
+            demisto.info(
+                f"skipped incident with lower date: {skip_date} than fetch: {last_fetch} "
+                f"(occurred: {occurred}, arrival: {arrival}) name: {incident.get('name')}"
+            )
 
     demisto.info(f"extract {len(incidents)} incidents")
     next_page_token = result.get("nextPageToken", "")
@@ -2805,6 +2924,10 @@ def fetch_incidents():
             demisto.info(f"reseting igonre list of len: {len(ignore_ids)}")
             ignore_ids = []
         last_fetch = next_last_fetch
+    # Keep the IDs of the emails created in this run, so a re-run of the inclusive `after:` query can't create them again.
+    # While paging, or if nothing new was created, keep the previous IDs too.
+    if next_page_token or not fetched_ids:
+        fetched_ids = last_fetched_ids + fetched_ids
     demisto.setLastRun(
         {
             "gmt_time": get_date_isoformat_server(last_fetch),
@@ -2812,6 +2935,9 @@ def fetch_incidents():
             "page_token": next_page_token,
             "ignore_ids": ignore_ids,
             "ignore_list_used": ignore_list_used,
+            "last_fetched_ids": fetched_ids[-MAX_LAST_FETCHED_IDS:],
+            # While paging, the saved cursor still comes from the older version, so keep the legacy skip check.
+            "cursor_type": ARRIVAL_CURSOR if not (legacy_cursor and next_page_token) else None,
         }
     )
     return incidents

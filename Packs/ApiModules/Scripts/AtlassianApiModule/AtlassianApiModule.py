@@ -182,9 +182,11 @@ class AtlassianOAuthClient(ABC):
 
         # Build the authorization URL directly instead of making a request
         # Atlassian OAuth 2.0 (3LO) requires the user to visit the URL directly
-        from urllib.parse import urlencode
+        from urllib.parse import quote, urlencode
 
-        auth_url = f"{ATLASSIAN_AUTH_URL}/authorize?{urlencode(params)}"
+        # Encode spaces as %20 (not '+'): the URL is shown in the War Room as markdown, where '+text+'
+        # is underline markup that strips the '+' scope separators and breaks the authorization.
+        auth_url = f"{ATLASSIAN_AUTH_URL}/authorize?{urlencode(params, quote_via=quote)}"
 
         return auth_url
 
@@ -238,17 +240,42 @@ class ConfluenceCloudOAuthClient(AtlassianOAuthClient):
         """
         Return the OAuth scopes required for Confluence Cloud.
 
+        This is the full granular scope set required to authorize both the v2
+        page/blogpost/space/comment commands and the retained v1 search/user/group/audit
+        commands with a single access token. Granular scopes must not be mixed with
+        classic scopes in the same authorize request.
+
         Returns:
             List of required OAuth scopes
         """
         return [
+            "read:content:confluence",
+            "write:content:confluence",
+            "read:content-details:confluence",
+            "read:space-details:confluence",
+            "delete:content:confluence",
             "read:audit-log:confluence",
-            "read:confluence-content.all",
-            "read:confluence-space.summary",
-            "read:confluence-user",
-            "read:confluence-groups",
-            "write:confluence-content",
-            "write:confluence-space",
+            "read:page:confluence",
+            "write:page:confluence",
+            "delete:page:confluence",
+            "read:blogpost:confluence",
+            "write:blogpost:confluence",
+            "delete:blogpost:confluence",
+            "read:custom-content:confluence",
+            "write:custom-content:confluence",
+            "delete:custom-content:confluence",
+            "read:comment:confluence",
+            "write:comment:confluence",
+            "delete:comment:confluence",
+            "read:template:confluence",
+            "write:template:confluence",
+            "read:label:confluence",
+            "write:label:confluence",
+            "read:watcher:confluence",
+            "read:space:confluence",
+            "write:space:confluence",
+            "delete:space:confluence",
+            "read:group:confluence",
             "offline_access",  # For refresh token
         ]
 

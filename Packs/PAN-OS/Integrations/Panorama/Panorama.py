@@ -46,12 +46,36 @@ import shutil
 import uuid
 from typing import Tuple, Callable, ValuesView, Iterator, Literal, TYPE_CHECKING
 from urllib.parse import urlparse
+from xml.sax.saxutils import escape as _sax_escape
 
 if TYPE_CHECKING:
     from typing import TypedDict, NotRequired  # type: ignore[attr-defined]
 else:
     TypedDict = type("TypedDict", (), {"__new__": lambda cls, **kw: kw})
     NotRequired = Optional
+
+
+def xml_escape(value: Any) -> str:
+    """Escapes a user supplied value so it can be safely placed inside an XML element or attribute."""
+    return _sax_escape(str(value), {'"': "&quot;", "'": "&apos;"})
+
+
+def xpath_literal(value: Any, quote: str = "'") -> str:
+    """Returns a user supplied value as a quoted XPath string literal, so it can not break out of the XPath expression.
+
+    Args:
+        value: The user supplied value.
+        quote: The preferred quote character, used whenever the value does not contain it.
+    """
+    value = str(value)
+    other_quote = '"' if quote == "'" else "'"
+    if quote not in value:
+        return f"{quote}{value}{quote}"
+    if other_quote not in value:
+        return f"{other_quote}{value}{other_quote}"
+    parts = value.split("'")
+    return "concat(" + ', "\'", '.join(f"'{part}'" for part in parts) + ")"
+
 
 """ GLOBALS """
 URL = ""
@@ -204,7 +228,7 @@ PAN_DB_URL_FILTERING_CATEGORIES = {
     "home-and-garden",
     "hunting-and-fishing",
     "insufficient-content",
-    "internet-Communications-and-telephony",
+    "internet-communications-and-telephony",
     "internet-portals",
     "job-search",
     "legal",
@@ -1170,12 +1194,18 @@ def panorama_commit(args):
     partial_command: str = ""
     is_partial = False
     if device_group := args.get("device-group"):
-        command += f'<device-group><entry name="{device_group}"/></device-group>'
+        is_partial = True
+        partial_command += f"<device-group><member>{xml_escape(device_group)}</member></device-group>"
+
+    if templates := argToList(args.get("template")):
+        is_partial = True
+        templates_command = "".join(f"<member>{xml_escape(t)}</member>" for t in templates)
+        partial_command += f"<template>{templates_command}</template>"
 
     admin_name = args.get("admin_name")
     if admin_name:
         is_partial = True
-        partial_command += f"<admin><member>{admin_name}</member></admin>"
+        partial_command += f"<admin><member>{xml_escape(admin_name)}</member></admin>"
 
     force_commit = argToBoolean(args.get("force_commit")) if args.get("force_commit") else None
     if force_commit:
@@ -1183,7 +1213,7 @@ def panorama_commit(args):
 
     description = args.get("description")
     if description:
-        command += f"<description>{description}</description>"
+        command += f"<description>{xml_escape(description)}</description>"
 
     exclude_device_network = args.get("exclude_device_network_configuration")
     exclude_device_network_configuration = argToBoolean(exclude_device_network) if exclude_device_network else None
@@ -1209,6 +1239,36 @@ def panorama_commit(args):
     return result
 
 
+def _build_commit_scope_and_details(args: dict) -> tuple[str, str]:
+    """Compute Panorama.Commit.Scope ('Partial' / 'Full') and a human-readable Panorama.Commit.Details
+    summary string from the commit args.
+
+    The 'Partial' classification mirrors the same logic used by panorama_commit() when building
+    the <partial> XML element, so the context value always agrees with what was actually sent
+    on the wire.
+    """
+    parts: list[str] = []
+
+    if device_group := args.get("device-group"):
+        parts.append(f"device-group={device_group}")
+
+    if templates := argToList(args.get("template")):
+        parts.append(f"template={', '.join(templates)}")
+
+    if admin_name := args.get("admin_name"):
+        parts.append(f"admin={admin_name}")
+
+    if argToBoolean(args.get("exclude_device_network_configuration") or False):
+        parts.append("exclude_device_network_configuration=true")
+
+    if argToBoolean(args.get("exclude_shared_objects") or False):
+        parts.append("exclude_shared_objects=true")
+
+    if parts:
+        return "Partial", "; ".join(parts)
+    return "Full", "Full commit"
+
+
 @polling_function(
     name=demisto.command(),  # should fit to both pan-os-commit and panorama-commit (deprecated)
     interval=arg_to_number(demisto.args().get("interval_in_seconds", 10)),
@@ -1221,6 +1281,7 @@ def panorama_commit_command(args: dict):
     Supports polling as well.
     """
     commit_description = args.get("description", "")
+    commit_scope, commit_details = _build_commit_scope_and_details(args)
 
     if job_id := args.get("commit_job_id"):
         commit_status = panorama_commit_status({"job_id": job_id}).get("response", {}).get("result", {})
@@ -1229,6 +1290,8 @@ def panorama_commit_command(args: dict):
             "JobID": job_id,
             "Description": commit_description,
             "Status": "Success" if job_result == "OK" else "Failure",
+            "Scope": commit_scope,
+            "Details": commit_details,
         }
         return PollResult(
             response=CommandResults(  # this is what the response will be in case job has finished
@@ -1243,7 +1306,13 @@ def panorama_commit_command(args: dict):
         result = panorama_commit(args)
         job_id = result.get("response", {}).get("result", {}).get("job", "")
         if job_id:
-            context_output = {"JobID": job_id, "Description": commit_description, "Status": "Pending"}
+            context_output = {
+                "JobID": job_id,
+                "Description": commit_description,
+                "Status": "Pending",
+                "Scope": commit_scope,
+                "Details": commit_details,
+            }
             continue_to_poll = True
             commit_output = CommandResults(  # type: ignore[assignment]
                 outputs_prefix="Panorama.Commit",
@@ -1264,6 +1333,11 @@ def panorama_commit_command(args: dict):
                 "polling": argToBoolean(args.get("polling")),
                 "interval_in_seconds": arg_to_number(args.get("interval_in_seconds")),
                 "timeout": arg_to_number(args.get("timeout")),
+                "device-group": args.get("device-group"),
+                "template": args.get("template"),
+                "admin_name": args.get("admin_name"),
+                "exclude_device_network_configuration": args.get("exclude_device_network_configuration"),
+                "exclude_shared_objects": args.get("exclude_shared_objects"),
             },
             partial_result=CommandResults(
                 readable_output=f'Waiting for commit "{commit_description}" with job ID {job_id} to finish...'
@@ -1331,12 +1405,12 @@ def panorama_commit_status_command(args: dict):
 @logger
 def panorama_push_to_device_group(args: dict):
     command: str = ""
-    command += f'<device-group><entry name="{DEVICE_GROUP}"/></device-group>'
+    command += f'<device-group><entry name="{xml_escape(DEVICE_GROUP)}"/></device-group>'
 
     serial_number = args.get("serial_number")
     if serial_number:
         command = (
-            f'<device-group><entry name="{DEVICE_GROUP}"><devices><entry name="{serial_number}"/>'
+            f'<device-group><entry name="{xml_escape(DEVICE_GROUP)}"><devices><entry name="{xml_escape(serial_number)}"/>'
             f"</devices></entry></device-group>"
         )
 
@@ -1345,7 +1419,7 @@ def panorama_push_to_device_group(args: dict):
     if not argToBoolean(args.get("include-template", "true")):
         command += "<include-template>no</include-template>"
     if description := args.get("description"):
-        command += f"<description>{description}</description>"
+        command += f"<description>{xml_escape(description)}</description>"
 
     params = {
         "type": "commit",
@@ -1727,7 +1801,7 @@ def panorama_get_address(address_name: str) -> Dict:
     params = {
         "action": "show",
         "type": "config",
-        "xpath": f"{XPATH_OBJECTS}address/entry[@name='{address_name}']",
+        "xpath": f"{XPATH_OBJECTS}address/entry[@name={xpath_literal(address_name)}]",
         "key": API_KEY,
     }
 
@@ -1783,7 +1857,7 @@ def panorama_create_address(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address/entry[@name='" + address_name + "']",
+        "xpath": XPATH_OBJECTS + "address/entry[@name=" + xpath_literal(address_name) + "]",
         "key": API_KEY,
         "element": (
             add_argument(fqdn, "fqdn", False)
@@ -1877,7 +1951,7 @@ def panorama_create_address_command(args: dict):
 
 def pan_os_edit_address(name, element_value, element_to_change, is_listable):
     params = {
-        "xpath": f'{XPATH_OBJECTS}address/entry[@name="{name}"]/{element_to_change}',
+        "xpath": XPATH_OBJECTS + "address/entry[@name=" + xpath_literal(name, quote='"') + "]/" + element_to_change,
         "element": dict_to_xml(
             build_body_request_to_edit_pan_os_object(
                 behavior="replace",
@@ -1913,8 +1987,8 @@ def panorama_delete_address(address_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address/entry[@name='" + address_name + "']",
-        "element": "<entry name='" + address_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "address/entry[@name=" + xpath_literal(address_name) + "]",
+        "element": "<entry name='" + xml_escape(address_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -2043,7 +2117,7 @@ def panorama_get_address_group(address_group_name: str):
     params = {
         "action": "get",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -2087,7 +2161,7 @@ def panorama_create_static_address_group(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
         "key": API_KEY,
         "element": (
             "<static>"
@@ -2113,7 +2187,7 @@ def panorama_create_dynamic_address_group(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
         "element": "<dynamic>"
         + add_argument(match, "filter", False)
         + "</dynamic>"
@@ -2184,8 +2258,8 @@ def panorama_delete_address_group(address_group_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
-        "element": "<entry name='" + address_group_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
+        "element": "<entry name='" + xml_escape(address_group_name) + "'></entry>",
         "key": API_KEY,
     }
 
@@ -2240,7 +2314,7 @@ def panorama_edit_address_group_command(args: dict):
         if not match:
             raise Exception("To edit a Dynamic Address group, Please provide a match.")
         match_param = add_argument_open(match, "filter", False)
-        match_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/dynamic/filter"
+        match_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/dynamic/filter"
     else:
         match_param = ""
         match_path = ""
@@ -2267,7 +2341,7 @@ def panorama_edit_address_group_command(args: dict):
                     f"address-group {address_group_name} must have at least one address in its configuration"
                 )
         addresses_param = add_argument_list(addresses, "member", False)
-        addresses_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/static"
+        addresses_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/static"
     else:
         addresses_param = ""
         addresses_path = ""
@@ -2298,7 +2372,7 @@ def panorama_edit_address_group_command(args: dict):
 
     if description:
         description_param = add_argument_open(description, "description", False)
-        description_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/description"
+        description_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/description"
         params["xpath"] = description_path
         params["element"] = description_param
         result = http_request(URL, "POST", body=params)
@@ -2306,7 +2380,7 @@ def panorama_edit_address_group_command(args: dict):
 
     if tags:
         tag_param = add_argument_list(tags, "tag", True)
-        tag_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/tag"
+        tag_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/tag"
         params["xpath"] = tag_path
         params["element"] = tag_param
         result = http_request(URL, "POST", body=params)
@@ -2435,7 +2509,7 @@ def panorama_get_service(service_name: str):
     params = {
         "action": "show",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service/entry[@name='" + service_name + "']",
+        "xpath": XPATH_OBJECTS + "service/entry[@name=" + xpath_literal(service_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -2484,7 +2558,7 @@ def panorama_create_service(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service/entry[@name='" + service_name + "']",
+        "xpath": XPATH_OBJECTS + "service/entry[@name=" + xpath_literal(service_name) + "]",
         "key": API_KEY,
         "element": "<protocol>"
         + "<"
@@ -2549,8 +2623,8 @@ def panorama_delete_service(service_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service/entry[@name='" + service_name + "']",
-        "element": "<entry name='" + service_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "service/entry[@name=" + xpath_literal(service_name) + "]",
+        "element": "<entry name='" + xml_escape(service_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -2660,7 +2734,7 @@ def panorama_get_service_group(service_group_name: str):
     params = {
         "action": "show",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']",
+        "xpath": XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -2698,7 +2772,7 @@ def panorama_create_service_group(service_group_name: str, services: list, tags:
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']",
+        "xpath": XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]",
         "element": "<members>"
         + add_argument_list(services, "member", True)
         + "</members>"
@@ -2748,8 +2822,8 @@ def panorama_delete_service_group(service_group_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']",
-        "element": "<entry name='" + service_group_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]",
+        "element": "<entry name='" + xml_escape(service_group_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -2794,14 +2868,14 @@ def panorama_edit_service_group(service_group_name: str, services: List[str], ta
     }
     result: Any
     if services:
-        services_xpath = XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']/members"
+        services_xpath = XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]/members"
         services_element = "<members>" + add_argument_list(services, "member", False) + "</members>"
         params["xpath"] = services_xpath
         params["element"] = services_element
         result = http_request(URL, "POST", body=params)
 
     if tag:
-        tag_xpath = XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']/tag"
+        tag_xpath = XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]/tag"
         tag_element = add_argument_list(tag, "tag", True)
         params["xpath"] = tag_xpath
         params["element"] = tag_element
@@ -2890,7 +2964,7 @@ def panorama_get_custom_url_category(name: str):
     params = {
         "action": "get",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name='" + name + "']",
+        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name=" + xpath_literal(name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -2959,7 +3033,7 @@ def panorama_create_custom_url_category(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": f"{XPATH_OBJECTS}profiles/custom-url-category/entry[@name='{custom_url_category_name}']",
+        "xpath": f"{XPATH_OBJECTS}profiles/custom-url-category/entry[@name={xpath_literal(custom_url_category_name)}]",
         "element": element,
         "key": API_KEY,
     }
@@ -3018,8 +3092,8 @@ def panorama_delete_custom_url_category(custom_url_category_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name='" + custom_url_category_name + "']",
-        "element": "<entry name='" + custom_url_category_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name=" + xpath_literal(custom_url_category_name) + "]",
+        "element": "<entry name='" + xml_escape(custom_url_category_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -3070,7 +3144,7 @@ def panorama_edit_custom_url_category(custom_url_category_name: str, type_: str,
     params = {
         "action": "edit",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name='" + custom_url_category_name + "']",
+        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name=" + xpath_literal(custom_url_category_name) + "]",
         "element": element,
         "key": API_KEY,
     }
@@ -3204,8 +3278,32 @@ def panorama_get_url_category(url_cmd: str, url: str, target: Optional[str] = No
     return [url_category for url_category in PAN_DB_URL_FILTERING_CATEGORIES if url_category in result]
 
 
+def _get_context_entries_by_value(context_path: str, key: str, value: Any, field: str | None = None) -> Any:
+    """
+    Returns the context entries under context_path whose key equals value, keeping the result shapes of demisto.dt:
+    None when nothing matches, a single item when one entry matches, and a list when several entries match.
+    If field is given, the field value of each matching entry is returned instead of the entry itself.
+    """
+    context_entries = argToList(demisto.get(demisto.context() or {}, context_path))
+    matches: list = [entry for entry in context_entries if isinstance(entry, dict) and entry.get(key) == str(value)]
+    if field is not None:
+        field_values: list = []
+        for match in matches:
+            if match.get(field) is None:
+                continue
+            match_value = match[field]
+            if isinstance(match_value, list) and len(matches) > 1:
+                field_values.extend(match_value)
+            else:
+                field_values.append(match_value)
+        matches = field_values
+    if not matches:
+        return None
+    return matches[0] if len(matches) == 1 else matches
+
+
 def populate_url_filter_category_from_context(category: str):
-    url_filter_category = demisto.dt(demisto.context(), f'Panorama.URLFilter(val.Category === "{category}")')
+    url_filter_category = _get_context_entries_by_value("Panorama.URLFilter", "Category", category)
     if not url_filter_category:
         return []
 
@@ -4677,7 +4775,7 @@ def panorama_get_edl(edl_name: str):
     params = {
         "action": "show",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "external-list/entry[@name='" + edl_name + "']",
+        "xpath": XPATH_OBJECTS + "external-list/entry[@name=" + xpath_literal(edl_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -4721,7 +4819,7 @@ def panorama_create_edl(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "external-list/entry[@name='" + edl_name + "']/type/" + type_,
+        "xpath": XPATH_OBJECTS + "external-list/entry[@name=" + xpath_literal(edl_name) + "]/type/" + type_,
         "key": API_KEY,
     }
 
@@ -4791,7 +4889,7 @@ def panorama_edit_edl(edl_name: str, element_to_change: str, element_value: str)
         "action": "edit",
         "type": "config",
         "key": API_KEY,
-        "xpath": f"{XPATH_OBJECTS}external-list/entry[@name='{edl_name}']/type/{edl_type}/{element_to_change}",
+        "xpath": f"{XPATH_OBJECTS}external-list/entry[@name={xpath_literal(edl_name)}]/type/{edl_type}/{element_to_change}",
     }
 
     if element_to_change == "url":
@@ -4847,8 +4945,8 @@ def panorama_delete_edl(edl_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "external-list/entry[@name='" + edl_name + "']",
-        "element": "<entry name='" + edl_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "external-list/entry[@name=" + xpath_literal(edl_name) + "]",
+        "element": "<entry name='" + xml_escape(edl_name) + "'></entry>",
         "key": API_KEY,
     }
 
@@ -4992,7 +5090,7 @@ def panorama_register_ip_tag_command(args: dict):
     # update context only if IPs are persistent
     if persistent == "1":
         # get existing IPs for this tag
-        context_ips = demisto.dt(demisto.context(), 'Panorama.DynamicTags(val.Tag =="' + tag + '").IPs')
+        context_ips = _get_context_entries_by_value("Panorama.DynamicTags", "Tag", tag, "IPs")
 
         if context_ips:
             all_ips = ips + context_ips
@@ -5103,7 +5201,7 @@ def panorama_register_user_tag_command(args: dict):
     result = panorama_register_user_tag(tag, users, timeout)
 
     # get existing Users for this tag
-    context_users = demisto.dt(demisto.context(), 'Panorama.DynamicTags(val.Tag =="' + tag + '").Users')
+    context_users = _get_context_entries_by_value("Panorama.DynamicTags", "Tag", tag, "Users")
 
     if context_users:
         all_users = users + context_users
@@ -5895,7 +5993,7 @@ def panorama_get_logs_command(args: dict):
     job_ids = argToList(args.get("job_id"))
     for job_id in job_ids:
         result = panorama_get_traffic_logs(job_id)
-        log_type_dt = demisto.dt(demisto.context(), f'Panorama.Monitor(val.JobID === "{job_id}").LogType')
+        log_type_dt = _get_context_entries_by_value("Panorama.Monitor", "JobID", job_id, "LogType")
         if isinstance(log_type_dt, list):
             log_type = log_type_dt[0]
         else:
@@ -6763,6 +6861,8 @@ def panorama_download_latest_dynamic_update_command(update_type: DynamicUpdateTy
     job_id = args.get("job_id")
     entry_context_prefix = DynamicUpdateContextPrefixMap.get(update_type)
     polling = argToBoolean(args.get("polling", "true"))
+    timeout_in_seconds = arg_to_number(args.get("timeout_in_seconds")) or 3600
+    interval_in_seconds = arg_to_number(args.get("interval_in_seconds")) or 30
 
     # Map update type to command name
     command_map = {
@@ -6798,9 +6898,9 @@ def panorama_download_latest_dynamic_update_command(update_type: DynamicUpdateTy
                 args["job_id"] = job_id
                 scheduled_command = ScheduledCommand(
                     command=command_to_run,
-                    next_run_in_seconds=10,
+                    next_run_in_seconds=interval_in_seconds,
                     args=args,
-                    timeout_in_seconds=300,
+                    timeout_in_seconds=timeout_in_seconds,
                 )
 
                 command_results = CommandResults(
@@ -6841,9 +6941,9 @@ def panorama_download_latest_dynamic_update_command(update_type: DynamicUpdateTy
             args["job_id"] = job_id
             scheduled_command = ScheduledCommand(
                 command=command_to_run,
-                next_run_in_seconds=10,
+                next_run_in_seconds=interval_in_seconds,
                 args=args,
-                timeout_in_seconds=300,
+                timeout_in_seconds=timeout_in_seconds,
             )
 
             command_results = CommandResults(
@@ -6962,6 +7062,8 @@ def panorama_install_latest_dynamic_update_command(update_type: DynamicUpdateTyp
     job_id = args.get("job_id")
     entry_context_prefix = DynamicUpdateContextPrefixMap.get(update_type)
     polling = argToBoolean(args.get("polling", "true"))
+    timeout_in_seconds = arg_to_number(args.get("timeout_in_seconds")) or 3600
+    interval_in_seconds = arg_to_number(args.get("interval_in_seconds")) or 30
 
     # Map update type to command name
     command_map = {
@@ -6998,9 +7100,9 @@ def panorama_install_latest_dynamic_update_command(update_type: DynamicUpdateTyp
                 args["job_id"] = job_id
                 scheduled_command = ScheduledCommand(
                     command=command_to_run,
-                    next_run_in_seconds=10,
+                    next_run_in_seconds=interval_in_seconds,
                     args=args,
-                    timeout_in_seconds=300,
+                    timeout_in_seconds=timeout_in_seconds,
                 )
 
                 command_results = CommandResults(
@@ -7041,9 +7143,9 @@ def panorama_install_latest_dynamic_update_command(update_type: DynamicUpdateTyp
             args["job_id"] = job_id
             scheduled_command = ScheduledCommand(
                 command=command_to_run,
-                next_run_in_seconds=10,
+                next_run_in_seconds=interval_in_seconds,
                 args=args,
-                timeout_in_seconds=300,
+                timeout_in_seconds=timeout_in_seconds,
             )
 
             command_results = CommandResults(
@@ -9028,7 +9130,7 @@ def initialize_instance(args: Dict[str, str], params: Dict[str, str]):
         raise DemistoException("Set a port for the instance")
 
     URL = params.get("server", "").rstrip("/:") + ":" + params.get("port", "") + "/api/"
-    API_KEY = str(params.get("key")) or str((params.get("credentials") or {}).get("password", ""))  # type: ignore
+    API_KEY = (params.get("credentials") or {}).get("password") or params.get("key") or ""  # type: ignore
     if not API_KEY:
         raise Exception("API Key must be provided.")
     USE_SSL = not params.get("insecure")
@@ -12227,6 +12329,7 @@ class FirewallCommand:
         device_filter_string: Optional[str] = None,
         target: Optional[str] = None,
         unused_only: str = "false",
+        pre_post: Optional[str] = None,
     ) -> List[ShowRuleHitCountResult]:
         """
         Runs the `show rule-hit-count` command with VSYS support.
@@ -12239,6 +12342,7 @@ class FirewallCommand:
         :param device_filter_string: The string by which to filter the results to only show specific hostnames or serial number.
         :param target: Single serial number to target with this command.
         :param unused_only: Whether only rules with hitcount of 0 should be returned ("true" or "false")
+        :param pre_post: If set ("pre_rulebase" or "post_rulebase"), only return rules pushed from Panorama at that position.
         """
         debug_prefix = "[get_hitcounts]"
         result_data = []
@@ -12246,7 +12350,8 @@ class FirewallCommand:
         instanceType = "panorama" if len(topology.panorama_objects) > 0 else "firewall"
 
         demisto.debug(
-            f"{debug_prefix} {rulebase_type=} {vsys_arg=} {rules_arg=} {no_new_hits_since=} {device_filter_string=} {target=} {unused_only=}"
+            f"{debug_prefix} {rulebase_type=} {vsys_arg=} {rules_arg=} {no_new_hits_since=} "
+            f"{device_filter_string=} {target=} {unused_only=} {pre_post=}"
         )
 
         # Run operational command on each firewall using the given XML command to get rule hitcounts
@@ -12318,6 +12423,11 @@ class FirewallCommand:
                             result.is_from_panorama = True
                             result.position = pushed_rule_entry.position
                             result.from_dg_name = pushed_rule_entry.loc
+
+                        # When pre_post is requested, only keep Panorama-pushed rules at the matching position.
+                        if pre_post and result.position != pre_post:
+                            demisto.debug(f"{debug_prefix} Skipping {result.name} (position={result.position!r} != {pre_post!r})")
+                            continue
 
                         result_data.append(result)
 
@@ -12487,6 +12597,66 @@ def get_jobs(
     return UniversalCommand.show_jobs(topology, device_filter_string, job_type=job_type, status=status, id=_id, target=target)
 
 
+@polling_function(
+    name="pan-os-platform-get-jobs",
+    interval=arg_to_number(demisto.args().get("interval_in_seconds", 30)),
+    timeout=arg_to_number(demisto.args().get("timeout_in_seconds", 3600)),
+    requires_polling_arg=True,
+)
+def get_jobs_command(args: dict):
+    """
+    Wrapper for pan-os-platform-get-jobs that adds native polling support.
+
+    When polling=true and a single id is supplied, keep polling until the
+    job reaches a terminal status (FIN) or the timeout is reached. Without
+    polling (or when no id is supplied), behaves like the original
+    non-polling command.
+
+    Note: while polling a specific job by id, the status/job_type filters are
+    ignored. Otherwise a still-running job (e.g. status=ACT) would be filtered
+    out when a terminal status like FIN is requested, causing polling to stop
+    prematurely.
+
+    Polling requires a single job "id" (polling can only track one job), so an
+    error is raised when polling=true without an id.
+    """
+    topology = get_topology()
+    job_id = args.get("id")
+    polling = argToBoolean(args.get("polling", "false"))
+
+    if polling and not job_id:
+        raise DemistoException("The 'id' argument is required when 'polling' is set to true.")
+
+    ignore_filters = polling and bool(job_id)
+
+    result = get_jobs(
+        topology,
+        device_filter_string=args.get("device_filter_string"),
+        status=None if ignore_filters else args.get("status"),
+        job_type=None if ignore_filters else args.get("job_type"),
+        id=job_id,
+        target=args.get("target"),
+    )
+    command_results = dataclasses_to_command_results(result, empty_result_message="No jobs returned")
+
+    # Polling only if a single job id was supplied. With an id, get_jobs is
+    # guaranteed to return a single ShowJobsAllResultData (or raise
+    # DemistoException if the job is not found on any device)
+    if not job_id or not isinstance(result, ShowJobsAllResultData):
+        return PollResult(response=command_results, continue_to_poll=False)
+
+    is_terminal = (result.status or "").upper() == "FIN"
+
+    return PollResult(
+        response=command_results,
+        continue_to_poll=not is_terminal,
+        args_for_next_run=args,
+        partial_result=CommandResults(
+            readable_output=f"Waiting for job ID {job_id} to reach a terminal state (current status: {result.status})...",
+        ),
+    )
+
+
 def download_software(
     topology: Topology,
     version: str,
@@ -12548,6 +12718,46 @@ def system_status(topology: Topology, target: str) -> CheckSystemStatus:
     return UniversalCommand.check_system_availability(topology, hostid=target)
 
 
+@polling_function(
+    name="pan-os-platform-get-system-status",
+    interval=arg_to_number(demisto.args().get("interval_in_seconds", 30)),
+    timeout=arg_to_number(demisto.args().get("timeout", 1200)),
+    requires_polling_arg=True,
+)
+def system_status_command(args: dict) -> PollResult:
+    """
+    Wraps `system_status` with polling support.
+
+    When `polling=true`, keeps polling until the target device reports operational mode
+    "normal" (i.e. `up=True`), or until the timeout is reached.
+
+    On every poll iteration the current `CheckSystemStatus` is written to context via the
+    `partial_result`. This guarantees that if the timeout is reached before the device
+    comes up, the war-room still shows the last known status (with `PANOS.SystemStatus.up`)
+    instead of only the generic "waiting" message, and no unhandled error is raised.
+    """
+    target = args.get("target")
+    if not target:
+        raise DemistoException("The 'target' argument is required.")
+
+    topology = get_topology()
+    status = system_status(topology, target=target)
+
+    is_up = bool(getattr(status, "up", False))
+
+    # Always include `PANOS.SystemStatus` in CommandResults, even on polling timeout.
+    command_result = dataclasses_to_command_results(status, empty_result_message="No system status.")
+    if not is_up:
+        command_result.readable_output = f"Waiting for device {target} to become available (current status: up={is_up})..."
+
+    return PollResult(
+        response=command_result,
+        continue_to_poll=not is_up,
+        args_for_next_run=args,
+        partial_result=command_result,
+    )
+
+
 def update_ha_state(topology: Topology, target: str, state: str) -> HighAvailabilityStateStatus:
     """
     Checks the status of the given device, checking whether it's up or down and the operational mode normal
@@ -12568,6 +12778,7 @@ def get_rule_hitcounts(
     rules: str = "all",
     unused_only: str = "false",
     no_new_hits_since: Optional[str] = None,
+    pre_post: Optional[str] = None,
 ):
     """
     Retrieves hit counts for policy rules from the specified firewall or device.
@@ -12579,6 +12790,8 @@ def get_rule_hitcounts(
     :param rules: Comma-separated list of rule names to check, or "all" for all rules.
     :param unused_only: Whether only rules with hitcount of 0 should be returned ("true" or "false")
     :param no_new_hits_since: Date string in format "YYYY/MM/DD HH:MM:SS" to filter rules with no hits since that time
+    :param pre_post: Panorama-only filter. When set to "pre-rulebase" or "post-rulebase", only Panorama-pushed rules at
+        that position are returned. Local firewall rules (not pushed from Panorama) are excluded when this filter is set.
 
     """
     no_new_hits_since_dt = None
@@ -12590,9 +12803,19 @@ def get_rule_hitcounts(
             demisto.debug(f"[get_rule_hitcounts] {message}")
             raise DemistoException(message)
 
+    pre_post_normalized = pre_post.replace("-", "_") if pre_post else None
+
     # Execute command, passing raw arguments to allow per-device XML construction.
     return FirewallCommand.get_hitcounts(
-        topology, rulebase, vsys, rules, no_new_hits_since_dt, device_filter_string, target, unused_only
+        topology,
+        rulebase,
+        vsys,
+        rules,
+        no_new_hits_since_dt,
+        device_filter_string,
+        target,
+        unused_only,
+        pre_post_normalized,
     )
 
 
@@ -12910,7 +13133,7 @@ def get_topology() -> Topology:
     port = arg_to_number(arg=params.get("port", "443"))
     parsed_url = urlparse(server_url)
     hostname = parsed_url.hostname
-    api_key = str(params.get("key")) or str((params.get("credentials") or {}).get("password", ""))  # type: ignore
+    api_key = (params.get("credentials") or {}).get("password") or params.get("key") or ""  # type: ignore
 
     return Topology.build_from_string(hostname, username="", password="", api_key=api_key, port=port)
 
@@ -16125,7 +16348,10 @@ def log_types_queries_to_dict(params: dict[str, str]) -> QueryMap:
         QueryMap: queries per log type dictionary
     """
     queries_dict = QueryMap()  # type: ignore[typeddict-item]
-    if log_types := params.get("log_types"):
+    # Code default: if no Log Types were selected (empty/None), treat as "All".
+    # This handles existing/ConnectUs instances that never persisted a log_types value,
+    # where a YML defaultvalue would not apply.
+    if log_types := (argToList(params.get("log_types")) or ["All"]):
         # if 'All' is chosen in Log Type (log_types) parameter then all query parameters are used, else only the chosen query parameters are used.
         active_log_type_queries = FETCH_INCIDENTS_LOG_TYPES if "All" in log_types else log_types
         queries_dict |= {  # type: ignore[assignment, typeddict-item]
@@ -16258,7 +16484,10 @@ def fetch_incidents(
 
 
 def test_fetch_incidents_parameters(fetch_params):
-    if log_types := fetch_params.get("log_types"):
+    # Code default: if no Log Types were selected (empty/None), treat as "All".
+    # This keeps existing/ConnectUs instances that never persisted a log_types value
+    # from failing the test module, where a YML defaultvalue would not apply.
+    if log_types := (argToList(fetch_params.get("log_types")) or ["All"]):
         # if 'All' is chosen in Log Type (log_types) parameter then all query parameters are used, else only the chosen query parameters are used.
         active_log_type_queries = FETCH_INCIDENTS_LOG_TYPES if "All" in log_types else log_types
         if "match_time" in fetch_params.get("correlation_query", ""):
@@ -16305,10 +16534,10 @@ def main():  # pragma: no cover
         # Fetch incidents
         elif command == "fetch-incidents":
             last_run: LastRun = demisto.getLastRun()  # type: ignore
-            first_fetch = params["first_fetch"]
-            configured_max_fetch = arg_to_number(params["max_fetch"])
+            first_fetch = params.get("first_fetch") or "24 hours"
+            configured_max_fetch = arg_to_number(params.get("max_fetch") or "100")
             queries = log_types_queries_to_dict(params)
-            fetch_max_attempts = arg_to_number(params["fetch_job_polling_max_num_attempts"])
+            fetch_max_attempts = arg_to_number(params.get("fetch_job_polling_max_num_attempts") or "10")
             max_fetch = cast(MaxFetch, dict.fromkeys(queries, configured_max_fetch))
 
             new_last_run, incident_entries = fetch_incidents(last_run, first_fetch, queries, max_fetch, fetch_max_attempts)  # type: ignore[arg-type]
@@ -16776,7 +17005,15 @@ def main():  # pragma: no cover
             )
         elif command == "pan-os-platform-get-system-info":
             topology = get_topology()
-            return_results(dataclasses_to_command_results(get_system_info(topology, **demisto.args())))
+            return_results(
+                dataclasses_to_command_results(
+                    get_system_info(
+                        topology,
+                        device_filter_string=args.get("device_filter_string"),
+                        target=args.get("target"),
+                    )
+                )
+            )
         elif command == "pan-os-platform-get-device-groups":
             topology = get_topology()
             return_results(
@@ -16820,10 +17057,7 @@ def main():  # pragma: no cover
                 )
             )
         elif command == "pan-os-platform-get-jobs":
-            topology = get_topology()
-            return_results(
-                dataclasses_to_command_results(get_jobs(topology, **demisto.args()), empty_result_message="No jobs returned")
-            )
+            return_results(get_jobs_command(demisto.args()))
         elif command == "pan-os-platform-download-software":
             topology = get_topology()
             return_results(
@@ -16848,12 +17082,7 @@ def main():  # pragma: no cover
                 )
             )
         elif command == "pan-os-platform-get-system-status":
-            topology = get_topology()
-            return_results(
-                dataclasses_to_command_results(
-                    system_status(topology, **demisto.args()), empty_result_message="No system status."
-                )
-            )
+            return_results(system_status_command(args))
         elif command == "pan-os-platform-update-ha-state":
             topology = get_topology()
             return_results(

@@ -12,6 +12,7 @@ urllib3.disable_warnings()
 """ CONSTANTS """
 
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # ISO8601 format with UTC, default in XSOAR
+DEFAULT_LOOK_BACK_MINUTES = 15  # keep in sync with the look_back defaultvalue in knowbe4Phisher.yml
 
 ALL_EVENTS_PAYLOAD = """query {{
   phisherMessages(all: false, page: 1, per: {}, query: {}) {{
@@ -277,6 +278,7 @@ FETCH_WITHOUT_EVENTS = """query {{
       }}
       pipelineStatus
       rawUrl
+      reportedAt
       reportedBy
       rules {{
         createdAt
@@ -330,6 +332,17 @@ class Client(BaseClient):
 
 
 """ HELPER FUNCTIONS """
+
+
+def resolve_look_back(raw_value: Any) -> int:
+    """Returns the look_back in minutes, using DEFAULT_LOOK_BACK_MINUTES when the value is empty, 0 or negative.
+
+    PhishER makes messages searchable asynchronously after reported_at; without overlap the cursor skips them.
+    """
+    look_back = arg_to_number(raw_value)
+    if look_back is None or look_back <= 0:
+        return DEFAULT_LOOK_BACK_MINUTES
+    return look_back
 
 
 def create_gql_request(readable_request: str) -> str:
@@ -403,10 +416,7 @@ def test_module(client: Client) -> str:
             client=client, last_run=demisto.getLastRun(), first_fetch_time=first_fetch_time, max_fetch=fetch_limit, look_back=0
         )
 
-        if incidents:
-            return "ok"
-        else:
-            return "no data in the system, but connection looks ok"
+        return "ok"
     except Exception as e:
         if "Unauthorized" in str(e):
             return "Authorization Error: make sure API Key was set correctly"
@@ -669,7 +679,8 @@ def fetch_incidents(
         look_back=look_back,
         date_format=DATE_FORMAT,
     )
-    query = f'" reported_at:{{{start_fetch_time} TO {end_fetch_time}}}"'
+    # inclusive start: a message reported exactly at the previous window's end second would otherwise be excluded by both windows
+    query = f'" reported_at:[{start_fetch_time} TO {end_fetch_time}}}"'
     incidents = []
     # create request
     payload_init = FETCH_WITHOUT_EVENTS.format(limit, query)
@@ -681,8 +692,11 @@ def fetch_incidents(
     for message in messages:
         events = message.get("events", {})
         creation_time = get_created_time(events)
-        # cursor field must stay in DATE_FORMAT for the SDK lookback helpers
-        message["created_at_cursor"] = creation_time if creation_time else start_fetch_time
+        # cursor uses reportedAt so it stays coherent with the reported_at Lucene query field —
+        # using createdAt (set after ingestion) caused a gap where reported_at < createdAt
+        # meant some messages fell behind the cursor start and were permanently missed
+        reported_at = message.get("reportedAt") or creation_time or start_fetch_time
+        message["created_at_cursor"] = reported_at
         message["created at"] = arg_to_datetime(creation_time).isoformat() if creation_time else start_fetch_time  # type: ignore
         message.pop("events", None)
 
@@ -726,7 +740,7 @@ def fetch_incidents_command(client: Client) -> None:
     """
     first_fetch_time = client.first_fetch_time
     fetch_limit = arg_to_number(client.max_fetch)
-    look_back = arg_to_number(demisto.params().get("look_back")) or 0
+    look_back = resolve_look_back(demisto.params().get("look_back"))
     last_run = demisto.getLastRun() or {}
     # migrate legacy lastRun shape {"last_fetch": <iso>} to SDK lookback shape
     if "time" not in last_run and last_run.get("last_fetch"):

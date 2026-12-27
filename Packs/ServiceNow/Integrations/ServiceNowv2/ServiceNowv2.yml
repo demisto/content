@@ -75,6 +75,9 @@ configuration:
   type: 8
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
 - defaultvalue: stateNOT IN6,7
   display: The query to use when fetching incidents
   name: sysparm_query
@@ -112,6 +115,9 @@ configuration:
   type: 13
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
 - display: Get incident attachments
   name: get_attachments
   type: 8
@@ -349,6 +355,9 @@ configuration:
   type: 19
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
 - defaultvalue: 0
   display: 'Advanced: Minutes to look back when fetching'
   additionalinfo: Use this parameter to determine how long backward to look in the search for incidents that were created before the last run time and did not match the query when they were created.
@@ -357,6 +366,30 @@ configuration:
   advanced: true
   required: false
   section: Collect
+- display: Interpret comments in a specific format
+  name: comment_format
+  section: Collect
+  defaultvalue: source
+  additionalinfo: The format of the ServiceNow comments. Default is Source, the format supplied by ServiceNow during the fetch as part of the comments data. This can be changed to a different format for all comments. Possible values are Source (default), Text, and HTML. Use HTML if an HTML editor is used within ServiceNow to add comments.
+  type: 15
+  required: false
+  options:
+  - text
+  - html
+  - source
+  hidden:
+  - marketplacev2
+  - platform
+- display: Mark attachment as note
+  name: mark_attachments_as_note
+  section: Collect
+  additionalinfo: Whether to mark file attachments from ServiceNow as notes.
+  defaultvalue: "false"
+  type: 8
+  hidden:
+  - marketplacev2
+  - platform
+  required: false
 description: Use The ServiceNow IT Service Management (ITSM) solution to modernize the way you manage and deliver services to your users.
 display: ServiceNow v2
 name: ServiceNow v2
@@ -1725,6 +1758,45 @@ script:
       description: state of task.
       type: Unknown
   - arguments:
+    - description: The source of the event.
+      defaultValue: Cortex
+      name: source
+    - description: The node where the event occurred.
+      name: node
+      required: true
+    - description: The type of the event.
+      name: type
+      required: true
+    - description: 'The time the event occurred. Accepts any parseable format (ISO 8601, epoch, YYYY-MM-DD HH:MM:SS). Normalized to UTC before sending to ServiceNow.'
+      name: time_of_event
+      required: true
+    - description: The resource on the node that triggered the event.
+      name: resource
+    - auto: PREDEFINED
+      description: The severity of the event.
+      name: severity
+      predefined:
+      - Clear
+      - Critical
+      - High
+      - Medium
+      - Low
+      - Info
+    - description: The description of the event.
+      name: description
+    - description: 'The additional key-value pairs to attach to the event, as a JSON string (e.g. {"key": "value"}).'
+      name: additional_info
+    - description: The unique key used to deduplicate events.
+      name: message_key
+    - auto: PREDEFINED
+      description: The resolution state of the event.
+      name: resolution_state
+      predefined:
+      - New
+      - Resolved
+    description: Creates an event in ServiceNow Event Management. Requires the evt_mgmt_integration role.
+    name: servicenow-create-event
+  - arguments:
     - auto: PREDEFINED
       defaultValue: 'GET'
       description: action to be performed on path.
@@ -1976,8 +2048,73 @@ script:
     - contextPath: ServiceNow.Ticket.CloseCode
       description: Ticket close code.
       type: string
-
-  dockerimage: demisto/auth-utils:1.0.0.7837600
+  - arguments:
+    - defaultValue: Cortex
+      description: The source of the event.
+      name: source
+      prettyname: Source
+      required: true
+    - description: The node where the event occurred.
+      name: node
+      prettyname: Node
+      required: true
+      prettypredefined:
+        Issue Name: ${issue.name}
+    - description: The type of the event.
+      name: type
+      prettyname: Type
+      required: true
+      prettypredefined:
+        Category: ${issue.categoryname}
+    - description: 'The time the event occurred. Accepts any parseable format (ISO 8601, epoch, YYYY-MM-DD HH:MM:SS). Normalized to UTC before sending to ServiceNow.'
+      name: time_of_event
+      prettyname: Time of Event
+      required: true
+      prettypredefined:
+        Created: ${issue.created}
+    - description: The resource on the node that triggered the event.
+      name: resource
+      prettyname: Resource
+      prettypredefined:
+        Issue ID: ${issue.id}
+    - auto: PREDEFINED
+      description: The severity of the event.
+      name: severity
+      prettyname: Severity
+      predefined:
+      - Clear
+      - Critical
+      - High
+      - Medium
+      - Low
+      - Info
+    - description: The description of the event.
+      name: description
+      prettyname: Description
+      prettypredefined:
+        Details: ${issue.details}
+    - description: The unique key used to deduplicate events.
+      name: message_key
+      prettyname: Message Key
+      prettypredefined:
+        Issue ID: ${issue.id}
+    - auto: PREDEFINED
+      description: The resolution state of the event.
+      name: resolution_state
+      prettyname: Resolution State
+      predefined:
+      - New
+      - Resolved
+    - description: 'The additional key-value pairs to attach to the event, as a JSON string (e.g. {"key": "value"}).'
+      name: additional_info
+      prettyname: Additional Info
+    description: Creates an event in ServiceNow Event Management. Requires the evt_mgmt_integration role.
+    name: servicenow-create-event-quick-action
+    prettyname: Create ServiceNow Event
+    hidden: true
+    quickaction: true
+    outputs: []
+  dockerimage: demisto/auth-utils:1.0.0.14665672
   isfetch: true
   ismappable: true
   isremotesyncin: true
@@ -1985,7 +2122,6 @@ script:
   script: ''
   subtype: python3
   type: python
-
 supportsquickactions: true
 fromversion: 5.0.0
 tests:

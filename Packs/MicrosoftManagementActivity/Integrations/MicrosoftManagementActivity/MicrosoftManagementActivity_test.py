@@ -822,3 +822,77 @@ def test_fetch_advance_window_empty_results(mock_content_records):
     assert next_timestamp == end_time
 
     assert next_dedup_ids == []
+
+
+def test_auth_reset(mocker):
+    """
+    Given:
+        - An instance configured with self-deployed auth flow.
+    When:
+        - Calling the ms-management-activity-auth-reset command.
+    Then:
+        - Ensure reset_auth() is called (the integration context is cleared).
+        - Ensure the access token is NOT fetched, since auth is being reset.
+    """
+    import demistomock as demisto
+    import MicrosoftManagementActivity
+    from MicrosoftManagementActivity import Client, main
+
+    mocked_params = {
+        "redirect_uri": "redirect_uri",
+        "auth_type": "Authorization Code",
+        "self_deployed": "True",
+        "refresh_token": "tenant_id",
+        "auth_id": "client_id",
+        "enc_key": "client_secret",
+    }
+    mocker.patch.object(demisto, "params", return_value=mocked_params)
+    mocker.patch.object(demisto, "command", return_value="ms-management-activity-auth-reset")
+    return_results_mock = mocker.patch.object(MicrosoftManagementActivity, "return_results")
+    reset_auth_mock = mocker.patch.object(MicrosoftManagementActivity, "reset_auth")
+    get_access_token_mock = mocker.patch.object(Client, "get_access_token_data")
+
+    main()
+
+    # auth-reset must reset the auth and must not attempt to fetch an access token
+    reset_auth_mock.assert_called_once()
+    get_access_token_mock.assert_not_called()
+    assert return_results_mock.called
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_auth_id",
+    [
+        ({"credentials_auth_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        ({"credentials_auth_id": {"password": "masked-id"}, "auth_id": "legacy-id"}, "masked-id"),
+        ({"auth_id": "legacy-id"}, "legacy-id"),
+    ],
+)
+def test_main_auth_id_precedence(mocker, id_params, expected_auth_id):
+    """
+    Given:
+        - Different combinations of the 'credentials_auth_id' credentials param (identifier and/or password)
+          and the legacy param(s).
+    When:
+        - main() is called with the test-module command.
+    Then:
+        - Client is instantiated with auth_and_token_url by precedence:
+          'credentials_auth_id.identifier' > 'credentials_auth_id.password' > 'auth_id'.
+    """
+    import demistomock as demisto
+    from MicrosoftManagementActivity import main
+
+    params = {"enc_key": "client_secret", **id_params}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_client_cls = mocker.patch("MicrosoftManagementActivity.Client")
+    mock_client_cls.return_value.get_access_token_data.return_value = ("token", {"tid": "tenant"})
+    mocker.patch("MicrosoftManagementActivity.test_module", return_value="ok")
+    mocker.patch("MicrosoftManagementActivity.return_results")
+
+    main()
+
+    assert mock_client_cls.call_args[1]["auth_and_token_url"] == expected_auth_id
