@@ -807,12 +807,25 @@ class TestAclDelete:
         called_url = session.request.call_args.args[1]
         assert called_url == f"{ACCESS_ACLS_ENDPOINT}/grp%2Fwith%2Fslash"
 
-    async def test_acl_delete_readable_output_message(self, mocker: MockerFixture):
-        """HR string is taken verbatim from design.md."""
+    async def test_acl_delete_readable_output_includes_job_id(self, mocker: MockerFixture):
+        """The deletion runs as an async job (HTTP 202), so HR reports the job ID and status."""
+        client = mock_client(mocker, DEFAULT_ACL_PARAMS)
+        body = {
+            "jobs": [{"jobId": 1000000000008, "status": "RUNNING"}],
+            "status": {"code": 202, "message": "The request was accepted for processing."},
+        }
+        _build_acl_session(mocker, body)
+        result = await acl_delete_command(client, {"user_group": "admin"})
+        assert result.readable_output == (
+            "Deletion of all ACL entries for user group 'admin' was submitted. Job ID: 1000000000008 (status: RUNNING)."
+        )
+
+    async def test_acl_delete_readable_output_without_job(self, mocker: MockerFixture):
+        """When the response carries no job, HR still reports the submission without a job ID."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
         _build_acl_session(mocker, {"jobs": [], "status": {"code": 200, "message": "ok"}})
         result = await acl_delete_command(client, {"user_group": "admin"})
-        assert result.readable_output == "All ACL from admin were deleted successfully"
+        assert result.readable_output == "Deletion of all ACL entries for user group 'admin' was submitted."
 
     async def test_acl_delete_returns_documented_jobs_body(self, mocker: MockerFixture):
         """raw_response carries the documented `{jobs:[...], status:{...}}` envelope."""
@@ -835,7 +848,9 @@ class TestAclDelete:
         _build_acl_session(mocker, documented_body)
         result = await acl_delete_command(client, {"user_group": "admin"})
         assert result.raw_response == documented_body
-        assert result.readable_output == "All ACL from admin were deleted successfully"
+        assert result.readable_output == (
+            "Deletion of all ACL entries for user group 'admin' was submitted. Job ID: 1000 (status: COMPLETED)."
+        )
 
     async def test_acl_delete_400_raises_invalid_request(self, mocker: MockerFixture):
         """400 from server is translated into 'Invalid Request' DemistoException."""
@@ -867,12 +882,18 @@ class TestAclEntryDelete:
         called_url = session.request.call_args.args[1]
         assert called_url == f"{ACCESS_ACLS_ENDPOINT}/g%2Fx/entry/e%2Fy"
 
-    async def test_acl_entry_delete_readable_output_message(self, mocker: MockerFixture):
-        """HR string is taken verbatim from design.md (note grammatical quirk: 'were deleted')."""
+    async def test_acl_entry_delete_readable_output_includes_job_id(self, mocker: MockerFixture):
+        """The deletion runs as an async job (HTTP 202), so HR reports the job ID and status."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
-        _build_acl_session(mocker, {"jobs": [], "status": {"code": 200, "message": "ok"}})
+        body = {
+            "jobs": [{"jobId": 1000000000007, "status": "RUNNING"}],
+            "status": {"code": 202, "message": "The request was accepted for processing."},
+        }
+        _build_acl_session(mocker, body)
         result = await acl_entry_delete_command(client, {"user_group": "admin", "entry_id": "42"})
-        assert result.readable_output == "ACL from 42 were deleted successfully"
+        assert result.readable_output == (
+            "Deletion of ACL entry 42 for user group 'admin' was submitted. Job ID: 1000000000007 (status: RUNNING)."
+        )
 
     async def test_acl_entry_delete_500_raises_http_error(self, mocker: MockerFixture):
         """500 falls through to the generic 'HTTP Error' branch."""

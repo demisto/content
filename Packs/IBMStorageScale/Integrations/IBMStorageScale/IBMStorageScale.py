@@ -861,17 +861,34 @@ async def filesystem_acl_get_command(client: Client, args: dict[str, Any]) -> Co
     )
 
 
+def _deletion_submitted_message(action: str, raw: dict[str, Any]) -> str:
+    """
+    Build the human-readable message for an ACL deletion request.
+
+    The DELETE endpoints run the deletion as an asynchronous job and respond with
+    ``{"jobs": [{"jobId": ..., "status": "RUNNING", ...}], "status": {...}}``, so the
+    deletion may still be in progress when the response arrives. Report the job ID and
+    its status rather than claiming the deletion already completed.
+    """
+    jobs = raw.get("jobs") if isinstance(raw, dict) else None
+    job = jobs[0] if isinstance(jobs, list) and jobs else {}
+    job_id = job.get("jobId")
+    if job_id is None:
+        return f"{action} was submitted."
+    return f"{action} was submitted. Job ID: {job_id} (status: {job.get('status', 'unknown')})."
+
+
 async def acl_delete_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """
     Handle the ``ibm-storage-scale-acl-delete`` command.
 
-    Deletes all ACL entries for ``user_group`` and returns a CommandResults whose
-    ``readable_output`` is a human-readable success message.
+    Submits the deletion of all ACL entries for ``user_group`` and returns a CommandResults
+    whose ``readable_output`` includes the ID of the deletion job.
     """
     user_group = args["user_group"]
     raw = await client.delete_acl(user_group=user_group)
     return CommandResults(
-        readable_output=f"All ACL from {user_group} were deleted successfully",
+        readable_output=_deletion_submitted_message(f"Deletion of all ACL entries for user group '{user_group}'", raw),
         raw_response=raw,
     )
 
@@ -880,14 +897,14 @@ async def acl_entry_delete_command(client: Client, args: dict[str, Any]) -> Comm
     """
     Handle the ``ibm-storage-scale-acl-entry-delete`` command.
 
-    Deletes a single ACL entry (identified by ``entry_id``) from ``user_group`` and returns a
-    CommandResults whose ``readable_output`` is a human-readable success message.
+    Submits the deletion of a single ACL entry (identified by ``entry_id``) from ``user_group``
+    and returns a CommandResults whose ``readable_output`` includes the ID of the deletion job.
     """
     user_group = args["user_group"]
     entry_id = args["entry_id"]
     raw = await client.delete_acl_entry(user_group=user_group, entry_id=entry_id)
     return CommandResults(
-        readable_output=f"ACL from {entry_id} were deleted successfully",
+        readable_output=_deletion_submitted_message(f"Deletion of ACL entry {entry_id} for user group '{user_group}'", raw),
         raw_response=raw,
     )
 
