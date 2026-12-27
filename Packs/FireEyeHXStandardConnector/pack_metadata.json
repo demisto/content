@@ -21,6 +21,7 @@
         "marketplacev2",
         "platform"
     ],
+    "managed": false,
     "managed:platform": true,
     "source:platform": "connectus"
 }
