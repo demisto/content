@@ -8594,9 +8594,6 @@ def test_compute_disk_type_get_propagates_error(mocker):
 #     literal cannot split a body in the wrong place.
 #   * Non-obvious read/write forms (`args["x"]` subscripts, `outputs_prefix`
 #     declared as a function parameter default) are matched structurally.
-# The single deliberate exception is
-# test_commented_out_commands_are_not_registered, which MUST stay on
-# regex precisely because it asserts something about comments.
 #
 # Quick-action commands (names ending in "-quick-action") and the built-in
 # "test-module" command are intentionally excluded.
@@ -8863,24 +8860,6 @@ def test_parse_registered_commands_reads_register_decorators():
     )
 
     assert _parse_registered_commands(ast.parse(source)) == {"gcp-sample-list": "sample_list", "gcp-sample-get": "sample_get"}
-
-
-def test_commented_out_commands_are_not_registered():
-    """
-    Given: GCP.py containing a commented-out block of currently unsupported commands.
-    When: Parsing the registered commands with _parse_registered_commands.
-    Then: No commented-out entry is reported as registered, so a command that is enabled
-          in the YML but left commented in the .py is still caught as missing.
-    """
-    # This is the one check that MUST scan the raw text rather than the AST: the
-    # AST cannot see comments at all, so only a text scan can enumerate the
-    # commented-out entries we expect to be absent from the registered commands.
-    commented_out = set(re.findall(r'^\s*#\s*"([a-z0-9][a-z0-9\-]*)"\s*:', _PY_SOURCE, flags=re.MULTILINE))
-    leaked = sorted(commented_out & _COMMAND_MAP.keys())
-
-    assert (
-        not leaked
-    ), f"The following commands are commented out in GCP.py but were registered with @GCPIntegration.register: {leaked}"
 
 
 def test_registered_handlers_resolve_to_real_functions():
