@@ -4,7 +4,8 @@ Verifies that PRs which add a new XSOAR-supported integration, or modify the
 before they can be merged. The check:
 
   1. Detects integration YML files touched by the PR whose owning pack is
-     XSOAR-supported (``"support": "xsoar"`` in ``pack_metadata.json``).
+     XSOAR-supported (``"support": "xsoar"`` or ``"preview"`` in
+     ``pack_metadata.json``).
   2. Flags the PR when such a file is newly added, or when the `configuration:`
      block of an existing one differs between the PR base and head. Renamed and
      copied files are compared against their pre-rename path, so a pure move
@@ -34,7 +35,7 @@ from github import Github
 from github.PullRequest import PullRequest
 from github.Repository import Repository
 
-from utils import timestamped_print
+from utils import timestamped_print, XSOAR_REVIEW_SUPPORT_LEVELS
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 print = timestamped_print  # noqa: A001 - intentional, matches existing scripts
@@ -154,7 +155,8 @@ def parse_yml(content: str, file_path: str) -> dict[str, Any] | None:
 
 def is_xsoar_supported_pack(pr: PullRequest, pack_name: str, support_cache: dict[str, bool]) -> bool:
     """
-    Return True if `pack_name`'s metadata declares ``"support": "xsoar"``.
+    Return True if `pack_name`'s metadata declares a support level reviewed at
+    the XSOAR level (see ``XSOAR_REVIEW_SUPPORT_LEVELS``).
 
     The metadata is read at the PR head SHA so that a pack newly added (or
     re-leveled) by this very PR is evaluated against its proposed state.
@@ -179,7 +181,7 @@ def is_xsoar_supported_pack(pr: PullRequest, pack_name: str, support_cache: dict
     else:
         try:
             metadata = json.loads(content)
-            supported = metadata.get("support") == XSOAR_SUPPORT
+            supported = metadata.get("support") in XSOAR_REVIEW_SUPPORT_LEVELS
         except (json.JSONDecodeError, AttributeError) as e:
             print(f"Warning: Failed to parse {metadata_path}: {e}; treating pack '{pack_name}' as XSOAR-supported to be safe.")
 
