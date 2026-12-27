@@ -895,6 +895,15 @@ class TestAclEntryDelete:
             "Deletion of ACL entry 42 for user group 'admin' was submitted. Job ID: 1000000000007 (status: RUNNING)."
         )
 
+    @pytest.mark.parametrize("entry_id", ["abc", "1.5x", ""])
+    async def test_acl_entry_delete_non_numeric_entry_id_raises(self, mocker: MockerFixture, entry_id: str):
+        """A non-numeric entry_id is rejected before any request is sent."""
+        client = mock_client(mocker, DEFAULT_ACL_PARAMS)
+        session = _build_acl_session(mocker, {"jobs": [], "status": {"code": 200, "message": "ok"}})
+        with pytest.raises(ValueError, match="entry_id"):
+            await acl_entry_delete_command(client, {"user_group": "admin", "entry_id": entry_id})
+        session.request.assert_not_called()
+
     async def test_acl_entry_delete_500_raises_http_error(self, mocker: MockerFixture):
         """500 falls through to the generic 'HTTP Error' branch."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)

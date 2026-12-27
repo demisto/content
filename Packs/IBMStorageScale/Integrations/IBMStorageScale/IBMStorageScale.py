@@ -901,8 +901,10 @@ async def acl_entry_delete_command(client: Client, args: dict[str, Any]) -> Comm
     and returns a CommandResults whose ``readable_output`` includes the ID of the deletion job.
     """
     user_group = args["user_group"]
-    entry_id = args["entry_id"]
-    raw = await client.delete_acl_entry(user_group=user_group, entry_id=entry_id)
+    # The API defines entryId as an integer; a non-numeric value would otherwise produce a
+    # misleading "The requested URL was not found" (HTTP 404) from the server.
+    entry_id = arg_to_number(args.get("entry_id"), arg_name="entry_id", required=True)
+    raw = await client.delete_acl_entry(user_group=user_group, entry_id=str(entry_id))
     return CommandResults(
         readable_output=_deletion_submitted_message(f"Deletion of ACL entry {entry_id} for user group '{user_group}'", raw),
         raw_response=raw,
