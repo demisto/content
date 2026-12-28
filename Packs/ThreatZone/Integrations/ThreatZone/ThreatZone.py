@@ -30,6 +30,7 @@ from threatzone import (
     YaraRulePendingError,
 )
 from threatzone import ThreatZone as ThreatZoneSDK
+from threatzone.types import ThreatLevel
 from threatzone.types.config import MetafieldOption
 
 INTEGRATION_NAME = "ThreatZone"
@@ -1087,7 +1088,7 @@ def threatzone_list_submissions(client: Client, args: dict[str, Any]) -> list[Co
     response = client.sdk.list_submissions(
         page=page,
         page_size=limit,
-        level=cast(Any, parse_csv_list_argument(args.get("level"))),
+        level=cast(list[ThreatLevel] | None, parse_csv_list_argument(args.get("level"))),
         type=args.get("type"),
         sha256=args.get("sha256"),
         search=args.get("filename"),
