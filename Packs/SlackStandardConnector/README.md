@@ -15,8 +15,8 @@ and SlackAsk replies would reach only one of them. Move over in this order:
 2. **Finish open SlackAsk tasks**: let pending SlackAsk questions be answered, or close them, on the
    legacy instance. Replies to questions sent by the legacy instance are not received by the new one.
 3. **Disable the legacy instances**: Slack v3, Slack IAM and Slack Event Collector.
-4. **Enable the connector capabilities**: Send messages, mirror investigations and manage channels;
-   Provision and manage users and groups (SCIM); Log Collection; Fetch Issues.
+4. **Enable the connector capabilities**: Messaging & Channel Mirroring;
+   User & Group Management; Log Collection; Fetch Issues.
 5. **Validate**: send a test message, check mirroring on an open investigation, and confirm new audit
    logs arrive in the `slack_slack_raw` dataset.
 
