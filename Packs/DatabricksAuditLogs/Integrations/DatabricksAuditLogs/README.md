@@ -26,13 +26,13 @@ Most audit events are available only in the region of their workspace, while acc
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Databricks Workspace URL | The workspace host, for example `https://dbc-xxxxx.cloud.databricks.com`. | True |
-| Personal Access Token | A personal access token with the `sql` scope (or with no scope restriction). Required when the instance is created from the integration settings. Leave empty when the instance is created from the Databricks connector, where the token is entered in the connection. | False |
+| Personal Access Token | The personal access token with the `sql` scope (or with no scope restriction). Required when you create the instance from the integration settings. Leave empty when you create the instance from the Databricks connector, where you enter the token in the connection. | False |
 | Warehouse ID | The ID of the SQL warehouse that runs the audit query. | True |
 | Trust any certificate (not secure) | | False |
 | Use system proxy settings | | False |
 | Fetch events | | False |
-| The maximum number of events per fetch | Upper bound on the number of rows read per fetch. Default: 10000. | False |
-| Collect account-level events | When cleared, account-level events (`workspace_id` 0) are excluded. Default: cleared. | False |
+| The maximum number of events per fetch | The upper bound on the number of rows read per fetch. Any remainder is collected on the following fetch. Default: 10000. | False |
+| Collect account-level events | Whether to collect account-level events (`workspace_id` 0), which are global. When you configure one instance per region, enable this on exactly one of them. Default: cleared. | False |
 | Events Fetch Interval | | False |
 
 ## How events are collected
@@ -55,7 +55,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### databricks-get-events
 
 ***
-Gets audit events from the `system.access.audit` table. This command is used for developing and debugging and should be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+Gets audit events from the `system.access.audit` table. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
 
 #### Base Command
 
@@ -65,14 +65,18 @@ Gets audit events from the `system.access.audit` table. This command is used for
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| should_push_events | Set this argument to true to create events, otherwise the command only displays them. Possible values are: true, false. Default is false. | Optional |
+| should_push_events | Whether to create events, otherwise the command only displays them. Possible values are: true, false. Default is false. | Optional |
 | limit | The maximum number of events to return. Default is 10. | Optional |
-| start_time | Return events from this time onward. Supports ISO 8601 (for example 2026-10-28T09:00:00Z) or a relative time (for example 1 hour, 2 days). Default is 16 minutes ago. | Optional |
-| end_time | Return events before this time. Supports ISO 8601 (for example 2026-10-28T10:00:00Z) or a relative time (for example 15 minutes). Default is 15 minutes ago, because Databricks writes audit events to the table late. | Optional |
+| start_time | The start time from which to return events. The command supports ISO 8601 (for example, 2026-10-28T09:00:00Z) or a relative time (for example, 1 hour, 2 days). The default start time is 16 minutes ago. | Optional |
+| end_time | The time before which to return events. The command supports ISO 8601 (for example, 2026-10-28T10:00:00Z) or a relative time (for example, 15 minutes). The default end time is 15 minutes ago, because Databricks writes audit events to the table late. | Optional |
 
 #### Context Output
 
 There is no context output for this command.
+
+#### Command example
+
+```!databricks-get-events limit=5 start_time="1 hour"```
 
 #### Human Readable Output
 

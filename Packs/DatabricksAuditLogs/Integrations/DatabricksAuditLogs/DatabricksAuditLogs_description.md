@@ -14,7 +14,7 @@ Collects Databricks audit events, including login events, from the `system.acces
    1. In your workspace, click your username in the upper-right corner and choose **Settings**.
    2. In the left menu, click **Developer**.
    3. Next to **Access tokens**, click **Manage**.
-   4. Create a new token: give it a description and a lifetime, then copy the value right away. You can't view it again later.
+   4. Create a new token: give it a description and a lifetime, then copy the value right away. You cannot view it again later.
 5. Give the user or service principal that owns the token:
    - The **CAN USE** permission on the warehouse, which allows it to run queries.
    - Unity Catalog permission to read `system.access.audit`.

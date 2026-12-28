@@ -7,6 +7,7 @@ import time
 import traceback
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 """ CONSTANTS """
 
@@ -204,6 +205,7 @@ def cancel_statement(client: Client, statement_id: str) -> None:
         client.cancel_sql_statement(statement_id)
         demisto.debug(f"Cancelled statement {statement_id}.")
     except Exception as e:  # Best effort - an orphaned statement expires on its own.
+        demisto.debug(traceback.format_exc())
         demisto.debug(f"Failed to cancel statement {statement_id}: {e}")
 
 
