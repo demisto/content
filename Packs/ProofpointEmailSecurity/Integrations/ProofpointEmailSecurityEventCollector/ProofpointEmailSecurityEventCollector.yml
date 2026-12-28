@@ -113,7 +113,7 @@ script:
       - "true"
       - "false"
       defaultValue: "false"
-  dockerimage: demisto/netutils:1.0.0.14169403
+  dockerimage: demisto/netutils:1.0.0.14788468
   longRunning: true
   isfetchevents: true
   subtype: python3

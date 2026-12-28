@@ -103,7 +103,7 @@ TICKETS_LIST_COMMAND_RESPONSE = {
 
 DEMISTO_DT_RESPONSE = [
     {
-        "id": 1,
+        "ID": 1,
         "title": "Corona Alert",
         "summary": "blah blah",
         "modified": "2020-04-12 02:55:51",

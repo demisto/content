@@ -1,7 +1,7 @@
-import random
-import socket
+import hmac
+import os
+import secrets
 import ssl
-import string
 import traceback
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from tempfile import NamedTemporaryFile
@@ -11,8 +11,27 @@ from CommonServerPython import *  # noqa: F401
 
 from CommonServerUserPython import *  # noqa
 
+TOKEN_BYTES = 32
+
+
+def secure_equals(provided: str | None, expected: str | None) -> bool:
+    """
+    Constant-time comparison of a secret received from a client with the expected secret.
+    Empty or missing values on either side never match.
+
+    Args:
+        provided (str | None): The value sent by the client.
+        expected (str | None): The value issued or configured on this side.
+    Returns:
+        bool: True only if both values are non-empty and equal.
+    """
+    if not provided or not expected:
+        return False
+    return hmac.compare_digest(str(provided).encode("utf-8"), str(expected).encode("utf-8"))
+
 
 class PingCastleHTTPServer(BaseHTTPRequestHandler):
+    # Empty until PingCastle logs in successfully. An empty token never authorizes a report.
     token = ""
     report = ""
 
@@ -59,12 +78,13 @@ class PingCastleHTTPServer(BaseHTTPRequestHandler):
         Args:
             request_json (dict): The JSON sent in the request.
         """
-        if self.headers.get("Authorization") is None:
+        provided_token = self.headers.get("Authorization")
+        if not provided_token:
             self._set_response(400, "text/html")
             self.wfile.write(b"missing token")
             return
 
-        if self.headers.get("Authorization") != self.token:
+        if not secure_equals(provided_token, PingCastleHTTPServer.token):
             self._set_response(401, "text/html")
             self.wfile.write(b"Invalid Token")
             return
@@ -107,16 +127,58 @@ class PingCastleHTTPServer(BaseHTTPRequestHandler):
         Args:
             request_json (dict): The JSON sent in the request.
         """
-        if request_json.get("apikey") is None:
+        provided_api_key = request_json.get("apikey")
+        if not provided_api_key:
             self._set_response(400, "text/html")
             self.wfile.write(b"missing api key")
             return
 
-        if request_json.get("apikey") == demisto.params().get("apikey"):
-            choices = string.ascii_uppercase + string.digits
-            PingCastleHTTPServer.token = "".join(random.choices(choices, k=10))
-            self._set_response(200, "text/html")
-            self.wfile.write(PingCastleHTTPServer.token.encode("utf-8"))
+        if not secure_equals(provided_api_key, demisto.params().get("apikey")):
+            self._set_response(401, "text/html")
+            self.wfile.write(b"Invalid API key")
+            return
+
+        PingCastleHTTPServer.token = secrets.token_hex(TOKEN_BYTES)
+        self._set_response(200, "text/html")
+        self.wfile.write(PingCastleHTTPServer.token.encode("utf-8"))
+
+
+def write_temp_file(content: str) -> str:
+    """
+    Write content to a named temporary file and return its path. The caller is responsible for deleting it.
+    """
+    with NamedTemporaryFile(mode="w", delete=False) as temp_file:
+        temp_file.write(content)
+        return temp_file.name
+
+
+def build_ssl_context(certificate: str, private_key: str) -> ssl.SSLContext:
+    """
+    Build a server-side TLS context (TLS 1.2 or later) from PEM certificate and private key strings.
+
+    Args:
+        certificate (str): The PEM encoded certificate.
+        private_key (str): The PEM encoded private key.
+    Returns:
+        ssl.SSLContext: The server TLS context.
+    """
+    certificate_path = write_temp_file(certificate)
+    private_key_path = write_temp_file(private_key)
+    try:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(certfile=certificate_path, keyfile=private_key_path)
+        return context
+    finally:
+        os.remove(certificate_path)
+        os.remove(private_key_path)
+
+
+def get_tls_params(params: dict) -> tuple[str, str]:
+    """
+    Return the certificate and private key parameters, as empty strings when not configured.
+    """
+    return params.get("certificate") or "", params.get("private_key") or ""
 
 
 def listen_for_reports(params):
@@ -125,34 +187,22 @@ def listen_for_reports(params):
     Args:
         params (dict): A dictionary of the arguments to the integration
     """
-    certificate = str(params.get("certificate"))
-    private_key = str(params.get("private_key"))
+    certificate, private_key = get_tls_params(params)
     port = int(params.get("longRunningPort"))
 
     while True:
+        listener = None
         try:
             listener = HTTPServer(("", port), PingCastleHTTPServer)
             if certificate and private_key:
-                certificate_file = NamedTemporaryFile(mode="w", delete=False)
-                certificate_path = certificate_file.name
-                certificate_file.write(certificate)
-                certificate_file.close()
-
-                private_key_file = NamedTemporaryFile(mode="w", delete=False)
-                private_key_path = private_key_file.name
-                private_key_file.write(private_key)
-                private_key_file.close()
-                listener.socket = ssl.wrap_socket(  # type: ignore[attr-defined]
-                    listener.socket,
-                    keyfile=private_key_path,
-                    certfile=certificate_path,
-                    server_side=True,
-                    ssl_version=ssl.PROTOCOL_TLSv1_2,
-                )
+                ssl_context = build_ssl_context(certificate, private_key)
+                listener.socket = ssl_context.wrap_socket(listener.socket, server_side=True)
 
             listener.serve_forever()
         except Exception:
             demisto.error(traceback.format_exc())
+            if listener:
+                listener.server_close()
             time.sleep(1)
 
 
@@ -175,42 +225,31 @@ def get_report_command(args: dict):
     return CommandResults(outputs_prefix="PingCastle.Report", outputs={"report": report}, raw_response=report)
 
 
-def test_module(params: dict):
+def test_module(params: dict) -> str:
     """
     Returning 'ok' indicates that the integration works like it is supposed to.
-    This test works by running the listening server to see if it will run.
+    When a certificate and private key are configured, this test verifies they can be loaded into a TLS context.
 
     Args:
         params (dict): The integration parameters
     Returns:
         'ok' if test passed, anything else will fail the test.
     """
+    certificate, private_key = get_tls_params(params)
+    if not certificate and not private_key:
+        return "ok"
+
+    if not (certificate and private_key):
+        return "Both a certificate and a private key are required for HTTPS."
 
     try:
-        certificate = str(params.get("certificate"))
-        private_key = str(params.get("private_key"))
-
-        certificate_file = NamedTemporaryFile(mode="w", delete=False)
-        certificate_path = certificate_file.name
-        certificate_file.write(certificate)
-        certificate_file.close()
-
-        private_key_file = NamedTemporaryFile(mode="w", delete=False)
-        private_key_path = private_key_file.name
-        private_key_file.write(private_key)
-        private_key_file.close()
-
-        s = socket.socket()
-        # pylint: disable=no-member
-        ssl.wrap_socket(  # type: ignore[attr-defined]
-            s, keyfile=private_key_path, certfile=certificate_path, server_side=True, ssl_version=ssl.PROTOCOL_TLSv1_2
-        )
-        # pylint: enable=no-member
+        build_ssl_context(certificate, private_key)
         return "ok"
 
     except ssl.SSLError as e:
         if e.reason == "KEY_VALUES_MISMATCH":
             return "Private and Public keys do not match"
+        return f"Failed to load the certificate and private key: {e!r}"
 
     except Exception as e:
         return f"Test failed with the following error: {e!r}"
@@ -226,9 +265,9 @@ def main() -> None:
     demisto.debug(f"Command being called is {demisto.command()}")
     try:
         if command == "test-module":
-            test_module(params)
+            return_results(test_module(params))
 
-        if command == "long-running-execution":
+        elif command == "long-running-execution":
             listen_for_reports(params)
 
         elif command == "pingcastle-get-report":

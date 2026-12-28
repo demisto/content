@@ -940,7 +940,7 @@ script:
   runonce: false
   script: "-"
   type: powershell
-  dockerimage: demisto/pwsh-exchangev3:1.0.0.13928755
+  dockerimage: demisto/pwsh-exchangev3:1.0.0.14539885
 fromversion: 6.0.0
 tests:
 - No Test

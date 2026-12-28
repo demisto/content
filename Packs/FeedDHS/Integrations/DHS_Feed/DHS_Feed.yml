@@ -159,7 +159,7 @@ script:
     - contextPath: DHS.tlp
       description: The traffic light protocol.
       type: string
-  dockerimage: demisto/xml-feed:1.0.0.10133006
+  dockerimage: demisto/xml-feed:1.0.0.14846051
   feed: true
   runonce: false
   script: '-'

@@ -1829,12 +1829,8 @@ def get_file_context(entry_id: str) -> dict:
     Returns:
         File object contains Name, Hashes and more information
     """
-    context = demisto.dt(demisto.context(), f'File(val.EntryID === "{entry_id}")')
-    if not context:
-        return {}
-    if isinstance(context, list):
-        return context[0]
-    return context
+    context_files = argToList((demisto.context() or {}).get("File"))
+    return next((file for file in context_files if isinstance(file, dict) and file.get("EntryID") == entry_id), {})
 
 
 def validate_cve_values(cve_ids: list[str]) -> tuple[list[str], list[str]]:

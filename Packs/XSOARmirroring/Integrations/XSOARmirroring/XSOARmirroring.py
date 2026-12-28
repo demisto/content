@@ -178,17 +178,17 @@ class Client(BaseClient):
             path_res = demisto.getFilePath(entry.get("id"))
             full_file_name = path_res.get("name")
 
+            # The tags are sent in the upload form so the remote file entry is created with them.
+            # Setting them afterwards through /entry/tags does not persist on a just-uploaded file entry in XSOAR 8.
+            upload_form = {"tags": ",".join(entry_tags)} if entry_tags else None
             with open(path_res.get("path"), "rb") as file_to_send:
-                upload_response = self._http_request(
+                self._http_request(
                     method="POST",
                     url_suffix=f"/entry/upload/{incident_id}",
                     headers=self._get_multipart_headers(),
                     files={"file": (full_file_name, file_to_send, "application/octet-stream")},
+                    data=upload_form,
                 )
-            # The upload response is the remote investigation, holding the newly created file entry.
-            uploaded_entries = upload_response.get("entries") if isinstance(upload_response, dict) else None
-            uploaded_entry_id = uploaded_entries[-1].get("id") if uploaded_entries else None
-            self.set_entry_tags(incident_id, uploaded_entry_id, entry_tags)
 
         if not entry.get("note", False):
             demisto.debug(f'the entry has inv_id {incident_id}\nformat {entry.get("format")}\n contents {entry.get("contents")}')

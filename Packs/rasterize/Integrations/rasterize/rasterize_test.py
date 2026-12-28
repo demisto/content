@@ -1456,6 +1456,7 @@ def test_chrome_manager_one_port_use_same_port(mocker):
     mocker.patch.object(demisto, "params", return_value=params)
     mocker.patch.object(rasterize, "read_json_file", return_value=mock_file_content)
 
+    mocker.patch.object(rasterize, "get_chrome_processes", return_value=["123 google-chrome --remote-debugging-port=2222"])
     mocker.patch.object(rasterize, "get_chrome_browser", return_value="browser_object")
 
     browser, chrome_port = chrome_manager_one_port()
@@ -1999,6 +2000,97 @@ def test_get_container_available_memory_bytes_unreadable(mocker):
 # endregion
 
 
+# region Chrome count settings tests
+
+
+@pytest.mark.parametrize(
+    "params, env, expected_chromes, expected_tabs",
+    [
+        ({"max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {"MAX_CHROME_TABS_COUNT": "7"}, 3, 2),  # params win
+        ({}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 5, 7),  # env vars when params are missing
+        ({"max_chromes_count": "", "max_chrome_tabs_count": "0"}, {}, 64, 10),  # defaults for empty / zero
+        ({"max_chromes_count": "abc", "max_chrome_tabs_count": "abc"}, {}, 64, 10),  # invalid values do not crash
+        # Lightweight mode always enforces one Chrome and one tab, whatever the settings say.
+        ({"lightweight": "true", "max_chromes_count": "3", "max_chrome_tabs_count": "2"}, {}, 1, 1),
+        ({"lightweight": "true"}, {"MAX_CHROMES_COUNT": "5", "MAX_CHROME_TABS_COUNT": "7"}, 1, 1),
+    ],
+)
+def test_chrome_count_settings(mocker, monkeypatch, params, env, expected_chromes, expected_tabs):
+    """
+    Given: Different combinations of instance parameters, environment variables and lightweight mode.
+    When: The rasterize module is loaded (the settings are read at import time).
+    Then: The parameters take precedence over the env vars, invalid values fall back to the defaults,
+          and lightweight mode always enforces one Chrome instance and one tab.
+    """
+    import importlib
+
+    monkeypatch.delenv("MAX_CHROMES_COUNT", raising=False)
+    monkeypatch.delenv("MAX_CHROME_TABS_COUNT", raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    mocker.patch.object(demisto, "params", return_value=params)
+    try:
+        importlib.reload(rasterize)
+        assert expected_chromes == rasterize.MAX_CHROMES_COUNT
+        assert expected_tabs == rasterize.MAX_CHROME_TABS_COUNT
+    finally:
+        # Restore the module state (default params, no env vars) for the other tests.
+        mocker.stopall()
+        monkeypatch.undo()
+        importlib.reload(rasterize)
+
+
+# endregion
+
+
+# region full-screen scale tests
+
+
+def test_compute_full_screen_capture_scale_small_page():
+    """
+    Given: A page within all full-screen limits.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned unchanged.
+    """
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 1) == 1
+    assert rasterize.compute_full_screen_capture_scale(600, 800, 0.75) == 0.75
+
+
+@pytest.mark.parametrize(
+    "width, height",
+    [
+        (15461, 6874),  # 106 Mpx page that was OOM-killed on a 1 GiB Worker (XSUP-82427)
+        (11546, 5236),  # 60 Mpx
+        (5797, 7828),  # 45 Mpx, within the 8000px sides but above the pixel budget
+        (1200, 30000),  # very long page, above the height limit
+    ],
+)
+def test_compute_full_screen_capture_scale_large_page(width, height):
+    """
+    Given: A full-screen page above the side limits or the pixel budget.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The scale is reduced so the captured image is within 8000px per side and MAX_FULLSCREEN_PIXELS.
+    """
+    scale = rasterize.compute_full_screen_capture_scale(width, height, 1)
+
+    assert scale < 1
+    assert width * scale <= rasterize.MAX_FULLSCREEN_WIDTH + 1
+    assert height * scale <= rasterize.MAX_FULLSCREEN_HEIGHT + 1
+    assert (width * scale) * (height * scale) <= rasterize.MAX_FULLSCREEN_PIXELS * 1.001
+
+
+def test_compute_full_screen_capture_scale_empty_page():
+    """
+    Given: A page that reports a zero content size.
+    When: Calling compute_full_screen_capture_scale.
+    Then: The base scale is returned without dividing by zero.
+    """
+    assert rasterize.compute_full_screen_capture_scale(0, 0, 1) == 1
+
+
+# endregion
+
+
 # region CDP / freeze tests
 
 
@@ -2368,6 +2460,7 @@ def test_chrome_manager_one_port_stale_record_starts_new_chrome(mocker):
     mocker.patch.object(demisto, "callingContext", {"context": {"IntegrationInstanceID": instance_id}})
     mocker.patch.object(demisto, "params", return_value={"chrome_options": chrome_options})
     mocker.patch.object(rasterize, "read_json_file", return_value=stale_record)
+    mocker.patch.object(rasterize, "get_chrome_processes", return_value=["123 google-chrome --remote-debugging-port=9301"])
     mocker.patch.object(rasterize, "get_chrome_browser", return_value=None)
     terminate_chrome_mocker = mocker.patch.object(rasterize, "terminate_chrome", return_value=None)
     generate_new_chrome_instance_mocker = mocker.patch.object(
@@ -2429,3 +2522,257 @@ def test_perform_rasterize_chrome_crashed_still_terminates_chrome(mocker, tmp_pa
 
     terminate_chrome_mocker.assert_called_once_with(chrome_port="9301")
     assert results == []
+
+
+# region XSUP-83919 - Chrome port collision between containers that share the host network
+
+
+def test_get_rasterize_state_dir_falls_back_to_temp_dir_when_not_writable(mocker: MockerFixture):
+    """
+    Given   /var is not writable (the container runs as a non-root user, e.g. `podman run --user 986:4000`).
+    When    Choosing the directory for the Chrome bookkeeping files.
+    Then    The system temp directory is used, so the instances file and the lock file can be written.
+    """
+    mocker.patch.object(rasterize.os, "access", return_value=False)
+
+    assert rasterize.get_rasterize_state_dir("/var") == rasterize.tempfile.gettempdir()
+
+
+def test_get_rasterize_state_dir_keeps_writable_preferred_dir(tmp_path):
+    """
+    Given   A writable preferred directory.
+    When    Choosing the directory for the Chrome bookkeeping files.
+    Then    The preferred directory is kept.
+    """
+    assert rasterize.get_rasterize_state_dir(str(tmp_path)) == str(tmp_path)
+
+
+def test_is_port_in_use():
+    """
+    Given   A port with a listening socket, and the same port after the socket is closed.
+    When    Checking if the port is in use.
+    Then    True while something listens on it, False afterwards.
+    """
+    import socket as socket_module
+
+    with socket_module.socket(socket_module.AF_INET, socket_module.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        assert rasterize.is_port_in_use(port)
+
+    assert not rasterize.is_port_in_use(port)
+
+
+def test_generate_chrome_port_skips_port_used_outside_the_container(mocker: MockerFixture):
+    """
+    Given   No Chrome of this container runs on port 9301, but another container on the host network listens on it.
+    When    Generating a Chrome port.
+    Then    Port 9301 is skipped and the next free port is returned.
+    """
+    mocker.patch.object(rasterize, "FIRST_CHROME_PORT", 9301)
+    mocker.patch.object(rasterize, "MAX_CHROMES_COUNT", 3)
+    mocker.patch.object(rasterize.random, "shuffle")
+    mocker.patch.object(rasterize, "get_chrome_processes", return_value=[])
+    mocker.patch.object(rasterize, "is_port_in_use", side_effect=lambda port: port == 9301)
+
+    assert rasterize.generate_chrome_port() == "9302"
+
+
+def _patch_ownership_env(mocker: MockerFixture, tmp_path, chrome_log: str, connected_browser_id: str = "OURS"):
+    """Patches the clock, the Chrome log and pychrome so the port answers immediately with `connected_browser_id`."""
+    clock = _FakeClock()
+    mocker.patch.object(rasterize.time, "monotonic", side_effect=clock.monotonic)
+    mocker.patch.object(rasterize.time, "sleep", side_effect=clock.sleep)
+    log_path = tmp_path / "chrome_headless.log"
+    log_path.write_text("old line from an earlier Chrome: Cannot start http server for devtools.\n")
+    log_offset = log_path.stat().st_size
+    with open(log_path, "a") as log_file:
+        log_file.write(chrome_log)
+    mocker.patch.object(rasterize, "CHROME_LOG_FILE_PATH", str(log_path))
+
+    browser = MagicMock()
+    browser.list_tab.return_value = []
+    browser.version.return_value = {"webSocketDebuggerUrl": f"ws://127.0.0.1:9342/devtools/browser/{connected_browser_id}"}
+    mocker.patch("pychrome.Browser", return_value=browser)
+    process = MagicMock(pid=1705)
+    process.poll.return_value = None
+    return clock, browser, process, log_offset
+
+
+def test_wait_for_started_chrome_rejects_chrome_that_could_not_bind_its_port(mocker: MockerFixture, tmp_path):
+    """
+    Given   A launched Chrome that could not bind its DevTools port because a Chrome of another container already
+            listens on it, so the port answers right away (XSUP-83919: "Connected ... after 0.0s").
+    When    Waiting for the launched Chrome to start.
+    Then    ChromePortTakenError is raised instead of returning the other container's Chrome. Only log lines written
+            after the launch are considered.
+    """
+    _, _, process, log_offset = _patch_ownership_env(
+        mocker, tmp_path, "[1705:1705:ERROR:devtools_http_handler.cc] Cannot start http server for devtools.\n"
+    )
+
+    with pytest.raises(rasterize.ChromePortTakenError):
+        rasterize.wait_for_started_chrome("9342", process, log_offset=log_offset)
+
+
+def test_wait_for_started_chrome_rejects_other_browser_on_the_port(mocker: MockerFixture, tmp_path):
+    """
+    Given   The launched Chrome logged its DevTools browser id, but the browser answering on the port has another id.
+    When    Waiting for the launched Chrome to start.
+    Then    ChromePortTakenError is raised.
+    """
+    _, _, process, log_offset = _patch_ownership_env(
+        mocker,
+        tmp_path,
+        "DevTools listening on ws://127.0.0.1:9342/devtools/browser/OURS\n",
+        connected_browser_id="OTHER",
+    )
+
+    with pytest.raises(rasterize.ChromePortTakenError):
+        rasterize.wait_for_started_chrome("9342", process, log_offset=log_offset)
+
+
+def test_wait_for_started_chrome_accepts_own_browser(mocker: MockerFixture, tmp_path):
+    """
+    Given   The launched Chrome logged its DevTools browser id, and the browser answering on the port has that id.
+    When    Waiting for the launched Chrome to start.
+    Then    The connected browser is returned.
+    """
+    _, browser, process, log_offset = _patch_ownership_env(
+        mocker, tmp_path, "DevTools listening on ws://127.0.0.1:9342/devtools/browser/OURS\n"
+    )
+
+    assert rasterize.wait_for_started_chrome("9342", process, log_offset=log_offset) is browser
+
+
+def test_wait_for_started_chrome_accepts_browser_when_log_has_no_devtools_line(mocker: MockerFixture, tmp_path):
+    """
+    Given   The Chrome log has no DevTools line for the port (for example the log cannot be written).
+    When    Waiting for the launched Chrome to start.
+    Then    The connected browser is returned after the grace period, as before this check existed.
+    """
+    clock, browser, process, log_offset = _patch_ownership_env(mocker, tmp_path, "")
+
+    assert rasterize.wait_for_started_chrome("9342", process, log_offset=log_offset) is browser
+    assert rasterize.CHROME_OWNERSHIP_GRACE_SECONDS <= clock.now <= rasterize.CHROME_OWNERSHIP_GRACE_SECONDS + 1
+
+
+def test_start_chrome_headless_kills_chrome_whose_port_is_taken(mocker: MockerFixture):
+    """
+    Given   A launched Chrome whose DevTools port is served by another Chrome.
+    When    Starting Chrome headless.
+    Then    The launched Chrome is killed, nothing is registered, and ChromePortTakenError is raised so another port
+            can be tried. The default Chrome options are not modified.
+    """
+    default_options = list(rasterize.CHROME_OPTIONS)
+    process = MagicMock(pid=4, returncode=None)
+    mocker.patch("subprocess.Popen", return_value=process)
+    mocker.patch("builtins.open", mocker.mock_open())
+    mocker.patch.object(rasterize, "wait_for_started_chrome", side_effect=rasterize.ChromePortTakenError("taken"))
+    add_instance = mocker.patch.object(rasterize, "add_new_chrome_instance")
+
+    with pytest.raises(rasterize.ChromePortTakenError):
+        rasterize.start_chrome_headless("9301", "instance_id", "None")
+
+    process.kill.assert_called_once()
+    add_instance.assert_not_called()
+    assert default_options == rasterize.CHROME_OPTIONS
+
+
+def test_generate_new_chrome_instance_retries_on_another_port_when_port_is_taken(mocker: MockerFixture):
+    """
+    Given   The first chosen port is taken by another container's Chrome between the check and the launch.
+    When    Generating a new Chrome instance.
+    Then    Chrome is started on another port.
+    """
+    mocker.patch.object(rasterize, "generate_chrome_port", side_effect=["9301", "9302"])
+    start_chrome = mocker.patch.object(
+        rasterize, "start_chrome_headless", side_effect=[rasterize.ChromePortTakenError("taken"), ("browser", "9302")]
+    )
+
+    assert rasterize.generate_new_chrome_instance("instance_id", "None") == ("browser", "9302")
+    assert start_chrome.call_count == 2
+
+
+def test_generate_new_chrome_instance_gives_up_after_max_attempts(mocker: MockerFixture):
+    """
+    Given   Every chosen port is taken by another container's Chrome.
+    When    Generating a new Chrome instance.
+    Then    It stops after CHROME_START_ATTEMPTS attempts and returns (None, None).
+    """
+    mocker.patch.object(rasterize, "generate_chrome_port", return_value="9301")
+    start_chrome = mocker.patch.object(rasterize, "start_chrome_headless", side_effect=rasterize.ChromePortTakenError("taken"))
+    mocker.patch.object(demisto, "error")
+
+    assert rasterize.generate_new_chrome_instance("instance_id", "None") == (None, None)
+    assert start_chrome.call_count == rasterize.CHROME_START_ATTEMPTS
+
+
+@pytest.mark.parametrize("rasterize_output", [[], None])
+def test_rasterize_email_command_reports_render_failure_instead_of_index_error(mocker: MockerFixture, rasterize_output):
+    """
+    Given   perform_rasterize could not render the email and returned no result (it reports the reason in its own entry).
+    When    Running rasterize-email.
+    Then    The command fails with a clear message, not "list index out of range" (XSUP-83919).
+    """
+    mocker.patch.object(demisto, "args", return_value={"htmlBody": "<p>Test Email</p>", "type": "png"})
+    mocker.patch.object(rasterize, "perform_rasterize", return_value=rasterize_output)
+    mocker.patch.object(demisto, "error")
+    return_error_mock = mocker.patch(RETURN_ERROR_TARGET, side_effect=SystemExit)
+
+    with pytest.raises(SystemExit):
+        rasterize.rasterize_email_command()
+
+    error_message = return_error_mock.call_args[0][0]
+    assert "list index out of range" not in error_message
+    assert error_message == "Failed to rasterize email: The page could not be rendered. See the previous entry for the reason."
+
+
+def test_perform_rasterize_releases_lock_when_starting_chrome_raises(mocker: MockerFixture, tmp_path):
+    """
+    Given   Starting Chrome raises (for example the Chrome binary cannot be executed).
+    When    Running perform_rasterize.
+    Then    The rasterize lock is released, so later executions do not wait for the lock timeout.
+    """
+    import fcntl as fcntl_module
+
+    lock_path = tmp_path / "rasterize.lock"
+    mocker.patch.object(rasterize, "RASTERIZE_LOCK_FILE_PATH", str(lock_path))
+    mocker.patch.object(rasterize, "chrome_manager_one_port", side_effect=FileNotFoundError("google-chrome"))
+
+    with pytest.raises(FileNotFoundError):
+        rasterize.perform_rasterize(path="https://www.example.com")
+
+    lock_fd = os.open(lock_path, os.O_RDWR)
+    try:
+        fcntl_module.flock(lock_fd, fcntl_module.LOCK_EX | fcntl_module.LOCK_NB)  # raises BlockingIOError if still held
+    finally:
+        os.close(lock_fd)
+
+
+def test_chrome_manager_one_port_does_not_reuse_port_without_own_chrome(mocker: MockerFixture):
+    """
+    Given   The instances file points to port 9301, but no Chrome of this container runs on it anymore (it died), and
+            the port may now be served by another container's Chrome on the shared host network.
+    When    Executing chrome_manager_one_port.
+    Then    It does not connect to the port. The stale record is dropped and a new Chrome is started.
+    """
+    instance_id = "44444444-4444-4444-4444-444444444444"
+    chrome_options = "None"
+    saved_record = {"9301": {"instance_id": instance_id, "chrome_options": chrome_options, "rasterization_count": 3}}
+
+    mocker.patch.object(demisto, "callingContext", {"context": {"IntegrationInstanceID": instance_id}})
+    mocker.patch.object(demisto, "params", return_value={})
+    mocker.patch.object(rasterize, "read_json_file", return_value=saved_record)
+    mocker.patch.object(rasterize, "get_chrome_processes", return_value=[])
+    get_chrome_browser_mocker = mocker.patch.object(rasterize, "get_chrome_browser", return_value="foreign_browser")
+    terminate_chrome_mocker = mocker.patch.object(rasterize, "terminate_chrome", return_value=None)
+    mocker.patch.object(rasterize, "generate_new_chrome_instance", return_value=("new_browser", "9305"))
+
+    assert rasterize.chrome_manager_one_port() == ("new_browser", "9305")
+    get_chrome_browser_mocker.assert_not_called()
+    terminate_chrome_mocker.assert_called_once_with(chrome_port="9301")
+
+
+# endregion

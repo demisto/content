@@ -9,6 +9,8 @@ from VirusTotalV3 import (
     encode_to_base64,
     encode_url_to_base64,
     epoch_to_timestamp,
+    get_file_context,
+    get_md5_by_entry_id,
     get_whois,
     get_working_id,
     raise_if_hash_not_valid,
@@ -860,3 +862,111 @@ def test_not_found_file_sandbox_report_command(mocker, requests_mock):
 
     assert results[0].execution_metrics is None
     assert results[0].readable_output == f'File "{sha256}" was not found in VirusTotal.'
+
+
+SPECIAL_CHARACTERS_ENTRY_IDS = ['1@1") || (val.EntryID == "2@2', '") || true || ("', "1@1' == '1@1", "(1@1)"]
+FILE_CONTEXT = {
+    "File": [
+        {"EntryID": "1@1", "MD5": "md5_1", "Name": "first.txt"},
+        {"EntryID": "2@2", "MD5": "md5_2", "Name": "second.txt"},
+    ]
+}
+
+
+def test_get_file_context_matching_entry_id(mocker):
+    """
+    Given:
+        - Context with several File entries.
+    When:
+        - Calling get_file_context with the entry ID of one of them.
+    Then:
+        - Make sure only the matching File entry is returned.
+    """
+    mocker.patch.object(demisto, "context", return_value=FILE_CONTEXT)
+    assert get_file_context("2@2") == FILE_CONTEXT["File"][1]
+
+
+def test_get_file_context_single_file_dict(mocker):
+    """
+    Given:
+        - Context where File is a single dict and not a list.
+    When:
+        - Calling get_file_context with its entry ID.
+    Then:
+        - Make sure the File entry is returned.
+    """
+    file_entry = {"EntryID": "1@1", "MD5": "md5_1"}
+    mocker.patch.object(demisto, "context", return_value={"File": file_entry})
+    assert get_file_context("1@1") == file_entry
+
+
+@pytest.mark.parametrize("entry_id", SPECIAL_CHARACTERS_ENTRY_IDS)
+def test_get_file_context_special_characters(mocker, entry_id):
+    """
+    Given:
+        - Context with File entries.
+        - An entry ID that contains quotes, parentheses or operators.
+    When:
+        - Calling get_file_context.
+    Then:
+        - Make sure no other File entry is returned.
+    """
+    mocker.patch.object(demisto, "context", return_value=FILE_CONTEXT)
+    assert get_file_context(entry_id) == {}
+
+
+@pytest.mark.parametrize("context", [{}, None, {"File": []}, FILE_CONTEXT])
+def test_get_file_context_no_match(mocker, context):
+    """
+    Given:
+        - Context without File entries, or without a File entry with the requested entry ID.
+    When:
+        - Calling get_file_context.
+    Then:
+        - Make sure an empty dict is returned.
+    """
+    mocker.patch.object(demisto, "context", return_value=context)
+    assert get_file_context("3@3") == {}
+
+
+def test_get_md5_by_entry_id_matching_entry_id(mocker):
+    """
+    Given:
+        - Context with several File entries.
+    When:
+        - Calling get_md5_by_entry_id with the entry ID of one of them.
+    Then:
+        - Make sure the MD5 of the matching File entry is returned.
+    """
+    mocker.patch.object(demisto, "context", return_value=FILE_CONTEXT)
+    assert get_md5_by_entry_id("2@2") == "md5_2"
+
+
+@pytest.mark.parametrize("entry_id", SPECIAL_CHARACTERS_ENTRY_IDS + ["3@3"])
+def test_get_md5_by_entry_id_special_characters_or_no_match(mocker, entry_id):
+    """
+    Given:
+        - Context with File entries.
+        - An entry ID that contains quotes, parentheses or operators, or that does not exist.
+    When:
+        - Calling get_md5_by_entry_id.
+    Then:
+        - Make sure an error is raised and no other MD5 is returned.
+    """
+    mocker.patch.object(demisto, "context", return_value=FILE_CONTEXT)
+    with pytest.raises(DemistoException, match="Could not find MD5"):
+        get_md5_by_entry_id(entry_id)
+
+
+def test_get_md5_by_entry_id_missing_context(mocker):
+    """
+    Given:
+        - Empty context.
+    When:
+        - Calling get_md5_by_entry_id.
+    Then:
+        - Make sure an error is raised.
+    """
+    mocker.patch.object(demisto, "context", return_value={})
+    with pytest.raises(DemistoException, match="Could not find MD5"):
+        get_md5_by_entry_id("1@1")

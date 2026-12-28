@@ -35,4 +35,4 @@ timeout: 960ns
 tests:
 - No test
 fromversion: 5.0.0
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175

@@ -1,0 +1,33 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmasset",
+    "closeForm": true,
+    "content": true,
+    "description": "The affected asset of an issue or leak, or the asset value itself on an asset incident (domain, IP, IP range, certificate hash, URL).",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmasset",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Asset",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}
