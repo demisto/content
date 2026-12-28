@@ -32,7 +32,9 @@
         "cloud",
         "cloud_posture",
         "cloud_runtime_security",
+        "data_security",
         "edr",
+        "identity_threat",
         "xsiam"
     ]
 }

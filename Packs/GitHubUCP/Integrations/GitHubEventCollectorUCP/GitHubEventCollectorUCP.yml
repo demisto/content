@@ -89,6 +89,9 @@ marketplaces:
 - platform
 supportedModules:
 - xsiam
+- cloud_runtime_security
+- data_security
+- identity_threat
 fromversion: 6.10.0
 tests:
 - No tests

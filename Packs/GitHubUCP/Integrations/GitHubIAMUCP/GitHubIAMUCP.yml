@@ -256,4 +256,11 @@ script:
   type: python
 tests:
 - Github IAM - Test Playbook
+supportedModules:
+- agentix
+- cloud
+- cloud_posture
+- cloud_runtime_security
+- edr
+- xsiam
 fromversion: 6.0.0

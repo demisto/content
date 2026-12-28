@@ -70,6 +70,13 @@ script:
   subtype: python3
   dockerimage: demisto/github:1.0.0.TBD
   mcp: true
+supportedModules:
+- agentix
+- cloud
+- cloud_posture
+- cloud_runtime_security
+- edr
+- xsiam
 fromversion: 8.13.0
 tests:
 - No tests (auto formatted)
