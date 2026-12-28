@@ -16,9 +16,9 @@
 !broker-tenant-applet-deactivate device_ids=ABC-123 applet_name=syslog save_config=false
 !broker-tenant-wef-certificate-download device_ids=ABC-123 password="Example-Pfx-Passw0rd!"
 !broker-tenant-network-mapper-scan-run device_ids=ABC-123
-!broker-tenant-vm-backup device_id=ABC-123
-!broker-tenant-vm-restore backup_entry_id=12348@abc device_id=ABC-456 restore_scope=both
-!broker-tenant-applet-replicate source_device_name=broker-eu-01 target_device_names="broker-eu-02,broker-eu-03" applet_names=syslog,wec
+!broker-tenant-vm-backup device_id=C3D4E5F6
+!broker-tenant-vm-restore backup_entry_id=123@abc device_id=D4E5F6A7
+!broker-tenant-applet-replicate source_device_name=broker-kvm-01 target_device_names=broker-kvm-02
 !broker-appliance-initial-password-reset broker_addresses=broker-01.example.com current_password="Example-Factory-Passw0rd!" new_password="Example-New-Passw0rd!"
 !broker-appliance-token-create broker_addresses=broker-01.example.com
 !broker-appliance-register broker_addresses=broker-01.example.com,broker-02.example.com registration_token=test-id-001 enforced=false keep_persistence=false

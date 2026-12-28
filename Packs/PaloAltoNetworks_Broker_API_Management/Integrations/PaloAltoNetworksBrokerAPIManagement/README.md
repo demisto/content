@@ -638,7 +638,36 @@ Backs up the full configuration of a broker (broker settings and the settings of
 
 #### Command example
 
-```!broker-tenant-vm-backup device_id=ABC-123```
+```!broker-tenant-vm-backup device_id=C3D4E5F6```
+
+#### Context Example
+
+```json
+{
+    "PaloAltoNetworksBroker": {
+        "Backup": {
+            "device_id": "C3D4E5F6",
+            "device_name": "broker-kvm-01",
+            "file_name": "broker_backup_C3D4E5F6_20261228T093000Z.json",
+            "applets": [
+                "db",
+                "wec"
+            ],
+            "skipped_applets": [
+                "DSPM Database"
+            ],
+            "failed_applets": []
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Broker Backup
+>|Device ID|Name|File|Applets|Skipped Applets|
+>|---|---|---|---|---|
+>| C3D4E5F6 | broker-kvm-01 | broker_backup_C3D4E5F6_20261228T093000Z.json | db, wec | DSPM Database |
 
 ### broker-tenant-vm-restore
 
@@ -671,7 +700,47 @@ Restores broker settings, applet settings, or both from a broker-tenant-vm-backu
 
 #### Command example
 
-```!broker-tenant-vm-restore backup_entry_id=12348@abc device_id=ABC-456 restore_scope=both```
+```!broker-tenant-vm-restore backup_entry_id=123@abc device_id=D4E5F6A7```
+
+#### Context Example
+
+```json
+{
+    "PaloAltoNetworksBroker": {
+        "Restore": {
+            "device_id": "D4E5F6A7",
+            "action_id": "e5f5f126-a187-4586-806a-63a08ecbbd91",
+            "applets": [
+                {
+                    "applet": "db",
+                    "operation": "update",
+                    "status": "updating",
+                    "error": null,
+                    "fields_to_reenter": "password"
+                },
+                {
+                    "applet": "wec",
+                    "operation": "activate",
+                    "status": "activating",
+                    "error": null,
+                    "fields_to_reenter": null
+                }
+            ]
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Broker Restore
+>|Item|Operation|Result|Action ID|Fields To Re-enter|
+>|---|---|---|---|---|
+>| Broker settings | update | Accepted | e5f5f126-a187-4586-806a-63a08ecbbd91 |  |
+>| Applet db | update | updating |  | password |
+>| Applet wec | activate | activating |  |  |
+>
+>SSL and trusted CA certificates, the proxy password, and applet passwords and keys are not in the backup. Set them again where needed.
 
 ### broker-tenant-applet-replicate
 
@@ -704,7 +773,46 @@ Copies the full configuration of one or more applets from a source broker to one
 
 #### Command example
 
-```!broker-tenant-applet-replicate source_device_name=broker-eu-01 target_device_names="broker-eu-02,broker-eu-03" applet_names=syslog,wec```
+```!broker-tenant-applet-replicate source_device_name=broker-kvm-01 target_device_names=broker-kvm-02```
+
+#### Context Example
+
+```json
+{
+    "PaloAltoNetworksBroker": {
+        "AppletReplication": [
+            {
+                "source_device_id": "C3D4E5F6",
+                "target_device_name": "broker-kvm-02",
+                "target_device_id": "D4E5F6A7",
+                "applet": "db",
+                "operation": "update",
+                "status": "updating",
+                "error": null,
+                "fields_to_reenter": "password"
+            },
+            {
+                "source_device_id": "C3D4E5F6",
+                "target_device_name": "broker-kvm-02",
+                "target_device_id": "D4E5F6A7",
+                "applet": "wec",
+                "operation": "activate",
+                "status": "activating",
+                "error": null,
+                "fields_to_reenter": null
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Applet Replication from broker-kvm-01
+>|Target|Applet|Operation|Result|Fields To Re-enter|
+>|---|---|---|---|---|
+>| broker-kvm-02 | db | update | updating | password |
+>| broker-kvm-02 | wec | activate | activating |  |
 
 ### broker-appliance-initial-password-reset
 
