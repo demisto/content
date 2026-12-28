@@ -24,11 +24,18 @@ configuration:
   type: 9
   required: true
   section: Connect
-- name: isFetch
+- name: isFetchEvents
   display: Fetch events
   type: 8
   required: false
   section: Collect
+- name: eventFetchInterval
+  display: Events Fetch Interval
+  type: 19
+  defaultvalue: '1'
+  required: false
+  section: Collect
+  advanced: true
 - name: max_fetch
   display: Maximum number of events per fetch
   additionalinfo: The maximum number of events to pull in a single fetch-events cycle.
