@@ -81,7 +81,7 @@ script:
       description: Start DateTime for the records to be retrieved.
     - name: end_date_time
       description: End DateTime for the records to be retrieved.
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   runonce: false
   script: '-'
   subtype: python3

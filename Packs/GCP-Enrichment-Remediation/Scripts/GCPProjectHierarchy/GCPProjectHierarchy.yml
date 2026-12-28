@@ -6,7 +6,7 @@ comment: Determine GCP project hierarchy by looking up parent objects until the 
 commonfields:
   id: GCPProjectHierarchy
   version: -1
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175
 enabled: true
 name: GCPProjectHierarchy
 outputs:
