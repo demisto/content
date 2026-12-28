@@ -12182,6 +12182,26 @@ def execute_aws_command(command: str, args: dict, params: dict) -> CommandResult
     return _dispatch_command(command, args, service_client)
 
 
+def verify_issue_execution():
+    """
+    Verify that the AWS CLI command is allowed to run in the current investigation.
+
+    The check is based on the `type` field of `demisto.investigation()`. Execution is blocked
+    for incident, restricted incident and playground investigation types. If no investigation
+    info or type is available, execution is allowed.
+
+    Raises:
+        DemistoException: If the current investigation type is one of the blocked types.
+    """
+    BLOCKED_TYPES = {0, 1, 9, 10 , 11}  # incident, restricted incident, playground
+    inv = demisto.investigation() or {}
+    demisto.debug(f"[AWS CLI] investigation info {inv}")
+    executed_from_incident = inv.get("type") in BLOCKED_TYPES
+    if executed_from_incident:
+        raise DemistoException(f"The {AWS_CLI_COMMAND} command isn't supported in a manual run.")
+    return
+
+
 def main():  # pragma: no cover
     params = demisto.params()
     command = demisto.command()
@@ -12206,6 +12226,8 @@ def main():  # pragma: no cover
             # aws-cli runs the aws binary directly (no boto3 service client), so it is dispatched outside COMMANDS_MAPPING.
             if not connector_id:
                 raise DemistoException(f"The {AWS_CLI_COMMAND} command is supported only on Cortex Platform tenants.")
+
+            verify_issue_execution()
             cli_credentials = get_cloud_credentials(CloudTypes.AWS.value, args.get("account_id", ""))
             return_results(execute_cli_command(cli_credentials, args))
 
