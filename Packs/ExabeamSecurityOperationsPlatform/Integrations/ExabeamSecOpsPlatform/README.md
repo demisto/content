@@ -467,6 +467,47 @@ Add a new note to the specified case.
 
 There is no context output for this command.
 
+### exabeam-platform-correlation-rule-list
+
+***
+Retrieve the details of a specific correlation rule, or a list of correlation rules.
+
+#### Base Command
+
+`exabeam-platform-correlation-rule-list`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| rule_id | The ID of a correlation rule. If provided, the other arguments are ignored. | Optional |
+| name_contains | Return only correlation rules whose name contains this text. | Optional |
+| limit | The maximum number of correlation rules to return. Default is 50. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| ExabeamPlatform.CorrelationRule.id | String | The unique identifier of the correlation rule. |
+| ExabeamPlatform.CorrelationRule.name | String | The name of the correlation rule. |
+| ExabeamPlatform.CorrelationRule.description | String | The description of the correlation rule. |
+| ExabeamPlatform.CorrelationRule.severity | String | The severity of the correlation rule. Can be none, low, medium, high or critical. |
+| ExabeamPlatform.CorrelationRule.enabled | Boolean | Whether the correlation rule is enabled. |
+| ExabeamPlatform.CorrelationRule.type | String | The type of the correlation rule. |
+| ExabeamPlatform.CorrelationRule.author | String | The user who created the correlation rule. |
+| ExabeamPlatform.CorrelationRule.lastModifier | String | The user who last modified the correlation rule. |
+| ExabeamPlatform.CorrelationRule.createdAt | Date | The time the correlation rule was created. |
+| ExabeamPlatform.CorrelationRule.updatedAt | Date | The time the correlation rule was last updated. |
+| ExabeamPlatform.CorrelationRule.autoDisabled | Boolean | Whether the correlation rule was disabled automatically. |
+| ExabeamPlatform.CorrelationRule.lastTriggeredAt | Date | The time the correlation rule was last triggered. |
+| ExabeamPlatform.CorrelationRule.timesTriggered | Number | The number of times the correlation rule was triggered. |
+| ExabeamPlatform.CorrelationRule.timesSuppressed | Number | The number of times the correlation rule was suppressed. |
+| ExabeamPlatform.CorrelationRule.testMode | Boolean | Whether the correlation rule is in test mode. |
+| ExabeamPlatform.CorrelationRule.sequencesConfig | Unknown | The sequences, conditions and outcomes of the correlation rule. |
+| ExabeamPlatform.CorrelationRule.suppressConfig | Unknown | The suppression settings of the correlation rule. |
+| ExabeamPlatform.CorrelationRule.delayConfig | Unknown | The delay settings of the correlation rule. |
+| ExabeamPlatform.CorrelationRule.scheduleConfig | Unknown | The schedule settings of the correlation rule. |
+
 <~PLATFORM>
 
 ## License Requirements
