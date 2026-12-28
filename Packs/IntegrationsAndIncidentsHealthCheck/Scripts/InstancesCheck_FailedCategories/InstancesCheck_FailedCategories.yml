@@ -2,7 +2,7 @@ comment: Health Check dynamic section, showing the top ten categories of the fai
 commonfields:
   id: InstancesCheck-FailedCategories
   version: -1
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175
 enabled: true
 name: InstancesCheck-FailedCategories
 runas: DBotWeakRole

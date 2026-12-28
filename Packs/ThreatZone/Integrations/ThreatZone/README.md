@@ -130,7 +130,7 @@ Submits a URL to ThreatZone for analysis.
 | --- | --- | --- |
 | url | The URL to analyze. | Required |
 | private | Whether to mark the submission as workspace-private. Possible values are: true, false. Default is true. | Optional |
-| safe_browsing | Whether to start an isolated safe-browsing session alongside URL analysis. Possible values are: true, false. Default is false. | Optional |
+| safe_browsing | Deprecated. ThreatZone now starts an isolated browser session for every URL analysis, so this argument has no effect. Possible values are: true, false. Default is false. | Optional |
 
 #### Context Output
 
@@ -436,7 +436,7 @@ Creates a ThreatZone open-in-browser submission.
 | --- | --- | --- |
 | url | The URL to open in an isolated browser environment. | Required |
 | environment | The sandbox environment key for browser execution. | Optional |
-| auto | Whether to let ThreatZone select the browser environment. Possible values are: true, false. Default is false. | Optional |
+| auto | Whether to use the default browser environment of the ThreatZone plan, ignoring the environment argument. Possible values are: true, false. Default is false. | Optional |
 | metafields | The open-in-browser metafields as a JSON object. | Optional |
 | private | Whether to mark the submission as workspace-private. Possible values are: true, false. Default is true. | Optional |
 | configurations | The advanced execution configuration as a JSON object. | Optional |
@@ -466,7 +466,7 @@ Lists ThreatZone submissions with optional filters.
 | level | The comma-separated threat levels. | Optional |
 | type | The submission type. Possible values are: file, url. | Optional |
 | sha256 | The SHA256 hash filter. | Optional |
-| filename | The partial filename filter. | Optional |
+| filename | The text to find in the file name or the URL. | Optional |
 | start_date | The ISO 8601 date to include submissions created on or after (for example, 2020-01-01T00:11:22Z). | Optional |
 | end_date | The ISO 8601 date to include submissions created on or before (for example, 2020-01-01T00:11:22Z). | Optional |
 | private | Whether to filter by privacy status. Possible values are: true, false. | Optional |
@@ -787,7 +787,7 @@ Retrieves a bounded window of DNS queries.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | uuid | The UUID of the submission. | Required |
-| limit | The maximum items to return (0-1000). | Optional |
+| limit | The maximum items to return (1-1000). | Optional |
 | skip | The number of items to skip (0-1000). | Optional |
 
 #### Context Output
@@ -811,7 +811,7 @@ Retrieves a bounded window of HTTP request hosts.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | uuid | The UUID of the submission. | Required |
-| limit | The maximum items to return (0-1000). | Optional |
+| limit | The maximum items to return (1-1000). | Optional |
 | skip | The number of items to skip (0-1000). | Optional |
 
 #### Context Output
@@ -835,7 +835,7 @@ Retrieves a bounded window of TCP connections.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | uuid | The UUID of the submission. | Required |
-| limit | The maximum items to return (0-1000). | Optional |
+| limit | The maximum items to return (1-1000). | Optional |
 | skip | The number of items to skip (0-1000). | Optional |
 
 #### Context Output
@@ -859,7 +859,7 @@ Retrieves a bounded window of UDP connections.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | uuid | The UUID of the submission. | Required |
-| limit | The maximum items to return (0-1000). | Optional |
+| limit | The maximum items to return (1-1000). | Optional |
 | skip | The number of items to skip (0-1000). | Optional |
 
 #### Context Output
@@ -883,7 +883,7 @@ Retrieves a bounded window of Suricata network threats.
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | uuid | The UUID of the submission. | Required |
-| limit | The maximum items to return (0-1000). | Optional |
+| limit | The maximum items to return (1-1000). | Optional |
 | skip | The number of items to skip (0-1000). | Optional |
 
 #### Context Output

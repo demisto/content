@@ -129,7 +129,7 @@ script:
     name: aruba-auth-test
     execution: false
     deprecated: false
-  dockerimage: demisto/python3:3.12.13.10404775
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetchevents: true
   runonce: false
   script: '-'

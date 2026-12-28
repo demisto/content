@@ -1453,7 +1453,7 @@ script:
     - contextPath: Proofpoint.URL.success
       description: Indicates whether the URL could successfully be decoded.
       type: Boolean
-  dockerimage: demisto/python3:3.12.14.13495286
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetch: true
   runonce: false
   script: '-'

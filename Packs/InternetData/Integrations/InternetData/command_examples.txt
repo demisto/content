@@ -1,0 +1,4 @@
+!ip ip=185.220.101.1
+!ip ip=8.8.8.8
+!internetdata-asn-lookup asn=AS15169
+!internetdata-domain-lookup domain=github.com
