@@ -135,7 +135,7 @@ script:
       isArray: true
     description: Gets events from Cloudflare Zero Trust.
     name: cloudflare-zero-trust-get-events
-  dockerimage: demisto/python3:3.12.14.13495286
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetchevents: true
   runonce: false
   script: '-'
