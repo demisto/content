@@ -2577,7 +2577,7 @@ script:
   type: python
   subtype: python3
   isfetchassets: true
-  dockerimage: demisto/auth-utils:1.0.0.13804971
+  dockerimage: demisto/auth-utils:1.0.0.14665672
 fromversion: 5.0.0
 tests:
 - nexpose_test
