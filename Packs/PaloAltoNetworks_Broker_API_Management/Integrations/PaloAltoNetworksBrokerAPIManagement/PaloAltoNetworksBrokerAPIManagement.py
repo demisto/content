@@ -36,9 +36,6 @@ DISABLED_INTERFACE_TYPE = "disabled"
 NO_PROXY_TYPE = "none"
 STATIC_INTERFACE_TYPE = "static"
 URL_SCHEME = re.compile(r"^https?://", re.IGNORECASE)
-NETWORK_INTERFACE_CONFIRM_ERROR = (
-    "This command can make the broker unreachable, and console recovery may be needed. To run it, set confirm=true."
-)
 BACKUP_FORMAT_VERSION = 1
 RESTORE_SCOPES = ("both", "broker_settings", "applet_settings")
 NOT_RESTORED_NOTE = (
@@ -1292,9 +1289,7 @@ def build_interface_body(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def network_interface_update_command(args: dict[str, Any], params: BrokerParams) -> CommandResults:
-    """broker-appliance-network-interface-update (runs only with confirm=true)."""
-    if not argToBoolean(args.get("confirm", "false")):
-        raise DemistoException(NETWORK_INTERFACE_CONFIRM_ERROR)
+    """broker-appliance-network-interface-update."""
     body = build_interface_body(args)
 
     def update(client: ApplianceClient) -> dict[str, Any]:

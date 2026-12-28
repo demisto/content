@@ -25,7 +25,7 @@
 !broker-appliance-log-bundle-download broker_addresses=broker-01.example.com
 !broker-appliance-ntp-update broker_addresses=broker-01.example.com,broker-02.example.com ntp_servers="pool.ntp.org,time.example.com"
 !broker-appliance-proxy-update broker_addresses=broker-01.example.com proxy_type=http proxy_host=proxy.example.com proxy_port=3128 proxy_user=broker-svc
-!broker-appliance-network-interface-update broker_addresses=broker-01.example.com interface_name=eth1 interface_type=static address=192.0.2.42 netmask=255.255.255.0 gateway=192.0.2.1 dns_servers=192.0.2.53 is_admin=false confirm=true
+!broker-appliance-network-interface-update broker_addresses=broker-01.example.com interface_name=eth1 interface_type=static address=192.0.2.42 netmask=255.255.255.0 gateway=192.0.2.1 dns_servers=192.0.2.53 is_admin=false
 !broker-appliance-internal-subnet-update broker_addresses=broker-01.example.com docker_subnet=172.20.0.0/18
 !broker-appliance-ssl-certificate-update broker_addresses=broker-01.example.com ssl_certificate_entry_id=12345@abc ssl_key_entry_id=12346@abc ssl_key_name=custom-broker-cert
 !broker-appliance-trusted-ca-update broker_addresses=broker-01.example.com ca_bundle_entry_id=12347@abc

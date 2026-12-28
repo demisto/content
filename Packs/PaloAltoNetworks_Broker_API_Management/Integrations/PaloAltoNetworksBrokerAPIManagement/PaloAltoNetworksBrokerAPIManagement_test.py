@@ -1009,7 +1009,6 @@ def test_network_interface_update_command(mocker, params):
             "gateway": "192.0.2.1",
             "dns_servers": "192.0.2.53",
             "is_admin": "true",
-            "confirm": "true",
         },
         params,
     )
@@ -1229,7 +1228,7 @@ def test_main_error(mocker):
 # endregion
 
 
-# region Sign-in switch and confirmation
+# region Sign-in switch
 
 
 def test_resolve_sign_in(params):
@@ -1282,23 +1281,6 @@ def test_appliance_log_bundle_download_with_access_token(mocker, params, mock_fi
 
     generate_token.assert_not_called()
     assert results == [{"File": "bundle.tar.gz", "Contents": b"logs"}]
-
-
-@pytest.mark.parametrize("confirm", [None, "false"])
-def test_network_interface_update_requires_confirm(mocker, params, confirm):
-    """
-    Given: broker-appliance-network-interface-update without confirm=true.
-    When: the command runs.
-    Then: it fails before any call to the broker.
-    """
-    generate_token = mocker.patch.object(ApplianceClient, "generate_token")
-    args = {"broker_addresses": "broker1.example.com", "interface_name": "eth1", "interface_type": "dhcp"}
-    if confirm is not None:
-        args["confirm"] = confirm
-
-    with pytest.raises(DemistoException, match="set confirm=true"):
-        network_interface_update_command(args, params)
-    generate_token.assert_not_called()
 
 
 # endregion

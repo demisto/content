@@ -648,7 +648,7 @@ script:
       description: The active applets that cannot be backed up, by display name (for example, DSPM Database).
       type: String
     - contextPath: PaloAltoNetworksBroker.Backup.failed_applets.applet
-      description: An applet whose settings could not be read.
+      description: The applet whose settings could not be read.
       type: String
     - contextPath: PaloAltoNetworksBroker.Backup.failed_applets.error
       description: The error returned for the applet.
@@ -678,7 +678,7 @@ script:
     - name: device_id
       description: The device ID of the broker to restore onto. Default is the broker the backup was taken from.
     - name: restore_scope
-      description: What to restore.
+      description: The scope of the settings to restore.
       auto: PREDEFINED
       predefined:
       - both
@@ -696,7 +696,7 @@ script:
       description: The applet name.
       type: String
     - contextPath: PaloAltoNetworksBroker.Restore.applets.operation
-      description: How the applet settings were applied (update or activate).
+      description: The operation used to apply the applet settings (update or activate).
       type: String
     - contextPath: PaloAltoNetworksBroker.Restore.applets.status
       description: The status the API returned for the applet.
@@ -747,7 +747,7 @@ script:
       description: The applet name.
       type: String
     - contextPath: PaloAltoNetworksBroker.AppletReplication.operation
-      description: How the configuration was applied (update or activate).
+      description: The operation used to apply the configuration (update or activate).
       type: String
     - contextPath: PaloAltoNetworksBroker.AppletReplication.status
       description: The status the API returned.
@@ -855,7 +855,7 @@ script:
       description: A 10-minute access token from broker-appliance-token-create. Required when get_token is false.
       secret: true
   - name: broker-appliance-network-interface-update
-    description: 'Configures or disables a network interface on one or more brokers, through the on-appliance API (the brokers themselves, not the Cortex tenant). WARNING: a wrong configuration can make a broker unreachable, and console recovery may be required. Runs only with confirm=true.'
+    description: 'Configures or disables a network interface on one or more brokers, through the on-appliance API (the brokers themselves, not the Cortex tenant). WARNING: a wrong configuration can make a broker unreachable, and console recovery may be required.'
     execution: true
     arguments:
     - name: broker_addresses
@@ -902,13 +902,6 @@ script:
       - 'true'
       - 'false'
       defaultValue: 'false'
-    - name: confirm
-      description: Set to true to confirm that a wrong configuration can make the broker unreachable and may need console recovery. The command does not run otherwise.
-      required: true
-      auto: PREDEFINED
-      predefined:
-      - 'true'
-      - 'false'
   - name: broker-appliance-internal-subnet-update
     description: Sets the internal subnet of one or more brokers. The broker is unavailable for 30-60 seconds while its services restart.
     execution: true
