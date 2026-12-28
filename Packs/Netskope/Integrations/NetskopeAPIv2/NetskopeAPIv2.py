@@ -120,6 +120,67 @@ INCIDENT_HEADERS = [
     "instance_id",
     "object_type",
 ]
+PROFILE_HR_HEADER_MAP = {
+    "id": "ID",
+    "name": "Name",
+    "description": "Description",
+    "type": "Type",
+    "values_count": "Values Count",
+    "label_ids": "Label IDs",
+    "included_predefined_categories": "Included Predefined Categories",
+    "included_url_lists": "Included URL Lists",
+    "excluded_url_lists": "Excluded URL Lists",
+    "included_destination_profiles": "Included Destination Profiles",
+    "excluded_destination_profiles": "Excluded Destination Profiles",
+    "status": "Status",
+    "create_by": "Created By",
+    "create_time": "Create Time",
+    "modify_by": "Modified By",
+    "modify_time": "Modify Time",
+}
+DESTINATION_PROFILE_LIST_HEADERS = [
+    "id",
+    "name",
+    "description",
+    "type",
+    "values_count",
+    "label_ids",
+    "status",
+    "create_by",
+    "create_time",
+    "modify_by",
+    "modify_time",
+]
+DESTINATION_PROFILE_CREATE_HEADERS = ["id", "name", "type", "values_count", "status", "create_time"]
+DESTINATION_PROFILE_UPDATE_HEADERS = ["id", "name", "type", "values_count", "status", "modify_by", "modify_time"]
+CUSTOM_CATEGORY_LIST_HEADERS = [
+    "id",
+    "name",
+    "description",
+    "included_predefined_categories",
+    "included_url_lists",
+    "excluded_url_lists",
+    "included_destination_profiles",
+    "excluded_destination_profiles",
+    "status",
+    "create_by",
+    "create_time",
+    "modify_by",
+    "modify_time",
+]
+CUSTOM_CATEGORY_UPDATE_HEADERS = [
+    "id",
+    "name",
+    "included_url_lists",
+    "excluded_url_lists",
+    "included_destination_profiles",
+    "excluded_destination_profiles",
+    "status",
+    "modify_by",
+    "modify_time",
+]
+DESTINATION_PROFILES_SUFFIX = "api/v2/profiles/destinations"
+CUSTOM_CATEGORIES_SUFFIX = "api/v2/profiles/customcategories"
 MIRRORING_FIELDS = ["status", "severity", "original_status", "original_severity"]
 
 MIRROR_DIRECTION_MAPPING = {
@@ -459,6 +520,183 @@ class Client(BaseClient):
                     ]
                 }
             ),
+        )
+
+    def list_destination_profiles(
+        self,
+        filter_query: str | None = None,
+        fields: str | None = None,
+        sort_by: str | None = None,
+        sort_order: str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> dict[str, Any]:
+        """List destination profiles.
+
+        Args:
+            filter_query (str, optional): Filter expression.
+            fields (str, optional): Comma-separated field names to return.
+            sort_by (str, optional): Field to sort by.
+            sort_order (str, optional): Sort direction (asc / desc).
+            limit (int, optional): Page size.
+            offset (int, optional): Zero-based offset.
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        params = assign_params(
+            filter=filter_query,
+            fields=fields,
+            sortby=sort_by,
+            sortorder=sort_order,
+            limit=limit,
+            offset=offset,
+        )
+        return self._http_request("GET", DESTINATION_PROFILES_SUFFIX, params=params)
+
+    def get_destination_profile(self, profile_id: str, details: str | None = None) -> dict[str, Any]:
+        """Get a single destination profile.
+
+        Args:
+            profile_id (str): Destination profile UUID.
+            details (str, optional): Whether to return values in the response body ("true" / "false").
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        return self._http_request(
+            "GET",
+            f"{DESTINATION_PROFILES_SUFFIX}/{profile_id}",
+            params=assign_params(details=details),
+        )
+
+    def create_destination_profile(
+        self,
+        body: dict[str, Any],
+        interactive: str | None = None,
+        details: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a destination profile.
+
+        Args:
+            body (dict[str, Any]): Request body.
+            interactive (str, optional): Whether to create the profile in pending state ("true" / "false").
+            details (str, optional): Whether to return values in the response body ("true" / "false").
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        return self._http_request(
+            "POST",
+            DESTINATION_PROFILES_SUFFIX,
+            params=assign_params(interactive=interactive, details=details),
+            json_data=body,
+        )
+
+    def update_destination_profile(
+        self,
+        profile_id: str,
+        body: dict[str, Any],
+        interactive: str | None = None,
+        details: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a destination profile.
+
+        Args:
+            profile_id (str): Destination profile UUID.
+            body (dict[str, Any]): Request body with the fields to update.
+            interactive (str, optional): Whether to leave the change pending ("true" / "false").
+            details (str, optional): Whether to return values in the response body ("true" / "false").
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        return self._http_request(
+            "PATCH",
+            f"{DESTINATION_PROFILES_SUFFIX}/{profile_id}",
+            params=assign_params(interactive=interactive, details=details),
+            json_data=body,
+        )
+
+    def delete_destination_profile(self, profile_id: str) -> dict[str, Any]:
+        """Delete a destination profile.
+
+        Args:
+            profile_id (str): Destination profile UUID.
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        return self._http_request("DELETE", f"{DESTINATION_PROFILES_SUFFIX}/{profile_id}")
+
+    def list_custom_categories(
+        self,
+        filter_query: str | None = None,
+        sort_by: str | None = None,
+        sort_order: str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> dict[str, Any]:
+        """List custom categories.
+
+        Args:
+            filter_query (str, optional): Filter expression.
+            sort_by (str, optional): Field to sort by.
+            sort_order (str, optional): Sort direction.
+            limit (int, optional): Page size.
+            offset (int, optional): Zero-based offset.
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        params = assign_params(
+            filter=filter_query,
+            sortby=sort_by,
+            sortorder=sort_order,
+            limit=limit,
+            offset=offset,
+        )
+        return self._http_request("GET", CUSTOM_CATEGORIES_SUFFIX, params=params)
+
+    def get_custom_category(self, category_id: str, details: str | None = None) -> dict[str, Any]:
+        """Get a single custom category.
+
+        Args:
+            category_id (str): Custom category UUID.
+            details (str, optional): Whether to return details in the response body ("true" / "false").
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        return self._http_request(
+            "GET",
+            f"{CUSTOM_CATEGORIES_SUFFIX}/{category_id}",
+            params=assign_params(details=details),
+        )
+
+    def update_custom_category(
+        self,
+        category_id: str,
+        body: dict[str, Any],
+        interactive: str | None = None,
+        details: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a custom category.
+
+        Args:
+            category_id (str): Custom category UUID.
+            body (dict[str, Any]): Request body with the fields to update.
+            interactive (str, optional): Whether to leave the change pending ("true" / "false").
+            details (str, optional): Whether to return details in the response body ("true" / "false").
+
+        Returns:
+            dict[str, Any]: API response from Netskope.
+        """
+        return self._http_request(
+            "PATCH",
+            f"{CUSTOM_CATEGORIES_SUFFIX}/{category_id}",
+            params=assign_params(interactive=interactive, details=details),
+            json_data=body,
         )
 
 
@@ -901,6 +1139,201 @@ def list_dlp_incident_command(
         outputs_key_field="object_id",
         outputs_prefix="Netskope.Incident",
         readable_output=readable_output,
+    )
+
+
+def list_destination_profile_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Get a single destination profile by ID, or list destination profiles.
+
+    Args:
+        client (Client): Netskope API client.
+        args (dict[str, Any]): command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response for XSOAR.
+    """
+    if profile_id := args.get("profile_id"):
+        response = client.get_destination_profile(profile_id, details=bool_arg_to_query_param(args.get("details")))
+        outputs: dict | list = response
+    else:
+        response = client.list_destination_profiles(
+            filter_query=args.get("filter"),
+            fields=args.get("fields"),
+            sort_by=args.get("sortby"),
+            sort_order=args.get("sortorder"),
+            limit=arg_to_number(args.get("limit")),
+            offset=arg_to_number(args.get("offset")),
+        )
+        outputs = response.get("elements", [])
+
+    return CommandResults(
+        readable_output=profile_table_to_markdown("Destination Profiles", outputs, DESTINATION_PROFILE_LIST_HEADERS),
+        outputs_prefix="Netskope.DestinationProfile",
+        outputs_key_field="id",
+        outputs=outputs,
+        raw_response=response,
+    )
+
+
+def create_destination_profile_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Create a destination profile.
+
+    Args:
+        client (Client): Netskope API client.
+        args (dict[str, Any]): command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response for XSOAR.
+    """
+    body = assign_params(
+        name=args["name"],
+        type=args["type"],
+        description=args.get("description"),
+        values=argToList(args.get("values")),
+        label_ids=argToList(args.get("label_ids")),
+    )
+    response = client.create_destination_profile(
+        body,
+        interactive=bool_arg_to_query_param(args.get("interactive")),
+        details=bool_arg_to_query_param(args.get("details")),
+    )
+
+    return CommandResults(
+        readable_output=profile_table_to_markdown(
+            "Destination profile was created successfully", response, DESTINATION_PROFILE_CREATE_HEADERS
+        ),
+        outputs_prefix="Netskope.DestinationProfile",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
+    )
+
+
+def update_destination_profile_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Update a destination profile. Only the supplied arguments are sent.
+
+    Args:
+        client (Client): Netskope API client.
+        args (dict[str, Any]): command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response for XSOAR.
+    """
+    profile_id = args["profile_id"]
+    body = assign_params(
+        name=args.get("name"),
+        description=args.get("description"),
+        type=args.get("type"),
+        values=argToList(args.get("values")),
+        label_ids=argToList(args.get("label_ids")),
+    )
+    if "values" in body and "type" not in body:
+        raise DemistoException("The 'type' argument is required when 'values' is supplied.")
+
+    response = client.update_destination_profile(
+        profile_id,
+        body,
+        interactive=bool_arg_to_query_param(args.get("interactive")),
+        details=bool_arg_to_query_param(args.get("details")),
+    )
+
+    return CommandResults(
+        readable_output=profile_table_to_markdown(
+            "Destination profile was updated successfully", response, DESTINATION_PROFILE_UPDATE_HEADERS
+        ),
+        outputs_prefix="Netskope.DestinationProfile",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
+    )
+
+
+def delete_destination_profile_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Delete a destination profile.
+
+    Args:
+        client (Client): Netskope API client.
+        args (dict[str, Any]): command arguments.
+
+    Returns:
+        CommandResults: readable output and raw response for XSOAR.
+    """
+    profile_id = args["profile_id"]
+    response = client.delete_destination_profile(profile_id)
+
+    return CommandResults(
+        readable_output=f"The destination profile {profile_id} was successfully deleted.",
+        raw_response=response,
+    )
+
+
+def list_custom_category_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Get a single custom category by ID, or list custom categories.
+
+    Args:
+        client (Client): Netskope API client.
+        args (dict[str, Any]): command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response for XSOAR.
+    """
+    if category_id := args.get("category_id"):
+        response = client.get_custom_category(category_id, details=bool_arg_to_query_param(args.get("details")))
+        outputs: dict | list = response
+    else:
+        response = client.list_custom_categories(
+            filter_query=args.get("filter"),
+            sort_by=args.get("sortby"),
+            sort_order=args.get("sortorder"),
+            limit=arg_to_number(args.get("limit")),
+            offset=arg_to_number(args.get("offset")),
+        )
+        outputs = response.get("elements", [])
+
+    return CommandResults(
+        readable_output=profile_table_to_markdown("Custom Categories", outputs, CUSTOM_CATEGORY_LIST_HEADERS),
+        outputs_prefix="Netskope.CustomCategory",
+        outputs_key_field="id",
+        outputs=outputs,
+        raw_response=response,
+    )
+
+
+def update_custom_category_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Update a custom category. Only the supplied arguments are sent.
+
+    Args:
+        client (Client): Netskope API client.
+        args (dict[str, Any]): command arguments.
+
+    Returns:
+        CommandResults: outputs, readable outputs and raw response for XSOAR.
+    """
+    category_id = args["category_id"]
+    body = assign_params(
+        name=args.get("name"),
+        description=args.get("description"),
+        included_predefined_categories=argToList(args.get("included_predefined_categories")),
+        included_url_lists=argToList(args.get("included_url_lists")),
+        excluded_url_lists=argToList(args.get("excluded_url_lists")),
+        included_destination_profiles=argToList(args.get("included_destination_profiles")),
+        excluded_destination_profiles=argToList(args.get("excluded_destination_profiles")),
+    )
+    response = client.update_custom_category(
+        category_id,
+        body,
+        interactive=bool_arg_to_query_param(args.get("interactive")),
+        details=bool_arg_to_query_param(args.get("details")),
+    )
+
+    return CommandResults(
+        readable_output=profile_table_to_markdown(
+            "Custom category was updated successfully", response, CUSTOM_CATEGORY_UPDATE_HEADERS
+        ),
+        outputs_prefix="Netskope.CustomCategory",
+        outputs_key_field="id",
+        outputs=response,
+        raw_response=response,
     )
 
 
@@ -1759,6 +2192,38 @@ def optional_arg_to_boolean(arg: str | bool | None) -> bool | None:
     return argToBoolean(arg) if arg is not None else None
 
 
+def bool_arg_to_query_param(arg: str | bool | None) -> str | None:
+    """Convert an optional boolean argument to a lowercase query parameter value.
+
+    Args:
+        arg (Union[str, bool, None]): Boolean argument.
+
+    Returns:
+        Optional[str]: "true" / "false", or None when the argument was not supplied.
+    """
+    value = optional_arg_to_boolean(arg)
+    return None if value is None else str(value).lower()
+
+
+def profile_table_to_markdown(name: str, data: dict | list, headers: list[str]) -> str:
+    """Build the readable output table for destination profiles and custom categories.
+
+    Args:
+        name (str): Table name.
+        data (Union[dict, list]): A single item or a list of items.
+        headers (list[str]): Response fields to show, in order.
+
+    Returns:
+        str: The markdown table.
+    """
+    return tableToMarkdown(
+        name=name,
+        t=remove_empty_elements(data),
+        headers=headers,
+        headerTransform=lambda header: PROFILE_HR_HEADER_MAP.get(header, header),
+    )
+
+
 def get_demisto_integration_context(
     key: str,
     default_value: Any,
@@ -1837,6 +2302,12 @@ def main() -> None:  # pragma: no cover
             "netskope-client-list": list_client_command,
             "netskope-url-list-add": add_url_list_command,
             "netskope-incident-dlp-list": list_dlp_incident_command,
+            "netskope-destination-profile-list": list_destination_profile_command,
+            "netskope-destination-profile-create": create_destination_profile_command,
+            "netskope-destination-profile-update": update_destination_profile_command,
+            "netskope-destination-profile-delete": delete_destination_profile_command,
+            "netskope-custom-category-list": list_custom_category_command,
+            "netskope-custom-category-update": update_custom_category_command,
         }
 
         if command == "test-module":

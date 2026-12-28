@@ -332,6 +332,245 @@ def test_delete_url_list(client, requests_mock):
     assert result.readable_output == "The URL list 1 was deleted successfully"
 
 
+DESTINATION_PROFILES_URL = f"{SERVER_URL}api/v2/profiles/destinations"
+CUSTOM_CATEGORIES_URL = f"{SERVER_URL}api/v2/profiles/customcategories"
+PROFILE_ID = "123e4567-e89b-12d3-a456-426614174000"
+CATEGORY_ID = "223e4567-e89b-12d3-a456-426614174000"
+
+
+def test_list_destination_profile_single(client, requests_mock):
+    """
+    Given:
+        - A profile_id argument.
+    When:
+        - netskope-destination-profile-list command is called.
+    Then:
+        - Ensure the single-item endpoint is called with the details query parameter.
+        - Ensure the response root is stored in the context and values are omitted from the HR.
+    """
+    from NetskopeAPIv2 import list_destination_profile_command
+
+    mock_response = util_load_json("destination_profile")
+    mock_request = requests_mock.get(f"{DESTINATION_PROFILES_URL}/{PROFILE_ID}", json=mock_response)
+
+    result = list_destination_profile_command(client, {"profile_id": PROFILE_ID, "details": "true", "limit": "50"})
+
+    assert mock_request.last_request.qs == {"details": ["true"]}
+    assert result.outputs_prefix == "Netskope.DestinationProfile"
+    assert result.outputs == mock_response
+    assert "Values Count" in result.readable_output
+    assert "*.example.com" not in result.readable_output
+
+
+def test_list_destination_profile_list(client, requests_mock):
+    """
+    Given:
+        - List arguments without a profile_id.
+    When:
+        - netskope-destination-profile-list command is called.
+    Then:
+        - Ensure the list endpoint is called with the list query parameters.
+        - Ensure the elements are stored in the context.
+    """
+    from NetskopeAPIv2 import list_destination_profile_command
+
+    profile = util_load_json("destination_profile")
+    mock_request = requests_mock.get(DESTINATION_PROFILES_URL, json={"total_count": 1, "elements": [profile]})
+
+    result = list_destination_profile_command(
+        client, {"filter": "name eq x", "sortby": "name", "sortorder": "desc", "limit": "10", "offset": "5"}
+    )
+
+    assert mock_request.last_request.qs == {
+        "filter": ["name eq x"],
+        "sortby": ["name"],
+        "sortorder": ["desc"],
+        "limit": ["10"],
+        "offset": ["5"],
+    }
+    assert result.outputs == [profile]
+    assert "My Profile" in result.readable_output
+
+
+def test_create_destination_profile(client, requests_mock):
+    """
+    Given:
+        - Destination profile create arguments.
+    When:
+        - netskope-destination-profile-create command is called.
+    Then:
+        - Ensure the request body and query parameters are correct.
+        - Ensure the response is stored in the context.
+    """
+    from NetskopeAPIv2 import create_destination_profile_command
+
+    mock_response = util_load_json("destination_profile")
+    mock_request = requests_mock.post(DESTINATION_PROFILES_URL, json=mock_response)
+
+    result = create_destination_profile_command(
+        client,
+        {
+            "name": "My Profile",
+            "type": "sensitive",
+            "description": "Example",
+            "values": "*.example.com,*.example.org",
+            "interactive": "false",
+            "details": "true",
+        },
+    )
+
+    assert mock_request.last_request.json() == {
+        "name": "My Profile",
+        "type": "sensitive",
+        "description": "Example",
+        "values": ["*.example.com", "*.example.org"],
+    }
+    assert mock_request.last_request.qs == {"interactive": ["false"], "details": ["true"]}
+    assert result.outputs_prefix == "Netskope.DestinationProfile"
+    assert result.outputs["id"] == PROFILE_ID
+    assert "Destination profile was created successfully" in result.readable_output
+
+
+def test_update_destination_profile(client, requests_mock):
+    """
+    Given:
+        - Destination profile update arguments with only some fields supplied.
+    When:
+        - netskope-destination-profile-update command is called.
+    Then:
+        - Ensure only the supplied fields are sent in the PATCH body.
+    """
+    from NetskopeAPIv2 import update_destination_profile_command
+
+    mock_response = util_load_json("destination_profile")
+    mock_request = requests_mock.patch(f"{DESTINATION_PROFILES_URL}/{PROFILE_ID}", json=mock_response)
+
+    result = update_destination_profile_command(
+        client, {"profile_id": PROFILE_ID, "type": "sensitive", "values": ["*.example.com", "*.example.org"]}
+    )
+
+    assert mock_request.last_request.json() == {"type": "sensitive", "values": ["*.example.com", "*.example.org"]}
+    assert result.outputs["modify_by"] == "admin@example.com"
+    assert "Modified By" in result.readable_output
+
+
+def test_update_destination_profile_values_without_type(client):
+    """
+    Given:
+        - Destination profile update arguments with values but without type.
+    When:
+        - netskope-destination-profile-update command is called.
+    Then:
+        - Ensure an error is raised before calling the API.
+    """
+    from NetskopeAPIv2 import update_destination_profile_command
+
+    with pytest.raises(DemistoException, match="'type' argument is required"):
+        update_destination_profile_command(client, {"profile_id": PROFILE_ID, "values": "*.example.com"})
+
+
+def test_delete_destination_profile(client, requests_mock):
+    """
+    Given:
+        - A profile_id argument.
+    When:
+        - netskope-destination-profile-delete command is called.
+    Then:
+        - Ensure the DELETE request is sent and the HR message is correct.
+    """
+    from NetskopeAPIv2 import delete_destination_profile_command
+
+    mock_request = requests_mock.delete(f"{DESTINATION_PROFILES_URL}/{PROFILE_ID}", json={"status": "success"})
+
+    result = delete_destination_profile_command(client, {"profile_id": PROFILE_ID})
+
+    assert mock_request.called
+    assert result.outputs is None
+    assert result.readable_output == f"The destination profile {PROFILE_ID} was successfully deleted."
+
+
+def test_list_custom_category_single(client, requests_mock):
+    """
+    Given:
+        - A category_id argument.
+    When:
+        - netskope-custom-category-list command is called.
+    Then:
+        - Ensure the single-item endpoint is called and the response root is stored in the context.
+    """
+    from NetskopeAPIv2 import list_custom_category_command
+
+    mock_response = util_load_json("custom_category")
+    requests_mock.get(f"{CUSTOM_CATEGORIES_URL}/{CATEGORY_ID}", json=mock_response)
+
+    result = list_custom_category_command(client, {"category_id": CATEGORY_ID})
+
+    assert result.outputs_prefix == "Netskope.CustomCategory"
+    assert result.outputs == mock_response
+    assert "Included Destination Profiles" in result.readable_output
+
+
+def test_list_custom_category_list(client, requests_mock):
+    """
+    Given:
+        - List arguments without a category_id.
+    When:
+        - netskope-custom-category-list command is called.
+    Then:
+        - Ensure the list endpoint is called and the elements are stored in the context.
+    """
+    from NetskopeAPIv2 import list_custom_category_command
+
+    category = util_load_json("custom_category")
+    mock_request = requests_mock.get(CUSTOM_CATEGORIES_URL, json={"total_count": 1, "elements": [category]})
+
+    result = list_custom_category_command(client, {"limit": "50", "offset": "0"})
+
+    assert mock_request.last_request.qs == {"limit": ["50"], "offset": ["0"]}
+    assert result.outputs == [category]
+
+
+def test_update_custom_category(client, requests_mock):
+    """
+    Given:
+        - Custom category update arguments re-pointing the category to a destination profile.
+    When:
+        - netskope-custom-category-update command is called.
+    Then:
+        - Ensure only the supplied fields are sent in the PATCH body.
+        - Ensure the response is stored in the context.
+    """
+    from NetskopeAPIv2 import update_custom_category_command
+
+    mock_response = util_load_json("custom_category")
+    mock_request = requests_mock.patch(f"{CUSTOM_CATEGORIES_URL}/{CATEGORY_ID}", json=mock_response)
+
+    result = update_custom_category_command(
+        client,
+        {"category_id": CATEGORY_ID, "included_destination_profiles": PROFILE_ID, "interactive": "false"},
+    )
+
+    assert mock_request.last_request.json() == {"included_destination_profiles": [PROFILE_ID]}
+    assert mock_request.last_request.qs == {"interactive": ["false"]}
+    assert result.outputs["included_destination_profiles"] == [PROFILE_ID]
+    assert "Custom category was updated successfully" in result.readable_output
+
+
+@pytest.mark.parametrize("arg, expected", [(None, None), ("true", "true"), ("False", "false"), (True, "true")])
+def test_bool_arg_to_query_param(arg, expected):
+    """
+    Given:
+        - An optional boolean argument.
+    When:
+        - bool_arg_to_query_param is called.
+    Then:
+        - Ensure the lowercase string value (or None) is returned.
+    """
+    from NetskopeAPIv2 import bool_arg_to_query_param
+
+    assert bool_arg_to_query_param(arg) == expected
+
+
 def test_list_client(client, requests_mock):
     """
     Scenario: Get information about the Netskope clients.
