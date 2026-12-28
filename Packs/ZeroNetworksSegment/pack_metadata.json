@@ -2,7 +2,7 @@
     "name": "Zero Networks Segment",
     "description": "Integrates with the Zero Networks Segment API to fetch audit and network events, and to quarantine or release assets.",
     "support": "xsoar",
-    "currentVersion": "1.1.0",
+    "currentVersion": "1.1.1",
     "author": "Cortex XSOAR",
     "url": "https://www.paloaltonetworks.com/cortex",
     "email": "",
