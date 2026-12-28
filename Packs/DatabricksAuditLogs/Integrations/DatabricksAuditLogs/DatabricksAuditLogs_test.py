@@ -495,7 +495,7 @@ def test_get_events_command_push(client, mocker):
 
     send.assert_called_once()
     assert send.call_args.kwargs["vendor"] == "databricks"
-    assert send.call_args.kwargs["product"] == "audit"
+    assert send.call_args.kwargs["product"] == "databricks"
     assert send.call_args.kwargs["events"][0]["_time"] == "2026-10-28T09:47:05.043Z"
     statement = client.execute_sql_statement.call_args.args[1]
     assert statement.endswith("LIMIT 10")

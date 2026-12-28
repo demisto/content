@@ -1,5 +1,5 @@
 Collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex, using the SQL Statement Execution API.
-This integration is available only on the Cortex platform. Configure it from the **Databricks** connector, under the **Log Collection** capability, where the Personal Access Token is entered in the connector's connection. You can also create an instance from the integration settings, and enter the Personal Access Token in the instance. The events are stored in the `databricks_audit_raw` dataset.
+This integration is available only on the Cortex platform. Configure it from the **Databricks** connector, under the **Log Collection and Threat Detection** capability, where the Personal Access Token is entered in the connector's connection. You can also create an instance from the integration settings, and enter the Personal Access Token in the instance. The events are stored in the `databricks_databricks_raw` dataset.
 
 ## Prerequisites
 

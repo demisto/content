@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 """ CONSTANTS """
 
 VENDOR = "databricks"
-PRODUCT = "audit"  # Dataset: databricks_audit_raw
+PRODUCT = "databricks"  # Dataset: databricks_databricks_raw
 SOURCE_LOG_TYPE = "audit"
 
 # ConnectUs: the handler subscribes to this sub-capability of log-collection, and the

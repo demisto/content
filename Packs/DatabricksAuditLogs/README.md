@@ -2,9 +2,9 @@
 
 This pack collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex, using the Databricks SQL Statement Execution API.
 
-The events are stored in the `databricks_audit_raw` dataset.
+The events are stored in the `databricks_databricks_raw` dataset.
 
-It is available only on the Cortex platform. Configure it from the **Databricks** connector, under the **Log Collection** capability, or create an instance from the integration settings and enter the Personal Access Token in the instance.
+It is available only on the Cortex platform. Configure it from the **Databricks** connector, under the **Log Collection and Threat Detection** capability, or create an instance from the integration settings and enter the Personal Access Token in the instance.
 
 ## What does this pack contain?
 
