@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "The *xdm.event.type* field now holds the XDM story type (authentication, entity management, file hosting, alert) instead of Monitor Events / User Info. Update queries and correlation rules that filter on this field."
+}

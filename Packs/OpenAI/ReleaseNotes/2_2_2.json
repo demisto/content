@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "The *xdm.event.type* field now holds entity management or alert for events that are not authentication events, instead of saas audit. Update queries and correlation rules that filter on this field."
+}
