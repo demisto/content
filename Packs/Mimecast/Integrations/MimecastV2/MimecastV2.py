@@ -833,6 +833,8 @@ def build_get_message_info_for_specific_id(id, show_recipient_info, show_deliver
 
 
 def test_module():
+    validate_impersonation_fetch_filters(demisto.params())
+
     if USE_OAUTH2:
         list_policies_command({"policyType": "blockedsenders", "limit": 1})
         return "ok"
@@ -2086,6 +2088,68 @@ def generate_log_id(log_entry, log_type):
     return hashlib.md5(json.dumps(log_entry, sort_keys=True).encode()).hexdigest()
 
 
+def build_url_fetch_filters(params: dict) -> dict:
+    """Build the URL logs fetch filters from the instance parameters.
+
+    Empty parameters are not sent. Missing parameters (instances configured before they existed) use their defaults.
+    """
+    filters: dict[str, Any] = {}
+    if scan_result := params.get("url_scan_result", "malicious"):
+        filters["scanResult"] = scan_result
+    if route := params.get("url_route", "all"):
+        filters["route"] = route
+    return filters
+
+
+def build_attachment_fetch_filters(params: dict) -> dict:
+    """Build the attachment logs fetch filters from the instance parameters.
+
+    Empty parameters are not sent. Missing parameters (instances configured before they existed) use their defaults.
+    """
+    filters: dict[str, Any] = {}
+    if result := params.get("attachment_result", "malicious"):
+        filters["result"] = result
+    if route := params.get("attachment_route", "all"):
+        filters["route"] = route
+    return filters
+
+
+def validate_impersonation_fetch_filters(params: dict) -> None:
+    """Raise an error if the Impersonation search field is set without a search query."""
+    if params.get("impersonation_search_field") and not (params.get("impersonation_search_query") or "").strip():
+        raise DemistoException(
+            "Impersonation Incidents - Search Query is required when Impersonation Incidents - Search Field is set."
+        )
+
+
+def build_impersonation_fetch_filters(params: dict) -> dict:
+    """Build the impersonation logs fetch filters from the instance parameters.
+
+    Empty parameters are not sent. Missing parameters (instances configured before they existed) use their defaults.
+    """
+    filters: dict[str, Any] = {}
+    tagged_malicious = params.get("impersonation_tagged_malicious", "True")
+    if tagged_malicious in ("True", "False"):
+        filters["taggedMalicious"] = tagged_malicious == "True"
+    if identifiers := argToList(params.get("impersonation_identifiers")):
+        filters["identifiers"] = identifiers
+    if actions := argToList(params.get("impersonation_actions")):
+        filters["actions"] = actions
+    if search_field := params.get("impersonation_search_field"):
+        filters["searchField"] = search_field
+    if query := (params.get("impersonation_search_query") or "").strip():
+        filters["query"] = query
+    return filters
+
+
+def build_held_message_fetch_filters(params: dict) -> dict:
+    """Build the held messages fetch filters from the instance parameters. A search field without a value is ignored."""
+    search_value = (params.get("held_message_search_value") or "").strip()
+    if not search_value:
+        return {}
+    return {"searchBy": {"fieldName": params.get("held_message_search_field") or "all", "value": search_value}}
+
+
 def get_log_type_fetch_time(last_run: dict, time_key: str, default_fetch_date_time: str) -> str:
     """
     Get the fetch time for a specific log type from last_run, or return default.
@@ -2106,6 +2170,8 @@ def get_log_type_fetch_time(last_run: dict, time_key: str, default_fetch_date_ti
 
 
 def fetch_incidents():
+    params = demisto.params()
+    validate_impersonation_fetch_filters(params)
     last_run = demisto.getLastRun()
     demisto.debug(f"Before fetch {last_run=}")
 
@@ -2127,7 +2193,7 @@ def fetch_incidents():
             log_type="url",
             api_endpoint="/api/ttp/url/get-logs",
             response_param="clickLogs",
-            search_params={"from": url_fetch_date_time, "scanResult": "malicious", "oldestFirst": True},
+            search_params={"from": url_fetch_date_time, "oldestFirst": True, **build_url_fetch_filters(params)},
             to_incident_func=url_to_incident,
             last_run=last_run,
             current_fetch=current_fetch,
@@ -2143,7 +2209,7 @@ def fetch_incidents():
             log_type="attachment",
             api_endpoint="/api/ttp/attachment/get-logs",
             response_param="attachmentLogs",
-            search_params={"from": attachment_fetch_date_time, "scanResult": "malicious", "oldestFirst": True},
+            search_params={"from": attachment_fetch_date_time, "oldestFirst": True, **build_attachment_fetch_filters(params)},
             to_incident_func=attachment_to_incident,
             last_run=last_run,
             current_fetch=current_fetch,
@@ -2159,7 +2225,11 @@ def fetch_incidents():
             log_type="impersonation",
             api_endpoint="/api/ttp/impersonation/get-logs",
             response_param="impersonationLogs",
-            search_params={"from": impersonation_fetch_date_time, "taggedMalicious": True, "oldestFirst": True},
+            search_params={
+                "from": impersonation_fetch_date_time,
+                "oldestFirst": True,
+                **build_impersonation_fetch_filters(params),
+            },
             to_incident_func=impersonation_to_incident,
             last_run=last_run,
             current_fetch=current_fetch,
@@ -2175,7 +2245,7 @@ def fetch_incidents():
             log_type="held_message",
             api_endpoint="/api/gateway/get-hold-message-list",
             response_param=None,
-            search_params={"start": held_message_fetch_date_time, "admin": True},
+            search_params={"start": held_message_fetch_date_time, "admin": True, **build_held_message_fetch_filters(params)},
             to_incident_func=held_to_incident,
             last_run=last_run,
             current_fetch=current_fetch,

@@ -1410,6 +1410,192 @@ class TestFetchIncidents:
 
         assert set_last_run_mock.called
 
+    @freeze_time("2024-01-15T12:00:00Z")
+    def test_fetch_incidents_sends_fetch_filters(self, mocker):
+        """
+        Given: Fetch filter parameters set for all incident types.
+        When: Running fetch_incidents.
+        Then: Each log type request includes its filters, and the attachment request no longer sends scanResult.
+        """
+        mocker.patch.object(MimecastV2, "FETCH_URL", True)
+        mocker.patch.object(MimecastV2, "FETCH_ATTACHMENTS", True)
+        mocker.patch.object(MimecastV2, "FETCH_IMPERSONATIONS", True)
+        mocker.patch.object(MimecastV2, "FETCH_HELD_MESSAGES", True)
+        mocker.patch.object(
+            demisto,
+            "params",
+            return_value={
+                "url_scan_result": "all",
+                "url_route": "inbound",
+                "attachment_result": "safe",
+                "attachment_route": "outbound",
+                "impersonation_tagged_malicious": "Any",
+                "impersonation_search_field": "subject",
+                "impersonation_search_query": "invoice",
+                "held_message_search_field": "sender",
+                "held_message_search_value": "user@example.com",
+            },
+        )
+        mocker.patch.object(demisto, "getLastRun", return_value={})
+        mocker.patch.object(demisto, "setLastRun")
+        mocker.patch.object(demisto, "incidents")
+        fetch_log_type_mock = mocker.patch.object(MimecastV2, "fetch_log_type")
+
+        MimecastV2.fetch_incidents()
+
+        search_params = {call.kwargs["log_type"]: call.kwargs["search_params"] for call in fetch_log_type_mock.call_args_list}
+        assert search_params["url"]["scanResult"] == "all"
+        assert search_params["url"]["route"] == "inbound"
+        assert search_params["attachment"]["result"] == "safe"
+        assert search_params["attachment"]["route"] == "outbound"
+        assert "scanResult" not in search_params["attachment"]
+        assert "taggedMalicious" not in search_params["impersonation"]
+        assert search_params["impersonation"]["searchField"] == "subject"
+        assert search_params["impersonation"]["query"] == "invoice"
+        assert search_params["held_message"]["searchBy"] == {"fieldName": "sender", "value": "user@example.com"}
+
+
+class TestFetchFilters:
+    """Tests for the fetch incidents filter builders."""
+
+    @pytest.mark.parametrize(
+        "params, expected",
+        [
+            ({}, {"scanResult": "malicious", "route": "all"}),
+            ({"url_scan_result": "suspicious", "url_route": "internal"}, {"scanResult": "suspicious", "route": "internal"}),
+            ({"url_scan_result": "", "url_route": ""}, {}),
+        ],
+    )
+    def test_build_url_fetch_filters(self, params, expected):
+        """
+        Given: URL fetch filter parameters (missing, set, or empty).
+        When: Building the URL fetch filters.
+        Then: Missing parameters use the defaults, set parameters are sent, and empty parameters are not sent.
+        """
+        assert MimecastV2.build_url_fetch_filters(params) == expected
+
+    @pytest.mark.parametrize(
+        "params, expected",
+        [
+            ({}, {"result": "malicious", "route": "all"}),
+            ({"attachment_result": "timeout", "attachment_route": "inbound"}, {"result": "timeout", "route": "inbound"}),
+            ({"attachment_result": "", "attachment_route": ""}, {}),
+        ],
+    )
+    def test_build_attachment_fetch_filters(self, params, expected):
+        """
+        Given: Attachment fetch filter parameters (missing, set, or empty).
+        When: Building the attachment fetch filters.
+        Then: The documented result field is used, missing parameters use the defaults, and empty parameters are not sent.
+        """
+        assert MimecastV2.build_attachment_fetch_filters(params) == expected
+
+    @pytest.mark.parametrize(
+        "params, expected",
+        [
+            ({}, {"taggedMalicious": True}),
+            ({"impersonation_tagged_malicious": "False"}, {"taggedMalicious": False}),
+            ({"impersonation_tagged_malicious": "Any"}, {}),
+            ({"impersonation_tagged_malicious": ""}, {}),
+            (
+                {
+                    "impersonation_tagged_malicious": "True",
+                    "impersonation_identifiers": ["newly_observed_domain", "internal_user_name"],
+                    "impersonation_actions": "hold,bounce",
+                    "impersonation_search_field": "definition",
+                    "impersonation_search_query": "Executive Protection",
+                },
+                {
+                    "taggedMalicious": True,
+                    "identifiers": ["newly_observed_domain", "internal_user_name"],
+                    "actions": ["hold", "bounce"],
+                    "searchField": "definition",
+                    "query": "Executive Protection",
+                },
+            ),
+            ({"impersonation_search_query": "invoice"}, {"taggedMalicious": True, "query": "invoice"}),
+            ({"impersonation_search_query": "  invoice  "}, {"taggedMalicious": True, "query": "invoice"}),
+            ({"impersonation_search_query": "   "}, {"taggedMalicious": True}),
+        ],
+    )
+    def test_build_impersonation_fetch_filters(self, params, expected):
+        """
+        Given: Impersonation fetch filter parameters.
+        When: Building the impersonation fetch filters.
+        Then: Tagged Malicious maps True/False to booleans and Any omits it, set filters are sent,
+              and the search query is stripped (a blank query is not sent).
+        """
+        assert MimecastV2.build_impersonation_fetch_filters(params) == expected
+
+    @pytest.mark.parametrize(
+        "fetch_impersonations, params",
+        [
+            (True, {"impersonation_search_field": "subject"}),
+            (True, {"impersonation_search_field": "subject", "impersonation_search_query": "   "}),
+            (False, {"impersonation_search_field": "all"}),
+        ],
+    )
+    def test_fetch_incidents_search_field_without_query(self, mocker, fetch_impersonations, params):
+        """
+        Given: The impersonation search field is set without a search query (missing or blank),
+               whether or not impersonation incidents are fetched.
+        When: Running fetch_incidents.
+        Then: A configuration error is raised before any logs are fetched, and the last run is not updated.
+        """
+        mocker.patch.object(MimecastV2, "FETCH_URL", True)
+        mocker.patch.object(MimecastV2, "FETCH_IMPERSONATIONS", fetch_impersonations)
+        mocker.patch.object(demisto, "params", return_value=params)
+        mocker.patch.object(demisto, "getLastRun", return_value={})
+        set_last_run_mock = mocker.patch.object(demisto, "setLastRun")
+        fetch_log_type_mock = mocker.patch.object(MimecastV2, "fetch_log_type")
+
+        with pytest.raises(DemistoException, match="Search Query is required"):
+            MimecastV2.fetch_incidents()
+
+        fetch_log_type_mock.assert_not_called()
+        set_last_run_mock.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "params, expected",
+        [
+            ({}, {}),
+            ({"held_message_search_field": "subject"}, {}),
+            ({"held_message_search_value": "invoice"}, {"searchBy": {"fieldName": "all", "value": "invoice"}}),
+            ({"held_message_search_value": " invoice "}, {"searchBy": {"fieldName": "all", "value": "invoice"}}),
+            ({"held_message_search_field": "subject", "held_message_search_value": "   "}, {}),
+            (
+                {"held_message_search_field": "reasonCode", "held_message_search_value": "Spam Signature"},
+                {"searchBy": {"fieldName": "reasonCode", "value": "Spam Signature"}},
+            ),
+        ],
+    )
+    def test_build_held_message_fetch_filters(self, params, expected):
+        """
+        Given: Held messages fetch filter parameters.
+        When: Building the held messages fetch filters.
+        Then: A search value alone is sent with fieldName=all, and a search field alone is ignored.
+        """
+        assert MimecastV2.build_held_message_fetch_filters(params) == expected
+
+    @pytest.mark.parametrize(
+        "fetch_impersonations, params",
+        [
+            (True, {"isFetch": True, "impersonation_search_field": "subject"}),
+            (False, {"isFetch": True, "incidentsToFetch": "Url", "impersonation_search_field": "subject"}),
+            (False, {"isFetch": False, "impersonation_search_field": "subject"}),
+        ],
+    )
+    def test_test_module_validates_impersonation_fetch_filters(self, mocker, fetch_impersonations, params):
+        """
+        Given: An impersonation search field without a search query, whether or not impersonation incidents are fetched.
+        When: Running test-module.
+        Then: A configuration error is raised.
+        """
+        mocker.patch.object(MimecastV2, "FETCH_IMPERSONATIONS", fetch_impersonations)
+        mocker.patch.object(demisto, "params", return_value=params)
+        with pytest.raises(DemistoException, match="Search Query is required"):
+            MimecastV2.test_module()
+
 
 class TestHttpRequestErrorHandling:
     """Tests for the v2 error-envelope parsing in http_request."""

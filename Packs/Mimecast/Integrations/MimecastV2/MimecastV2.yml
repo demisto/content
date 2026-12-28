@@ -157,6 +157,176 @@ configuration:
   supportedModules:
   - agentix
   - xsiam
+- defaultvalue: malicious
+  display: Url Incidents - Scan Result
+  name: url_scan_result
+  type: 15
+  options:
+  - malicious
+  - suspicious
+  - clean
+  - all
+  required: false
+  additionalinfo: Fetch only URL logs with this scan result.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- defaultvalue: all
+  display: Url Incidents - Route
+  name: url_route
+  type: 15
+  options:
+  - all
+  - inbound
+  - outbound
+  - internal
+  required: false
+  additionalinfo: Fetch only URL logs with this email route.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- defaultvalue: malicious
+  display: Attachments Incidents - Result
+  name: attachment_result
+  type: 15
+  options:
+  - malicious
+  - unsafe
+  - safe
+  - timeout
+  - error
+  - all
+  required: false
+  additionalinfo: Fetch only attachment logs with this scan result.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- defaultvalue: all
+  display: Attachments Incidents - Route
+  name: attachment_route
+  type: 15
+  options:
+  - all
+  - inbound
+  - outbound
+  - internal
+  required: false
+  additionalinfo: Fetch only attachment logs with this email route.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- defaultvalue: 'True'
+  display: Impersonation Incidents - Tagged Malicious
+  name: impersonation_tagged_malicious
+  type: 15
+  options:
+  - 'True'
+  - 'False'
+  - Any
+  required: false
+  additionalinfo: Fetch only impersonation logs that were tagged as malicious (True), not tagged as malicious (False), or both (Any).
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- display: Impersonation Incidents - Identifiers
+  name: impersonation_identifiers
+  type: 16
+  options:
+  - similar_internal_domain
+  - newly_observed_domain
+  - internal_user_name
+  - reply_address_mismatch
+  - targeted_threat_dictionary
+  - custom_external_domain
+  - mimecast_external_domain
+  - advanced_similar_internal_domain
+  - advanced_custom_external_domain
+  - advanced_mimecast_external_domain
+  - custom_name_list
+  required: false
+  additionalinfo: Fetch only impersonation logs that match these identifiers.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- display: Impersonation Incidents - Actions
+  name: impersonation_actions
+  type: 16
+  options:
+  - hold
+  - bounce
+  - none
+  required: false
+  additionalinfo: Fetch only impersonation logs where one of these actions was taken.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- display: Impersonation Incidents - Search Field
+  name: impersonation_search_field
+  type: 15
+  options:
+  - senderAddress
+  - recipientAddress
+  - subject
+  - definition
+  - all
+  required: false
+  additionalinfo: The field to search with the Impersonation Incidents - Search Query value. Requires a search query.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- display: Impersonation Incidents - Search Query
+  name: impersonation_search_query
+  type: 0
+  required: false
+  additionalinfo: Fetch only impersonation logs that match this text in the Impersonation Incidents - Search Field. If no search field is selected, all fields are searched.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- display: Held Messages Incidents - Search Field
+  name: held_message_search_field
+  type: 15
+  options:
+  - all
+  - subject
+  - sender
+  - recipient
+  - reasonCode
+  - senderIP
+  required: false
+  additionalinfo: The field to search with the Held Messages Incidents - Search Value. Ignored if no search value is set.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
+- display: Held Messages Incidents - Search Value
+  name: held_message_search_value
+  type: 0
+  required: false
+  additionalinfo: Fetch only held messages that match this text in the Held Messages Incidents - Search Field. If no search field is selected, all fields are searched.
+  section: Collect
+  advanced: true
+  supportedModules:
+  - agentix
+  - xsiam
 - display: Trust any certificate (not secure)
   name: new_insecure
   type: 8
