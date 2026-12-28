@@ -28,7 +28,8 @@
     "supportedModules": [
         "xsiam",
         "cloud_runtime_security",
-        "data_security"
+        "data_security",
+        "identity_threat"
     ],
     "hidden": false
 }
