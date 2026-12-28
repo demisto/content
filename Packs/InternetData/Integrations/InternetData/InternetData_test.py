@@ -138,6 +138,17 @@ def test_ip_refusals(client, requests_mock, status, body, message):
         ip_command(client, {"ip": "8.8.8.8"})
 
 
+@pytest.mark.parametrize("wait, message", [("7", "Try again in 7 seconds"), ("Mon, 28 Dec 2026 10:00:00 GMT", "in a minute")])
+def test_ip_rate_limit_is_no_quota(client, requests_mock, wait, message):
+    """Given a 429 that names a wait, when ip runs, then it says when to try again and never that the quota is used up."""
+    headers = {"Retry-After": wait}
+    requests_mock.get(f"{BASE_URL}8.8.8.8", status_code=429, json={"error": "too many requests"}, headers=headers)
+
+    with pytest.raises(DemistoException, match=message) as raised:
+        ip_command(client, {"ip": "8.8.8.8"})
+    assert "quota" not in str(raised.value)
+
+
 @pytest.mark.parametrize("value", ["AS15169", "as15169", "15169", "AS 15169"])
 def test_asn_lookup(client, requests_mock, value):
     """Given an AS number in any of its usual forms, when the ASN lookup runs, then it asks for that number."""
@@ -195,7 +206,7 @@ def test_domain_lookup_not_a_domain(client):
 def test_ip_place_shows_the_venue(client, requests_mock):
     """
     Given an address whose network serves a venue, when ip runs, then the War Room names the venue and its kind,
-    and an address that serves none shows no place.
+    an address that serves none shows no place, and a plan that leaves the name out says so.
     """
     campus = util_load_json("ip_relay.json") | {
         "is_place": True,
@@ -203,9 +214,12 @@ def test_ip_place_shows_the_venue(client, requests_mock):
     }
     requests_mock.get(f"{BASE_URL}128.112.0.1", json=campus)
     requests_mock.get(f"{BASE_URL}104.28.228.77", json=util_load_json("ip_relay.json") | {"is_place": False, "place": {}})
+    unnamed = {key: value for key, value in util_load_json("ip_relay.json").items() if key != "place"} | {"is_place": True}
+    requests_mock.get(f"{BASE_URL}104.28.228.78", json=unnamed)
 
-    [venue, none] = ip_command(client, {"ip": "128.112.0.1,104.28.228.77"})
+    [venue, none, hidden] = ip_command(client, {"ip": "128.112.0.1,104.28.228.77,104.28.228.78"})
 
     assert "| Princeton University (university) |" in venue.readable_output
     assert venue.outputs["place"]["name"] == "Princeton University"
     assert "Place" not in none.readable_output
+    assert "| Yes (the key's plan doesn't name it) |" in hidden.readable_output
