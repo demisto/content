@@ -442,6 +442,9 @@ class Client(BaseClient):
 
         """
         demisto.debug("CDL - Fetching access token")
+        # _http_request mounts its retry policy on the shared session and leaves it there, so the original
+        # adapter is restored afterwards to keep these retries from applying to the SLS query requests.
+        original_https_adapter = self._session.adapters["https://"]
         try:
             token = get_encrypted(self.refresh_token, self.enc_key)
             if self.use_fr_token_headers:
@@ -464,6 +467,8 @@ class Client(BaseClient):
                 demisto.error("The request to retrieve the access token has failed with 400 status code.")
                 demisto.setIntegrationContext(self._cache_failure_times(demisto.getIntegrationContext()))
             raise e
+        finally:
+            self._session.mount("https://", original_https_adapter)
 
         self.reset_failure_times()
         return oproxy_response
