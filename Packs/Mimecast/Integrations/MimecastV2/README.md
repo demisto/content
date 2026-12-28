@@ -26,6 +26,17 @@ Mimecast uses quotas per period of time (i.e. rate limits) that apply to every A
    | Fetch impersonation incidents | False |
    | Incident type | False |
    | Hours before first fetch to retrieve incidents | False |
+   | Url Incidents - Scan Result | False |
+   | Url Incidents - Route | False |
+   | Attachments Incidents - Result | False |
+   | Attachments Incidents - Route | False |
+   | Impersonation Incidents - Tagged Malicious | False |
+   | Impersonation Incidents - Identifiers | False |
+   | Impersonation Incidents - Actions | False |
+   | Impersonation Incidents - Search Field | False |
+   | Impersonation Incidents - Search Query | False |
+   | Held Messages Incidents - Search Field | False |
+   | Held Messages Incidents - Search Value | False |
    | Incident type | False |
    | Fetch incidents | False |
    | Incident type | False |
@@ -35,6 +46,26 @@ Mimecast uses quotas per period of time (i.e. rate limits) that apply to every A
    | Incidents Fetch Interval | False |
 
 > **Note:** The fields `User Email Address (Use for auto token refresh)` and `Password` are not mandatory fields. You will only need them if you have expiry set on the auth of the user account you use to create the API keys. They will be used to auto refresh the API key once it expires.
+
+## Fetch Incidents
+
+You can filter the fetched incidents of each incident type with the following advanced parameters. Each parameter applies only when its incident type (or **All**) is selected in **Fetch incident types**. A parameter left empty is not sent to the API.
+
+| **Incident type** | **Parameter** | **Default** | **Description** |
+| --- | --- | --- | --- |
+| Url | Url Incidents - Scan Result | malicious | Fetch only URL logs with this scan result. Possible values: malicious, suspicious, clean, all. |
+| Url | Url Incidents - Route | all | Fetch only URL logs with this email route. Possible values: all, inbound, outbound, internal. |
+| Attachments | Attachments Incidents - Result | malicious | Fetch only attachment logs with this scan result. Possible values: malicious, unsafe, safe, timeout, error, all. |
+| Attachments | Attachments Incidents - Route | all | Fetch only attachment logs with this email route. Possible values: all, inbound, outbound, internal. |
+| Impersonation | Impersonation Incidents - Tagged Malicious | True | Fetch only impersonation logs that were tagged as malicious (True), not tagged as malicious (False), or both (Any). |
+| Impersonation | Impersonation Incidents - Identifiers | | Fetch only impersonation logs that match these identifiers. |
+| Impersonation | Impersonation Incidents - Actions | | Fetch only impersonation logs where one of these actions was taken. Possible values: hold, bounce, none. |
+| Impersonation | Impersonation Incidents - Search Field | | The field to search with the search query. Possible values: senderAddress, recipientAddress, subject, definition, all. Requires **Impersonation Incidents - Search Query**. |
+| Impersonation | Impersonation Incidents - Search Query | | Fetch only impersonation logs that match this text. If no search field is selected, all fields are searched. |
+| Held Messages | Held Messages Incidents - Search Field | | The field to search with the search value. Possible values: all, subject, sender, recipient, reasonCode, senderIP. Ignored if no search value is set. |
+| Held Messages | Held Messages Incidents - Search Value | | Fetch only held messages that match this text. If no search field is selected, all fields are searched. |
+
+> **Note:** Attachment incidents are now filtered by the **Attachments Incidents - Result** parameter, which defaults to `malicious`. Previously, the attachment fetch filter was ignored by the API, so attachment logs with any result were fetched. Existing instances now fetch only malicious attachment logs. To fetch all attachment logs, set **Attachments Incidents - Result** to `all`.
 
 ## Commands
 
