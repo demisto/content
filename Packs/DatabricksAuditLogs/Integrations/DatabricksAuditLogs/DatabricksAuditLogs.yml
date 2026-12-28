@@ -1,6 +1,7 @@
 name: Databricks Audit Logs
 display: Databricks Audit Logs
 category: Analytics & SIEM
+provider: Databricks
 sectionorder:
 - Connect
 - Collect

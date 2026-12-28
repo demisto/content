@@ -43,6 +43,12 @@ WAIT_TIMEOUT = "50s"
 # Must exceed WAIT_TIMEOUT, because the submit call can block for up to that long.
 REQUEST_TIMEOUT_SECONDS = 70
 BYTE_LIMIT = 16_000_000
+# Bounded retries with backoff for throttling and transient server errors.
+RETRIES = 3
+BACKOFF_FACTOR = 2
+RETRY_STATUSES = [429, 500, 502, 503, 504]
+# The submit call retries only when Databricks did not accept the statement, so it is never submitted twice.
+SUBMIT_RETRY_STATUSES = [429, 503]
 
 PENDING_STATES = {"PENDING", "RUNNING"}
 SUCCEEDED_STATE = "SUCCEEDED"
@@ -95,6 +101,17 @@ class Client(BaseClient):
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
 
+    def _request(self, method: str, url_suffix: str, retry_statuses: list[int] = RETRY_STATUSES, **kwargs) -> dict:
+        """Send a request, retrying the given statuses up to RETRIES times with backoff."""
+        return self._http_request(
+            method,
+            url_suffix,
+            retries=RETRIES,
+            status_list_to_retry=retry_statuses,
+            backoff_factor=BACKOFF_FACTOR,
+            **kwargs,
+        )
+
     def _resolve_ucp_capability(self) -> tuple:
         """Select the connection profile by the handler's sub-capability, for every command."""
         return UCP_CAPABILITY, UCP_SUB_CAPABILITY
@@ -111,18 +128,18 @@ class Client(BaseClient):
             "wait_timeout": WAIT_TIMEOUT,
             "on_wait_timeout": "CONTINUE",
         }
-        return self._http_request("POST", "/api/2.0/sql/statements", json_data=body)
+        return self._request("POST", "/api/2.0/sql/statements", retry_statuses=SUBMIT_RETRY_STATUSES, json_data=body)
 
     def get_sql_statement_status(self, statement_id: str) -> dict:
         """API 2: poll the statement status."""
-        return self._http_request("GET", f"/api/2.0/sql/statements/{statement_id}")
+        return self._request("GET", f"/api/2.0/sql/statements/{statement_id}")
 
     def get_sql_result_chunk(self, statement_id: str, chunk_index: int) -> dict:
         """API 3: download a result chunk."""
-        return self._http_request("GET", f"/api/2.0/sql/statements/{statement_id}/result/chunks/{chunk_index}")
+        return self._request("GET", f"/api/2.0/sql/statements/{statement_id}/result/chunks/{chunk_index}")
 
     def cancel_sql_statement(self, statement_id: str) -> dict:
-        return self._http_request("POST", f"/api/2.0/sql/statements/{statement_id}/cancel")
+        return self._request("POST", f"/api/2.0/sql/statements/{statement_id}/cancel")
 
 
 """ HELPER FUNCTIONS """
@@ -203,10 +220,10 @@ def get_statement_state(response: dict) -> str:
 def cancel_statement(client: Client, statement_id: str) -> None:
     try:
         client.cancel_sql_statement(statement_id)
-        demisto.debug(f"Cancelled statement {statement_id}.")
+        demisto.debug(f"[Query] Cancelled statement {statement_id}.")
     except Exception as e:  # Best effort - an orphaned statement expires on its own.
-        demisto.debug(traceback.format_exc())
-        demisto.debug(f"Failed to cancel statement {statement_id}: {e}")
+        demisto.debug(f"[Query] {traceback.format_exc()}")
+        demisto.debug(f"[Query] Failed to cancel statement {statement_id}: {e}")
 
 
 def run_audit_query(
@@ -221,12 +238,12 @@ def run_audit_query(
     calls = 1
     statement_id = response.get("statement_id", "")
     state = get_statement_state(response)
-    demisto.debug(f"Submitted statement {statement_id}, state={state}.")
+    demisto.debug(f"[Query] Submitted statement {statement_id}, state={state}.")
 
     while state in PENDING_STATES:
         if calls >= max_calls:
             demisto.info(
-                f"Statement {statement_id} is still {state} after {calls} calls. Cancelling it; "
+                f"[Query] Statement {statement_id} is still {state} after {calls} calls. Cancelling it; "
                 "the next run will retry from the same checkpoint."
             )
             cancel_statement(client, statement_id)
@@ -235,7 +252,7 @@ def run_audit_query(
         response = client.get_sql_statement_status(statement_id)
         calls += 1
         state = get_statement_state(response)
-        demisto.debug(f"Polled statement {statement_id}, state={state}.")
+        demisto.debug(f"[Query] Polled statement {statement_id}, state={state}.")
 
     if state != SUCCEEDED_STATE:
         error = (response.get("status") or {}).get("error") or {}
@@ -252,22 +269,27 @@ def run_audit_query(
     while next_chunk_index is not None:
         if calls >= max_calls:
             demisto.info(
-                f"Call budget used up with chunk {next_chunk_index} of statement {statement_id} still pending. "
+                f"[Query] Call budget used up with chunk {next_chunk_index} of statement {statement_id} still pending. "
                 f"Keeping the {len(rows)} rows received; the next run resumes after the last one."
             )
             break
         chunk = client.get_sql_result_chunk(statement_id, next_chunk_index)
         calls += 1
-        rows.extend(chunk.get("data_array") or [])
+        chunk_rows = chunk.get("data_array") or []
+        rows.extend(chunk_rows)
+        demisto.debug(
+            f"[Query] Downloaded chunk {next_chunk_index} of statement {statement_id}: "
+            f"{len(chunk_rows)} rows, {len(rows)} rows so far."
+        )
         next_chunk_index = chunk.get("next_chunk_index")
 
     if manifest.get("truncated"):
         demisto.info(
-            f"The result of statement {statement_id} was truncated at the byte limit. "
+            f"[Query] The result of statement {statement_id} was truncated at the byte limit. "
             f"Keeping the {len(rows)} rows received; the next run resumes after the last one."
         )
 
-    demisto.debug(f"Statement {statement_id} returned {len(rows)} rows using {calls} calls.")
+    demisto.debug(f"[Query] Statement {statement_id} returned {len(rows)} rows using {calls} calls.")
     return AuditQueryResult(columns=columns, rows=rows, completed=True)
 
 
@@ -342,7 +364,7 @@ def get_audit_events(
         The events, and whether the query completed (False when it was cancelled before finishing).
     """
     require_warehouse_id(warehouse_id)
-    demisto.debug(f"Getting audit events after event_time={start_time}, event_id={last_event_id!r}, before {end_time}.")
+    demisto.debug(f"[Query] Getting audit events after event_time={start_time}, event_id={last_event_id!r}, before {end_time}.")
     result = run_audit_query(
         client,
         warehouse_id,
@@ -390,12 +412,12 @@ def fetch_events(
         # (ISO strings in one format compare chronologically; never move the checkpoint backwards.)
         next_time = max(end_time, start_time)
         next_run = {"last_event_time": next_time, "last_event_id": "" if next_time != start_time else last_event_id}
-        demisto.debug(f"No new audit events. Next run: {next_run}.")
+        demisto.debug(f"[Fetch] No new audit events. Next run: {next_run}.")
         return [], next_run
 
     last_event = events[-1]
     next_run = {"last_event_time": last_event.get("event_time"), "last_event_id": last_event.get("event_id") or ""}
-    demisto.debug(f"Fetched {len(events)} audit events. Next run: {next_run}.")
+    demisto.debug(f"[Fetch] Fetched {len(events)} audit events. Next run: {next_run}.")
     return events, next_run
 
 
@@ -404,7 +426,9 @@ def get_events_command(client: Client, warehouse_id: str, collect_account_level_
 
     By default the window is the one the first fetch reads: [now - 16 minutes, now - 15 minutes).
     """
-    limit = arg_to_number(args.get("limit")) or DEFAULT_GET_EVENTS_LIMIT
+    limit = arg_to_number(args.get("limit"))
+    if limit is None:
+        limit = DEFAULT_GET_EVENTS_LIMIT
     if limit <= 0:
         raise DemistoException("The limit argument must be a positive number.")
     lag_end = get_lag_end()
@@ -436,11 +460,11 @@ def get_events_command(client: Client, warehouse_id: str, collect_account_level_
 """ MAIN FUNCTION """
 
 
-def main() -> None:  # pragma: no cover
+def main() -> None:
     params = demisto.params()
     args = demisto.args()
     command = demisto.command()
-    demisto.debug(f"Command being called is {command}")
+    demisto.debug(f"[Main] Command being called is {command}")
 
     try:
         # Connector instances get the token brokered by the platform (BaseClient injects it);
@@ -477,7 +501,7 @@ def main() -> None:  # pragma: no cover
             raise NotImplementedError(f"Command {command} is not implemented.")
 
     except Exception as e:
-        demisto.error(traceback.format_exc())
+        demisto.error(f"[Main] {traceback.format_exc()}")
         return_error(f"Failed to execute {command} command.\nError:\n{e}")
 
 

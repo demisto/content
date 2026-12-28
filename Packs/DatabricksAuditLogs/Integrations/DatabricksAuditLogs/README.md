@@ -45,7 +45,7 @@ Each fetch runs the audit query as a SQL statement on the configured warehouse:
 
 Each fetch makes at most 9 calls (1 submit plus up to 8 poll or chunk calls). If the statement is still running when the budget is used up, it is cancelled and the next fetch retries from the same checkpoint.
 
-The checkpoint is the `event_time` and `event_id` of the last event sent. Each fetch resumes strictly after that event in `(event_time, event_id)` order, so no event is dropped or duplicated. Each fetch reads events up to 15 minutes before the fetch time. The first fetch reads the minute that ends 15 minutes ago. When a fetch finds no events, the checkpoint moves forward to the end of that fetch's window.
+The checkpoint is the `event_time` and `event_id` of the last event sent. Each fetch resumes strictly after that event in `(event_time, event_id)` order, so no event is sent twice. Events that Databricks writes to the table more than 15 minutes after they occur are not collected. Each fetch reads events up to 15 minutes before the fetch time. The first fetch reads the minute that ends 15 minutes ago. When a fetch finds no events, the checkpoint moves forward to the end of that fetch's window.
 
 ## Commands
 

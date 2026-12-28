@@ -681,3 +681,131 @@ def test_main_handles_none_params(mocker):
     results, error = _run_main(mocker, "test-module", params)
     error.assert_not_called()
     results.assert_called_once_with("ok")
+
+
+# ---------- client retries ----------
+
+
+@pytest.fixture
+def real_client():
+    return integration.Client(base_url="https://example.cloud.databricks.com", verify=True, proxy=False, api_key="token")
+
+
+def test_submit_retries_only_when_not_accepted(real_client, mocker):
+    """The submit call retries only 429/503, so a statement Databricks accepted is never submitted twice."""
+    http_request = mocker.patch.object(integration.BaseClient, "_http_request", return_value={"statement_id": "s1"})
+
+    real_client.execute_sql_statement("wh", "SELECT 1", [])
+
+    kwargs = http_request.call_args.kwargs
+    assert kwargs["retries"] == integration.RETRIES
+    assert kwargs["status_list_to_retry"] == [429, 503]
+    assert kwargs["backoff_factor"] == integration.BACKOFF_FACTOR
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda c: c.get_sql_statement_status("s1"),
+        lambda c: c.get_sql_result_chunk("s1", 1),
+        lambda c: c.cancel_sql_statement("s1"),
+    ],
+)
+def test_poll_chunk_and_cancel_retry_throttling_and_server_errors(real_client, mocker, call):
+    http_request = mocker.patch.object(integration.BaseClient, "_http_request", return_value={})
+
+    call(real_client)
+
+    kwargs = http_request.call_args.kwargs
+    assert kwargs["retries"] == integration.RETRIES
+    assert kwargs["status_list_to_retry"] == [429, 500, 502, 503, 504]
+    assert kwargs["backoff_factor"] == integration.BACKOFF_FACTOR
+
+
+def test_retries_exhausted_raises_and_keeps_checkpoint(real_client, mocker):
+    """When retries run out, the error propagates out of fetch, so the checkpoint is not advanced."""
+    mocker.patch.object(integration.BaseClient, "_http_request", side_effect=DemistoException("Error in API call [429]"))
+
+    with pytest.raises(DemistoException, match="429"):
+        fetch_events(real_client, "wh", 100, False, {})
+
+
+# ---------- main(): fetch-events ----------
+
+FETCHED_EVENTS = [{"event_time": "2026-12-28T10:00:00.000Z", "event_id": "e1"}]
+NEXT_RUN = {"last_event_time": "2026-12-28T10:00:00.000Z", "last_event_id": "e1"}
+
+
+def _run_fetch_events(mocker, send_side_effect=None):
+    """Run main() with fetch-events, recording the order of the send and setLastRun calls."""
+    mocker.patch.object(integration, "fetch_events", return_value=([dict(e) for e in FETCHED_EVENTS], dict(NEXT_RUN)))
+    mocker.patch.object(integration.demisto, "getLastRun", return_value={})
+    calls = MagicMock()
+    calls.send.side_effect = send_side_effect
+    mocker.patch.object(integration, "send_events_to_xsiam", calls.send)
+    mocker.patch.object(integration.demisto, "setLastRun", calls.set_last_run)
+    _, error = _run_main(mocker, "fetch-events", dict(BASE_PARAMS))
+    return calls, error
+
+
+def test_main_fetch_events_saves_checkpoint_after_send(mocker):
+    calls, error = _run_fetch_events(mocker)
+
+    error.assert_not_called()
+    assert [name for name, _, _ in calls.mock_calls] == ["send", "set_last_run"]
+    sent = calls.send.call_args.kwargs
+    assert sent["events"][0]["_time"] == FETCHED_EVENTS[0]["event_time"]
+    assert sent["vendor"] == integration.VENDOR
+    assert sent["product"] == integration.PRODUCT
+    calls.set_last_run.assert_called_once_with(NEXT_RUN)
+
+
+def test_main_fetch_events_send_failure_keeps_checkpoint(mocker):
+    calls, error = _run_fetch_events(mocker, send_side_effect=DemistoException("send failed"))
+
+    calls.set_last_run.assert_not_called()
+    assert "send failed" in error.call_args.args[0]
+
+
+# ---------- review: errors, limit and late rows ----------
+
+
+@pytest.mark.parametrize("failing_call", ["get_sql_statement_status", "get_sql_result_chunk"])
+def test_fetch_events_api_error_propagates_and_keeps_checkpoint(client, failing_call):
+    """An API error while polling or downloading a chunk propagates, so main() never saves a new checkpoint."""
+    rows = [make_row("2026-10-28T09:50:00.000Z", "evt-1")]
+    if failing_call == "get_sql_statement_status":
+        client.execute_sql_statement.return_value = state_response("PENDING")
+    else:
+        client.execute_sql_statement.return_value = succeeded_response(rows, next_chunk_index=1)
+    getattr(client, failing_call).side_effect = DemistoException("Error in API call [500]")
+    last_run = {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-0"}
+
+    with pytest.raises(DemistoException, match="500"):
+        fetch_events(client, "wh-1", 10, False, last_run)
+
+    assert last_run == {"last_event_time": "2026-10-28T09:49:41.000Z", "last_event_id": "evt-0"}
+
+
+@pytest.mark.parametrize("limit", ["0", "-1"])
+def test_get_events_command_non_positive_limit_raises(client, limit):
+    with pytest.raises(DemistoException, match="positive number"):
+        get_events_command(client, "wh-1", False, {"limit": limit})
+    client.execute_sql_statement.assert_not_called()
+
+
+def test_fetch_events_row_later_than_lag_is_not_collected(client, mocker):
+    """Accepted limitation: a row written more than 15 minutes after its event_time is behind the checkpoint."""
+    # The fetch at 10:05 reads [09:49, 09:50) and finds nothing, so the checkpoint moves to 09:50.
+    client.execute_sql_statement.return_value = succeeded_response([])
+    freeze_now(mocker, datetime(2026, 10, 28, 10, 5, 0, tzinfo=UTC))
+    _, next_run = fetch_events(client, "wh-1", 10, False, {})
+    assert next_run["last_event_time"] == "2026-10-28T09:50:00.000Z"
+
+    # An event at 09:49:30 lands in the table at 10:05:30 (16 minutes late). The next fetch starts after 09:50,
+    # so the query never asks for it.
+    integration.datetime.now.return_value = datetime(2026, 10, 28, 10, 6, 0, tzinfo=UTC)
+    fetch_events(client, "wh-1", 10, False, next_run)
+
+    parameters = client.execute_sql_statement.call_args.args[2]
+    assert parameters == build_query_parameters("2026-10-28T09:50:00.000Z", "", "2026-10-28T09:51:00.000Z")
