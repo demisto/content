@@ -665,6 +665,7 @@ Backs up the full configuration of a broker (broker settings and the settings of
 #### Human Readable Output
 
 >### Broker Backup
+>
 >|Device ID|Name|File|Applets|Skipped Applets|
 >|---|---|---|---|---|
 >| C3D4E5F6 | broker-kvm-01 | broker_backup_C3D4E5F6_20261228T093000Z.json | db, wec | DSPM Database |
@@ -734,6 +735,7 @@ Restores broker settings, applet settings, or both from a broker-tenant-vm-backu
 #### Human Readable Output
 
 >### Broker Restore
+>
 >|Item|Operation|Result|Action ID|Fields To Re-enter|
 >|---|---|---|---|---|
 >| Broker settings | update | Accepted | e5f5f126-a187-4586-806a-63a08ecbbd91 |  |
@@ -809,6 +811,7 @@ Copies the full configuration of one or more applets from a source broker to one
 #### Human Readable Output
 
 >### Applet Replication from broker-kvm-01
+>
 >|Target|Applet|Operation|Result|Fields To Re-enter|
 >|---|---|---|---|---|
 >| broker-kvm-02 | db | update | updating | password |
