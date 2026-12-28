@@ -76,7 +76,7 @@ script:
     description: Gets audit events from the system.access.audit table. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     arguments:
     - name: should_push_events
-      description: Whether to create events, otherwise the command only displays them.
+      description: Whether to create events. Otherwise, the command only displays them.
       auto: PREDEFINED
       predefined:
       - 'true'

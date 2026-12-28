@@ -65,7 +65,7 @@ Gets audit events from the `system.access.audit` table. Use this command for dev
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| should_push_events | Whether to create events, otherwise the command only displays them. Possible values are: true, false. Default is false. | Optional |
+| should_push_events | Whether to create events. Otherwise, the command only displays them. Possible values are: true, false. Default is false. | Optional |
 | limit | The maximum number of events to return. Default is 10. | Optional |
 | start_time | The start time from which to return events. The command supports ISO 8601 (for example, 2026-10-28T09:00:00Z) or a relative time (for example, 1 hour, 2 days). The default start time is 16 minutes ago. | Optional |
 | end_time | The time before which to return events. The command supports ISO 8601 (for example, 2026-10-28T10:00:00Z) or a relative time (for example, 15 minutes). The default end time is 15 minutes ago, because Databricks writes audit events to the table late. | Optional |
