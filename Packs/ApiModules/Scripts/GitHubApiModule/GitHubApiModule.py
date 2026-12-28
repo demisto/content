@@ -3717,7 +3717,7 @@ async def run_github_mcp() -> None:  # pragma: no cover
 """ GITHUB EVENT COLLECTOR """
 
 VENDOR = "github"
-PRODUCT = "github-audit"
+PRODUCT = "github"
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 MAX_CALLS_PER_FETCH = 10
 DEFAULT_LIMIT = 1000
@@ -3820,6 +3820,8 @@ def fetch_audit_logs(client: GitHubClient, url: str, include: str, after: Any, l
     events = events[:limit]
     for event in events:
         event["_source_log_type"] = AUDIT_SOURCE_LOG_TYPE
+        # The parsing rule that sets _time from created_at covers only the github_github_audit_raw dataset.
+        event["_time"] = timestamp_to_datestring(event.get("created_at") or event["@timestamp"], DATETIME_FORMAT, is_utc=True)
     return events
 
 

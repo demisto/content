@@ -2546,17 +2546,19 @@ def test_to_alert_event(updated_at, expected_status, expected_time):
 def test_fetch_audit_logs_pages_by_last_timestamp():
     """Given: two audit-log pages followed by an empty page
     When: fetching audit logs with a limit of 3
-    Then: each next request filters after the last @timestamp, rows get _source_log_type 'audit', and the limit applies
+    Then: each next request filters after the last @timestamp, rows get _source_log_type 'audit' and _time from created_at
+          (or @timestamp when it is missing), and the limit applies
     """
     client = FakeClient(
         [
-            ([{"@timestamp": 1636934400000}, {"@timestamp": 1636934460000}], None),
+            ([{"@timestamp": 1636934400000, "created_at": 1636934399000}, {"@timestamp": 1636934460000}], None),
             ([{"@timestamp": 1636934520000}, {"@timestamp": 1636934580000}], None),
         ]
     )
     events = GitHubEventCollectorUCP.fetch_audit_logs(client, ORG_AUDIT_LOG_URL, "all", 1636934400000, 3)
     assert [event["@timestamp"] for event in events] == [1636934400000, 1636934460000, 1636934520000]
     assert {event["_source_log_type"] for event in events} == {"audit"}
+    assert [event["_time"] for event in events] == ["2021-11-14T23:59:59Z", "2021-11-15T00:01:00Z", "2021-11-15T00:02:00Z"]
     assert client.calls[0] == (
         ORG_AUDIT_LOG_URL,
         {"include": "all", "order": "asc", "per_page": 100, "phrase": "created:>2021-11-15T00:00:00Z"},
