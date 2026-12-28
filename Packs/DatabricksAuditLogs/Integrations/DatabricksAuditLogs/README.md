@@ -1,10 +1,10 @@
 Collects Databricks audit events, including login events, from the `system.access.audit` system table into Cortex, using the SQL Statement Execution API.
-This integration is available only on the Cortex platform. Configure it from the **Databricks** connector, under the **Log Collection and Threat Detection** capability, where the Personal Access Token is entered in the connector's connection. You can also create an instance from the integration settings, and enter the Personal Access Token in the instance. The events are stored in the `databricks_databricks_raw` dataset.
+This integration is available only on the Cortex Platform. Configure it from the **Databricks** connector, under the **Log Collection and Threat Detection** capability, where the Personal Access Token is entered in the connector's connection. You can also create an instance from the integration settings, and enter the Personal Access Token in the instance. The events are stored in the `databricks_databricks_raw` dataset.
 
 ## Prerequisites
 
 1. Enable Unity Catalog on the workspace, and enable the `system.access` system schema.
-2. **Databricks Workspace URL**: the first part of the address in your browser when you are logged in to the workspace, for example `https://dbc-xxxxx.cloud.databricks.com`.
+2. **Databricks Workspace URL**: the first part of the address in your browser when you are logged in to the workspace, for example `https://<workspace>.cloud.databricks.com`.
 3. **Warehouse ID**: pick the SQL warehouse that runs the audit query.
    1. In the left sidebar, click **SQL Warehouses**.
    2. Click the warehouse you want to use (for example, **Serverless Starter Warehouse**).
@@ -25,7 +25,7 @@ Most audit events are available only in the region of their workspace, while acc
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Databricks Workspace URL | The workspace host, for example `https://dbc-xxxxx.cloud.databricks.com`. | True |
+| Databricks Workspace URL | The workspace host, for example `https://<workspace>.cloud.databricks.com`. | True |
 | Personal Access Token | The personal access token with the `sql` scope (or with no scope restriction). Required when you create the instance from the integration settings. Leave empty when you create the instance from the Databricks connector, where you enter the token in the connection. | False |
 | Warehouse ID | The ID of the SQL warehouse that runs the audit query. | True |
 | Trust any certificate (not secure) | | False |

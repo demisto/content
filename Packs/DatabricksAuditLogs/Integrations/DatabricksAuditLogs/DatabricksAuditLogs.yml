@@ -13,7 +13,7 @@ configuration:
   type: 0
   required: true
   section: Connect
-  additionalinfo: The workspace host, for example https://dbc-xxxxx.cloud.databricks.com.
+  additionalinfo: The workspace host, for example https://<workspace>.cloud.databricks.com.
 - displaypassword: Personal Access Token
   name: credentials
   type: 9

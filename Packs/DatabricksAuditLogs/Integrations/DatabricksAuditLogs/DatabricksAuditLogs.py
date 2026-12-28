@@ -144,7 +144,7 @@ class AuditQueryResult:
 def normalize_base_url(url: str | None) -> str:
     url = (url or "").strip().rstrip("/")
     if not url:
-        raise DemistoException("Databricks Workspace URL is required, for example https://dbc-xxxxx.cloud.databricks.com.")
+        raise DemistoException("Databricks Workspace URL is required, for example https://<workspace>.cloud.databricks.com.")
     if not url.startswith(("https://", "http://")):
         url = f"https://{url}"
     return url

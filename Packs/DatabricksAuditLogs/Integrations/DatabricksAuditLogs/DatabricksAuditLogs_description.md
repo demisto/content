@@ -5,7 +5,7 @@ Collects Databricks audit events, including login events, from the `system.acces
 ### Prerequisites
 
 1. Enable Unity Catalog on the workspace, and enable the `system.access` system schema.
-2. **Databricks Workspace URL**: the first part of the address in your browser when you are logged in to the workspace, for example `https://dbc-xxxxx.cloud.databricks.com`.
+2. **Databricks Workspace URL**: the first part of the address in your browser when you are logged in to the workspace, for example `https://<workspace>.cloud.databricks.com`.
 3. **Warehouse ID**: the SQL warehouse that runs the audit query.
    1. In the left sidebar, click **SQL Warehouses**.
    2. Click the warehouse you want to use (for example, **Serverless Starter Warehouse**).
