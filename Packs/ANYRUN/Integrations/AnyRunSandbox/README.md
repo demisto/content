@@ -445,7 +445,7 @@ Retrieves an analysis report, AI summary, or indicators for an ANY.RUN task.
 
 The `ai` format displays the executive summary first, followed by the execution flow. If the execution flow is missing or empty, it displays the attack chain instead. The original text is available in context. The `tier1-html` format attaches the Tier1 report as `anyrun_tier1_report_<task_uuid>.html`.
 
-For malicious or suspicious verdicts, the detonation playbooks request the AI summary first, then Tier1 HTML. If Tier1 is unavailable, the playbooks request full HTML. Each of these steps has a 60-second timeout. IOC processing continues even if all three requests fail.
+For malicious or suspicious verdicts, the detonation playbooks request the AI summary, Tier1 HTML, and full HTML in that order. They request full HTML even if Tier1 fails. Each of these steps has a 60-second timeout. IOC processing continues even if all three requests fail.
 
 #### Base Command
 

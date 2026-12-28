@@ -308,7 +308,7 @@ def wait_notice(params: dict, args: dict) -> CommandResults:
             raw_response={"TaskID": task_uuid, "SandboxURL": url},
             ignore_auto_extract=True,
         )
-    return CommandResults(readable_output=f"Waiting for ANY.RUN submission `{args['queue_id']}` to start.")
+    return CommandResults(readable_output=f"Waiting for ANY.RUN analysis to start. Queue ID: `{args['queue_id']}`")
 
 
 def schedule_check(

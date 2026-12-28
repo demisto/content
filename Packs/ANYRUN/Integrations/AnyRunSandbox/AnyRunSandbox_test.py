@@ -152,7 +152,6 @@ DONE = {"completed": True, "task": {"uuid": "real", "status": 100, "scores": {"v
 @pytest.mark.parametrize("analysis_type", ["file", "url"])
 @pytest.mark.parametrize("event,status", [(QUEUED, "Queued"), (STARTED, "Started"), ({}, "Pending")])
 def test_submit_once(mocker: Any, requests_mock: Any, os_name: str, analysis_type: str, event: dict, status: str) -> None:
-    mocker.patch.object(sandbox, "is_demisto_version_ge", return_value=True)
     mocker.patch.object(
         sandbox, "get_file_content", side_effect=lambda args: {**args, "file_content": b"sample", "filename": "a.txt"}
     )
@@ -182,18 +181,24 @@ def test_submit_once(mocker: Any, requests_mock: Any, os_name: str, analysis_typ
         assert "/tasks/" not in entry["HumanReadable"]
 
 
-def test_no_queue_when_false_or_unsupported(mocker: Any, requests_mock: Any) -> None:
-    mocker.patch.object(sandbox, "is_demisto_version_ge", return_value=False)
-    error = mocker.patch.object(sandbox, "return_error")
+@pytest.mark.parametrize(
+    "options,expected_fields",
+    [
+        pytest.param({}, {}, id="default"),
+        pytest.param({"queue_enable": "false"}, {}, id="disabled"),
+        pytest.param({"queue_enable": True}, {"queue_parallel": True}, id="enabled"),
+    ],
+)
+def test_capacity_error_does_not_retry_or_poll(mocker: Any, requests_mock: Any, options: dict, expected_fields: dict) -> None:
     monitor = mocker.patch.object(sandbox, "read_status")
     requests_mock.post("https://api.any.run/v1/analysis", status_code=429, json={"message": "No available slot"})
-    sandbox.detonate_url_windows({}, {"obj_url": "https://example.test", "queue_enable": True})
-    error.assert_called_once()
-    assert requests_mock.call_count == 0
+
     with pytest.raises(RunTimeException, match="No available slot"):
-        sandbox.detonate_url_windows({}, {"obj_url": "https://example.test", "queue_enable": "false"})
+        sandbox.detonate_url_windows({}, {"obj_url": "https://example.test", **options})
+
     assert requests_mock.call_count == 1
-    assert "queue_parallel" not in requests_mock.last_request.json()
+    fields = requests_mock.last_request.json()
+    assert {key: fields[key] for key in ("queue_enable", "queue_parallel") if key in fields} == expected_fields
     monitor.assert_not_called()
 
 
@@ -633,20 +638,21 @@ def test_html_report(mocker: Any, report_requests: Any, report_format: str, file
     results.assert_called_once_with(file_result.return_value)
 
 
+@pytest.mark.parametrize("report_format", ["tier1-html", "html"])
 @pytest.mark.parametrize("report", [None, "  ", {}])
-def test_empty_tier1_report_triggers_playbook_error_path(mocker: Any, report: Any) -> None:
+def test_empty_html_report_returns_command_error(mocker: Any, report_format: str, report: Any) -> None:
     factory = mocker.patch.object(sandbox.SandboxConnector, "windows")
     factory.return_value.__enter__.return_value.get_analysis_report.return_value = report
     error = mocker.patch.object(sandbox, "return_error")
     results = mocker.patch.object(sandbox, "return_results")
 
-    sandbox.get_analysis_report({}, {"task_uuid": "task", "report_format": "tier1-html"})
+    sandbox.get_analysis_report({}, {"task_uuid": "task", "report_format": report_format})
 
     error.assert_called_once()
     results.assert_not_called()
 
 
-@pytest.mark.parametrize("report_format", ["ai", "tier1-html"])
+@pytest.mark.parametrize("report_format", ["ai", "tier1-html", "html"])
 def test_report_timeout_returns_command_error(mocker: Any, report_format: str) -> None:
     mocker.patch.object(sandbox.demisto, "command", return_value="anyrun-get-analysis-report")
     mocker.patch.object(sandbox.demisto, "params", return_value={})

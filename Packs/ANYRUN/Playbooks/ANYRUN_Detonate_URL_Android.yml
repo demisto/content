@@ -270,7 +270,7 @@ tasks:
       id: 9582ce1d-8166-49d9-9c49-6e0172d5ae6e
       version: -1
       name: '[ANY.RUN] Download full HTML report'
-      description: Attaches the full HTML report if the Tier1 report was unavailable.
+      description: Requests the full HTML report and continues to IOC processing even if this request fails.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
@@ -292,8 +292,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 647.5,
-          "y": 2225
+          "x": 387.5,
+          "y": 2400
         }
       }
     note: false
@@ -322,7 +322,7 @@ tasks:
       {
         "position": {
           "x": 50,
-          "y": 2925
+          "y": 3100
         }
       }
     note: false
@@ -446,7 +446,7 @@ tasks:
       {
         "position": {
           "x": 275,
-          "y": 1700
+          "y": 1875
         }
       }
     note: false
@@ -487,7 +487,7 @@ tasks:
       {
         "position": {
           "x": 275,
-          "y": 1525
+          "y": 1700
         }
       }
     note: false
@@ -526,7 +526,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2400
+          "y": 2575
         }
       }
     note: false
@@ -572,7 +572,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2575
+          "y": 2750
         }
       }
     note: false
@@ -615,7 +615,7 @@ tasks:
       {
         "position": {
           "x": 630,
-          "y": 2760
+          "y": 2935
         }
       }
     note: false
@@ -741,7 +741,7 @@ tasks:
       {
         "position": {
           "x": 500,
-          "y": 1350
+          "y": 1525
         }
       }
     note: false
@@ -783,7 +783,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1875
+          "y": 2050
         }
       }
     note: false
@@ -801,16 +801,14 @@ tasks:
       id: 47d38c0c-ee03-4cfa-8956-b2ffb86388cc
       version: -1
       name: '[ANY.RUN] Download Tier1 HTML report'
-      description: Attaches the Tier1 HTML report. On failure, downloads the full HTML report.
+      description: Requests the Tier1 HTML report and continues to the full HTML report even if this request fails.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
       brand: ""
     nexttasks:
-      '#error#':
-      - "3"
       '#none#':
-      - "10"
+      - "3"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -822,12 +820,12 @@ tasks:
         simple: ${ANYRUN_DetonateUrlAndroid.TaskID}
     separatecontext: false
     continueonerror: true
-    continueonerrortype: errorPath
+    continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 387.5,
-          "y": 2050
+          "y": 2225
         }
       }
     note: false
@@ -845,7 +843,7 @@ view: |-
     },
     "paper": {
       "dimensions": {
-        "height": 2585,
+        "height": 3115,
         "width": 1260,
         "x": 50,
         "y": 50

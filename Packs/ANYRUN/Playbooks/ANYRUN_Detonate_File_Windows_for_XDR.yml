@@ -286,7 +286,7 @@ tasks:
       id: 24d2bcfa-f20a-40a0-8c0f-1f9c46b85909
       version: -1
       name: '[ANY.RUN] Download full HTML report'
-      description: Attaches the full HTML report if the Tier1 report was unavailable.
+      description: Requests the full HTML report and continues to IOC processing even if this request fails.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
@@ -308,8 +308,8 @@ tasks:
     view: |-
       {
         "position": {
-          "x": 975,
-          "y": 4245
+          "x": 715,
+          "y": 4430
         }
       }
     note: false
@@ -338,7 +338,7 @@ tasks:
       {
         "position": {
           "x": 182.5,
-          "y": 5170
+          "y": 5355
         }
       }
     note: false
@@ -419,7 +419,7 @@ tasks:
       {
         "position": {
           "x": 602.5,
-          "y": 3690
+          "y": 3875
         }
       }
     note: false
@@ -460,7 +460,7 @@ tasks:
       {
         "position": {
           "x": 602.5,
-          "y": 3505
+          "y": 3690
         }
       }
     note: false
@@ -501,7 +501,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 4430
+          "y": 4615
         }
       }
     note: false
@@ -896,7 +896,7 @@ tasks:
       {
         "position": {
           "x": 940,
-          "y": 4985
+          "y": 5170
         }
       }
     note: false
@@ -947,7 +947,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 4615
+          "y": 4800
         }
       }
     note: false
@@ -1146,7 +1146,7 @@ tasks:
       {
         "position": {
           "x": 827.5,
-          "y": 4800
+          "y": 4985
         }
       }
     note: false
@@ -1272,7 +1272,7 @@ tasks:
       {
         "position": {
           "x": 827.5,
-          "y": 3320
+          "y": 3505
         }
       }
     note: false
@@ -1314,7 +1314,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 3875
+          "y": 4060
         }
       }
     note: false
@@ -1332,16 +1332,14 @@ tasks:
       id: 64def293-7235-4423-ad1b-a307bdf3af5a
       version: -1
       name: '[ANY.RUN] Download Tier1 HTML report'
-      description: Attaches the Tier1 HTML report. On failure, downloads the full HTML report.
+      description: Requests the Tier1 HTML report and continues to the full HTML report even if this request fails.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
       brand: ""
     nexttasks:
-      '#error#':
-      - "3"
       '#none#':
-      - "10"
+      - "3"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -1353,12 +1351,12 @@ tasks:
         simple: ${ANYRUN_DetonateFileWindows.TaskID}
     separatecontext: false
     continueonerror: true
-    continueonerrortype: errorPath
+    continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 715,
-          "y": 4060
+          "y": 4245
         }
       }
     note: false
@@ -1373,7 +1371,7 @@ view: |-
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
-        "height": 4810,
+        "height": 5370,
         "width": 1365,
         "x": 50,
         "y": 50
