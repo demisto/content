@@ -13,9 +13,9 @@ configuration:
   required: true
   type: 0
   section: Connect
-- displaypassword: Application ID or Client ID
+- display: Application ID or Client ID
   additionalinfo: See the Help tab.
-  hiddenusername: true
+  hiddenpassword: true
   name: creds_auth_id
   type: 9
   section: Connect

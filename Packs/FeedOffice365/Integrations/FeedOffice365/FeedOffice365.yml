@@ -172,7 +172,7 @@ script:
       - Both
     description: Gets indicators from the feed.
     name: office365-get-indicators
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   feed: true
   runonce: false
   script: '-'

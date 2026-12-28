@@ -1314,4 +1314,3 @@ supportedModules:
 - agentix
 - xsiam
 - edr
-excludefromtightlycoupled: true
