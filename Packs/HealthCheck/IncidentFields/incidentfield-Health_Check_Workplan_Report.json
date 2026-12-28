@@ -16,7 +16,6 @@
     "openEnded": false,
     "ownerOnly": false,
     "required": false,
-    "runScriptAfterUpdate": false,
     "sla": 0,
     "system": false,
     "threshold": 72,
