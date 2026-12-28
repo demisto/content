@@ -5,7 +5,7 @@ import pytest
 import requests_mock
 from freezegun import freeze_time
 
-from CiscoWebexEventCollectorApiModule import (
+from CiscoWebexEventCollectorV2 import (
     ADMIN_AUDIT_EVENTS,
     COMPLIANCE_EVENTS,
     SECURITY_AUDIT_EVENTS,
@@ -196,7 +196,7 @@ def test_fetch_events_isolates_failures(client, mocker):
     Given compliance events fail with 403, when fetching admin audits and compliance events,
     then admin audit events are still returned and the failed type keeps its original checkpoint.
     """
-    error_log = mocker.patch("CiscoWebexEventCollectorApiModule.demisto.error")
+    error_log = mocker.patch("CiscoWebexEventCollectorV2.demisto.error")
     last_run = {"compliance_officer_events": {"since_datetime": "2023-12-13T13:40:00.000Z", "next_url": ""}}
     with requests_mock.Mocker() as m:
         m.get(f"{BASE_URL}adminAudit/events", text=util_load_text("test_data/admin_audits.json"))

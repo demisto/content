@@ -1,8 +1,3 @@
-"""Shared code for the Cisco Webex Event Collector.
-
-The integration itself lives in the private CiscoWebex pack and only calls `run_cisco_webex_event_collector()`.
-"""
-
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa
@@ -284,7 +279,7 @@ def fetch_events(client: Client, last_run: dict, max_fetch: int, event_types: li
 """ ENTRY POINT FOR THE INTEGRATION """
 
 
-def run_cisco_webex_event_collector() -> None:  # pragma: no cover
+def main() -> None:  # pragma: no cover
     params = demisto.params()
     args = demisto.args()
     command = demisto.command()
@@ -327,3 +322,7 @@ def run_cisco_webex_event_collector() -> None:  # pragma: no cover
 
     except Exception as e:
         return_error(f"Failed to execute {command} command.\nError:\n{str(e)}")
+
+
+if __name__ in ("__main__", "__builtin__", "builtins"):
+    main()
