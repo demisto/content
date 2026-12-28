@@ -157,7 +157,7 @@ tasks:
     note: false
     quietmode: 0
     separatecontext: true
-    skipunavailable: true
+    skipunavailable: false
     task:
       brand: ''
       description: Blocks the phishing URLs on the proxy and firewall integrations enabled on this Cortex XSOAR.
@@ -229,7 +229,7 @@ tasks:
     note: false
     quietmode: 0
     separatecontext: true
-    skipunavailable: true
+    skipunavailable: false
     task:
       brand: ''
       description: Blocks the phishing domain on the proxy, mail security, EDR and network integrations enabled on this Cortex XSOAR and tags it for an External Dynamic List.
@@ -312,7 +312,7 @@ tasks:
     note: false
     quietmode: 0
     separatecontext: true
-    skipunavailable: true
+    skipunavailable: false
     task:
       brand: ''
       description: With MS Graph, searches the mailboxes for messages received in the last 7 days whose body names the phishing domain and deletes them; the analyst picks the mailboxes and the delete type. The other mail integrations get no sender, subject, attachment name or message ID from a phishing group.

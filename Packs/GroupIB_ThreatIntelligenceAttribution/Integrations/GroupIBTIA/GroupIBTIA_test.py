@@ -11258,23 +11258,26 @@ def _playbook_condition(name: str, task_name: str, label: str = "yes") -> list:
     return condition
 
 
+NOT_EMPTY, EQUAL, AT_LEAST = ["isNotEmpty"], ["isEqualString"], ["greaterThanOrEqual"]
+
+
 @pytest.mark.parametrize(
-    "name, task_name, label, shape",
+    "name, task_name, label, operators",
     [
-        ("Group-IB_TI_-_Compromised_Account_Response", "Is the login one of yours?", "yes", [2]),
-        ("Group-IB_TI_-_Compromised_Account_Response", "Is the compromised device named?", "ticket", [1, 1]),
-        ("Group-IB_TI_-_Compromised_Account_Response", "Reset without asking?", "yes", [1, 1]),
-        ("Group-IB_TI_-_Compromised_Account_Response", "Disable without asking?", "yes", [1, 1]),
-        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Reset without asking?", "yes", [1, 1]),
-        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Notify the committers?", "yes", [1, 1]),
-        ("Group-IB_TI_-_Malware_C2_Response", "Did a host talk to the C&C?", "yes", [9]),
-        ("Group-IB_TI_-_Vulnerability_Triage", "Does a host carry the CVE?", "yes", [3]),
-        ("Group-IB_TI_-_Vulnerability_Triage", "Is a supported scanner enabled?", "yes", [3]),
-        ("Group-IB_TI_-_Vulnerability_Triage", "Exploitable or likely exploited?", "yes", [4]),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Is the login one of yours?", "yes", [["isEmpty", "inList"]]),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Is the compromised device named?", "ticket", [NOT_EMPTY, EQUAL]),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Reset without asking?", "yes", [EQUAL, NOT_EMPTY]),
+        ("Group-IB_TI_-_Compromised_Account_Response", "Disable without asking?", "yes", [EQUAL, NOT_EMPTY]),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Reset without asking?", "yes", [EQUAL, NOT_EMPTY]),
+        ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Notify the committers?", "yes", [EQUAL, NOT_EMPTY]),
+        ("Group-IB_TI_-_Malware_C2_Response", "Did a host talk to the C&C?", "yes", [NOT_EMPTY * 9]),
+        ("Group-IB_TI_-_Vulnerability_Triage", "Does a host carry the CVE?", "yes", [NOT_EMPTY * 3]),
+        ("Group-IB_TI_-_Vulnerability_Triage", "Is a supported scanner enabled?", "yes", [EQUAL * 3]),
+        ("Group-IB_TI_-_Vulnerability_Triage", "Exploitable or likely exploited?", "yes", [EQUAL * 2 + AT_LEAST * 2]),
     ],
 )
-def test_a_playbook_condition_lists_alternatives_inside_a_group_and_requirements_as_groups(name, task_name, label, shape):
-    assert [len(group) for group in _playbook_condition(name, task_name, label)] == shape
+def test_a_playbook_condition_lists_alternatives_inside_a_group_and_requirements_as_groups(name, task_name, label, operators):
+    assert [[item["operator"] for item in group] for group in _playbook_condition(name, task_name, label)] == operators
 
 
 def _playbook_tasks(name: str) -> dict[str, dict]:
@@ -11282,6 +11285,15 @@ def _playbook_tasks(name: str) -> dict[str, dict]:
     yaml = pytest.importorskip("yaml")
     playbook = yaml.safe_load((PACK / f"Playbooks/{name}.yml").read_text())
     return {**{task["task"]["name"]: task for task in playbook["tasks"].values()}, "#by_id": playbook["tasks"]}
+
+
+# The analyst's task goes on where the failed step would, apart from these two, named by the task that follows them.
+AFTER_THE_ANALYST = {
+    ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Cloud Credentials Rotation - Generic"): (
+        "Is CorporateDomains set for the committers?"
+    ),
+    ("Group-IB_TI_-_Vulnerability_Triage", "Search Endpoint by CVE - Generic"): "Done",
+}
 
 
 def _is_manual(task: dict) -> bool:
@@ -11302,6 +11314,7 @@ def _is_manual(task: dict) -> bool:
         ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Mail the committers"),
         ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Mail the fraud team"),
         ("Group-IB_TI_-_Leaked_Credentials_and_Secrets", "Ticket Management - Generic"),
+        ("Group-IB_TI_-_Malware_C2_Response", "Threat Hunting - Generic"),
         ("Group-IB_TI_-_Malware_C2_Response", "Isolate Endpoint - Generic V2"),
         ("Group-IB_TI_-_Malware_C2_Response", "Block Indicators - Generic v3"),
         ("Group-IB_TI_-_Phishing_Takedown", "Block URL - Generic v2"),
@@ -11315,12 +11328,16 @@ def _is_manual(task: dict) -> bool:
 )
 def test_a_response_step_that_fails_goes_to_a_task_for_the_analyst(name, step):
     tasks = _playbook_tasks(name)
-    task = tasks[step]
-    assert (task.get("continueonerror"), task.get("continueonerrortype")) == (True, "errorPath")
-    [target] = task["nexttasks"]["#error#"]
-    fallback = tasks["#by_id"][target]
-    assert fallback["type"] == "regular"
-    assert _is_manual(fallback)
+    steps = [task for task in tasks["#by_id"].values() if task["task"]["name"] == step]
+    assert steps
+    for task in steps:
+        assert (task.get("continueonerror"), task.get("continueonerrortype")) == (True, "errorPath")
+        [target] = task["nexttasks"]["#error#"]
+        fallback = tasks["#by_id"][target]
+        assert fallback["type"] == "regular"
+        assert _is_manual(fallback)
+        after = AFTER_THE_ANALYST.get((name, step))
+        assert fallback["nexttasks"] == {"#none#": [tasks[after]["id"]] if after else task["nexttasks"]["#none#"]}
 
 
 def test_vulnerability_triage_closes_no_incident_after_a_failed_scanner_search():
@@ -11407,6 +11424,260 @@ def test_a_mail_goes_to_the_analyst_where_no_mail_sender_is_enabled():
     for name, task in mails:
         assert not task.get("skipunavailable"), (name, task["task"]["name"])
         assert "#error#" in task["nexttasks"], (name, task["task"]["name"])
+
+
+def test_a_response_sub_playbook_of_every_marketplace_is_not_skipped_where_it_is_missing():
+    for name, playbook in _pack_playbooks().items():
+        for task in playbook["tasks"].values():
+            called = task["task"].get("playbookName")
+            if called and "#error#" in task.get("nexttasks", {}):
+                # One that ships for two marketplaces is reached only through its availability check.
+                assert bool(task.get("skipunavailable")) == (called in SUB_PLAYBOOKS_OF_TWO_MARKETPLACES), (name, called)
+
+
+def _reached(tasks: dict, start: str) -> set[str]:
+    """The names of the tasks a run can reach from a task id."""
+    reached, stack = set(), [start]
+    while stack:
+        key = stack.pop()
+        if key not in reached:
+            reached.add(key)
+            stack.extend(item for targets in tasks["#by_id"][key].get("nexttasks", {}).values() for item in targets)
+    return {tasks["#by_id"][key]["task"]["name"] for key in reached}
+
+
+def test_malware_c2_goes_on_to_the_block_after_a_hunt_that_failed():
+    tasks = _playbook_tasks("Group-IB_TI_-_Malware_C2_Response")
+    [target] = tasks["Threat Hunting - Generic"]["nexttasks"]["#error#"]
+    assert "Block Indicators - Generic v3" in _reached(tasks, target)
+
+
+def test_malware_c2_isolates_by_the_host_names_and_then_by_the_ips_the_hunt_found():
+    tasks = _playbook_tasks("Group-IB_TI_-_Malware_C2_Response")
+    calls = {
+        next(iter(task["scriptarguments"])): task
+        for task in tasks["#by_id"].values()
+        if task["task"].get("playbookName") == "Isolate Endpoint - Generic V2"
+    }
+    assert len(calls) == 2
+    by_host, by_ip = calls["Endpoint_hostname"], calls["Endpoint_ip"]
+    [found] = tasks["Did a host talk to the C&C?"]["conditions"]
+    checked = {item["left"]["value"]["simple"] for group in found["condition"] for item in group}
+    # One criterion a call: an endpoint query that takes both keeps only the endpoints that match both.
+    for call, argument, key in (
+        (by_host, "Endpoint_hostname", "DetectedInternalHosts"),
+        (by_ip, "Endpoint_ip", "DetectedInternalIPs"),
+    ):
+        [value] = [call["scriptarguments"][name]["complex"] for name in call["scriptarguments"]]
+        assert list(call["scriptarguments"]) == [argument]
+        appended = [
+            step["args"]["item"]["value"]["simple"] for step in value["transformers"] if step["operator"] == "AppendIfNotEmpty"
+        ]
+        read = {f"{value['root']}.{value['accessor']}", *appended}
+        assert read == {f"{source}.{key}" for source in ("Splunk", "PANWHunting", "QRadar")}
+        assert read <= checked
+    gate, question = tasks["Isolate without asking?"], tasks["Isolate the hosts that talked to the C&C?"]
+    assert gate["nexttasks"]["isolate"] == question["nexttasks"]["Yes"] == [by_host["id"]]
+    assert by_host["nexttasks"]["#none#"] == [by_ip["id"]]
+    [failed] = by_host["nexttasks"]["#error#"]
+    assert tasks["#by_id"][failed]["nexttasks"] == {"#none#": [by_ip["id"]]}
+    after = [tasks["Open an incident per detected host or user"]["id"]]
+    [failed_by_ip] = by_ip["nexttasks"]["#error#"]
+    assert by_ip["nexttasks"]["#none#"] == tasks["#by_id"][failed_by_ip]["nexttasks"]["#none#"] == after
+    assert gate["nexttasks"]["never"] == question["nexttasks"]["No"] == after
+
+
+@pytest.mark.parametrize(
+    "name, question, yes, no",
+    [
+        (
+            "Group-IB_TI_-_Leaked_Credentials_and_Secrets",
+            "Rotate the leaked credentials now?",
+            "Cloud Credentials Rotation - Generic",
+            "Is CorporateDomains set for the committers?",
+        ),
+        (
+            "Group-IB_TI_-_Leaked_Credentials_and_Secrets",
+            "Reset the passwords of the leaked accounts?",
+            "Is Eradication Plan - Reset Password available?",
+            "Done",
+        ),
+        (
+            "Group-IB_TI_-_Malware_C2_Response",
+            "Isolate the hosts that talked to the C&C?",
+            "Isolate Endpoint - Generic V2",
+            "Open an incident per detected host or user",
+        ),
+    ],
+)
+def test_the_analysts_yes_runs_the_step_and_no_goes_past_it(name, question, yes, no):
+    tasks = _playbook_tasks(name)
+    ways = {label: tasks["#by_id"][target]["task"]["name"] for label, [target] in tasks[question]["nexttasks"].items()}
+    assert ways == {"Yes": yes, "No": no}
+
+
+def _labels_met(task: dict, inputs: dict) -> list[str]:
+    """The labels of a condition task whose groups all hold for the playbook inputs given; an input left out is empty."""
+
+    def holds(item: dict) -> bool:
+        assert item["left"]["iscontext"] is True
+        key = item["left"]["value"]["simple"]
+        assert key.startswith("inputs.")
+        assert item["operator"] in ("isEmpty", "isNotEmpty", "isEqualString", "isNotEqualString")
+        value = inputs.get(key.removeprefix("inputs."), "")
+        if item["operator"] in ("isEmpty", "isNotEmpty"):
+            return (not value) == (item["operator"] == "isEmpty")
+        wanted = item["right"]["value"]["simple"]
+        same = value.lower() == wanted.lower() if item.get("ignorecase") else value == wanted
+        return same == (item["operator"] == "isEqualString")
+
+    return [entry["label"] for entry in task["conditions"] if all(any(map(holds, group)) for group in entry["condition"])]
+
+
+def test_malware_c2_isolates_only_as_isolate_hosts_says_and_goes_on_to_the_block():
+    tasks = _playbook_tasks("Group-IB_TI_-_Malware_C2_Response")
+    gate = tasks["Isolate without asking?"]
+    for setting, met in (
+        ("True", ["isolate"]),
+        ("true", ["isolate"]),
+        ("False", ["never"]),
+        ("false", ["never"]),
+        ("Ask", []),
+        ("", []),
+    ):
+        assert _labels_met(gate, {"IsolateHosts": setting}) == met
+    assert gate["nexttasks"]["#default#"] == [tasks["Isolate the hosts that talked to the C&C?"]["id"]]
+    found, block = tasks["Did a host talk to the C&C?"], tasks["Block Indicators - Generic v3"]
+    hunt, by_hand = tasks["Threat Hunting - Generic"], tasks["Hunt for the C&C by hand"]
+    assert hunt["nexttasks"] == {"#none#": [found["id"]], "#error#": [by_hand["id"]]}
+    assert by_hand["nexttasks"] == {"#none#": [found["id"]]}
+    assert found["nexttasks"] == {"#default#": [block["id"]], "yes": [gate["id"]]}
+    assert tasks["Open an incident per detected host or user"]["nexttasks"] == {"#none#": [block["id"]]}
+    assert hunt["separatecontext"] is True
+    kinds = {
+        name: hunt["scriptarguments"][name]["complex"]["filters"][0][0]["right"]["value"]["simple"]
+        for name in ("IPAddress", "URLDomain")
+    }
+    assert kinds == {"IPAddress": "ip", "URLDomain": "domain,url"}
+    for call in tasks["#by_id"].values():
+        if call["task"].get("playbookName") != "Isolate Endpoint - Generic V2":
+            continue
+        assert call["separatecontext"] is True
+        [value] = [item["complex"] for item in call["scriptarguments"].values()]
+        assert set(value) == {"root", "accessor", "transformers"}
+        assert [step["operator"] for step in value["transformers"]] == ["AppendIfNotEmpty", "AppendIfNotEmpty", "uniq"]
+        assert all(step["args"]["item"]["iscontext"] is True for step in value["transformers"][:2])
+    [inputs] = [playbook["inputs"] for name, playbook in _pack_playbooks().items() if "Malware_C2" in name]
+    defaults = {
+        item["key"]: item["value"]["simple"]
+        for item in inputs
+        if item["key"] in ("IsolateHosts", "AutoBlock", "UserVerification")
+    }
+    assert defaults == {"IsolateHosts": "Ask", "AutoBlock": "False", "UserVerification": "True"}
+
+
+@pytest.mark.parametrize(
+    "rotate, provider, identity, remediation, credentials, met",
+    [
+        ("False", "AWS", "User", "Deactivate", ["AWSAccessKeyID"], ["never"]),
+        ("False", "", "", "", [], ["never"]),
+        ("false", "", "", "", [], ["never"]),
+        ("True", "AWS", "User", "Deactivate", ["AWSAccessKeyID"], ["rotate"]),
+        ("true", "AWS", "User", "Deactivate", ["AWSAccessKeyID"], ["rotate"]),
+        ("True", "AWS", "user", "", ["AWSAccessKeyID"], ["by hand"]),
+        ("True", "AWS", "", "Deactivate", ["AWSAccessKeyID"], ["by hand"]),
+        ("True", "", "User", "Deactivate", ["AWSAccessKeyID"], ["by hand"]),
+        ("True", "Azure", "Application", "", ["AzureAppID"], ["rotate"]),
+        ("True", "GCP", "SERVICE_ACCOUNT", "", [], ["by hand"]),
+        ("True", "GCP", "SERVICE_ACCOUNT", "", ["GCPServiceAccountEmail", "GCPZone"], ["by hand"]),
+        ("True", "GCP", "SERVICE_ACCOUNT", "", ["GCPServiceAccountEmail", "GCPProject"], ["by hand"]),
+        ("True", "GCP", "SERVICE_ACCOUNT", "", ["GCPZone", "GCPProject"], ["by hand"]),
+        ("True", "GCP", "SERVICE_ACCOUNT", "", ["GCPServiceAccountEmail", "GCPZone", "GCPProject"], ["rotate"]),
+        ("Ask", "Azure", "IAM", "Reset", ["CloudUserID"], []),
+        ("Ask", "Azure", "IAM", "", ["CloudUserID"], ["by hand"]),
+        ("Ask", "", "IAM", "Reset", ["CloudUserID"], ["by hand"]),
+    ],
+)
+def test_leaked_credentials_rotates_only_with_what_the_rotation_needs(rotate, provider, identity, remediation, credentials, met):
+    gate = _playbook_tasks("Group-IB_TI_-_Leaked_Credentials_and_Secrets")["Rotate without asking?"]
+    inputs = {
+        "RotateCredentials": rotate,
+        "CloudProvider": provider,
+        "CloudIdentityType": identity,
+        "CloudRemediationType": remediation,
+    }
+    assert _labels_met(gate, inputs | dict.fromkeys(credentials, "sample")) == met
+
+
+def test_leaked_credentials_sends_each_setting_of_the_rotation_inputs_one_way():
+    gate = _playbook_tasks("Group-IB_TI_-_Leaked_Credentials_and_Secrets")["Rotate without asking?"]
+    alone = ["AWSAccessKeyID", "CloudUserID", "AzureAppID", "AzureObjectID"]
+    service_account = {"GCPServiceAccountEmail", "GCPZone", "GCPProject"}
+    optional = ["CloudProvider", "CloudRemediationType", *alone, *sorted(service_account)]
+    for rotate, identity in itertools.product(("True", "False", "Ask"), ("", "User", "iam", "Application", "SERVICE_ACCOUNT")):
+        for chosen in itertools.product((False, True), repeat=len(optional)):
+            inputs = {key: "sample" for key, on in zip(optional, chosen) if on}
+            named = any(key in inputs for key in alone) or service_account <= set(inputs)
+            of_a_user = identity.lower() in ("user", "iam")
+            ready = bool("CloudProvider" in inputs and identity and named and ("CloudRemediationType" in inputs or not of_a_user))
+            way = ["never"] if rotate == "False" else ["by hand"] if not ready else ["rotate"] if rotate == "True" else []
+            inputs |= {"RotateCredentials": rotate, "CloudIdentityType": identity}
+            assert _labels_met(gate, inputs) == way, inputs
+
+
+def test_leaked_credentials_sends_a_rotation_without_a_named_credential_to_the_analyst():
+    tasks = _playbook_tasks("Group-IB_TI_-_Leaked_Credentials_and_Secrets")
+    ways = {
+        label: tasks["#by_id"][target]["task"]["name"] for label, [target] in tasks["Rotate without asking?"]["nexttasks"].items()
+    }
+    assert ways == {
+        "#default#": "Rotate the leaked credentials now?",
+        "rotate": "Cloud Credentials Rotation - Generic",
+        "never": "Is CorporateDomains set for the committers?",
+        "by hand": "Rotate the credentials by hand",
+    }
+    assert _is_manual(tasks["Rotate the credentials by hand"])
+
+
+def test_leaked_credentials_has_the_analyst_confirm_a_rotation_that_ran():
+    tasks = _playbook_tasks("Group-IB_TI_-_Leaked_Credentials_and_Secrets")
+    confirm = tasks["Confirm that the leaked credentials no longer work"]
+    assert tasks["Cloud Credentials Rotation - Generic"]["nexttasks"] == {
+        "#none#": [confirm["id"]],
+        "#error#": [tasks["Rotate the credentials by hand"]["id"]],
+    }
+    assert confirm["type"] == "regular"
+    assert _is_manual(confirm)
+    committers = tasks["Is CorporateDomains set for the committers?"]
+    assert confirm["nexttasks"] == tasks["Rotate the credentials by hand"]["nexttasks"] == {"#none#": [committers["id"]]}
+    assert committers["nexttasks"]["#default#"] == [tasks["Notify the committers?"]["id"]]
+
+
+def test_leaked_credentials_hands_the_named_credential_to_the_rotation():
+    [playbook] = [item for name, item in _pack_playbooks().items() if "Leaked_Credentials" in name]
+    [rotation] = [
+        task for task in playbook["tasks"].values() if task["task"].get("playbookName") == "Cloud Credentials Rotation - Generic"
+    ]
+    passed = {name: value["complex"]["root"].removeprefix("inputs.") for name, value in rotation["scriptarguments"].items()}
+    assert passed == {
+        "cloudProvider": "CloudProvider",
+        "RemediationType": "CloudRemediationType",
+        "identityType": "CloudIdentityType",
+        "AWS-accessKeyID": "AWSAccessKeyID",
+        "AWS-userID": "CloudUserID",
+        "GCP-userID": "CloudUserID",
+        "Azure-userID": "CloudUserID",
+        "GCP-SAEmail": "GCPServiceAccountEmail",
+        "GCP-cloudProject": "GCPProject",
+        "GCP-zone": "GCPZone",
+        "Azure-AppID": "AzureAppID",
+        "Azure-ObjectID": "AzureObjectID",
+    }
+    assert set(passed.values()) <= {item["key"] for item in playbook["inputs"]}
+    assert rotation["separatecontext"] is True
+    assert all(set(value["complex"]) == {"root"} for value in rotation["scriptarguments"].values())
+    [setting] = [item for item in playbook["inputs"] if item["key"] == "RotateCredentials"]
+    assert setting["value"]["simple"] == "Ask"
 
 
 @pytest.mark.parametrize("step", ["Search And Delete Emails - Generic v2", "Send the takedown request"])

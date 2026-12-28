@@ -613,7 +613,7 @@ tasks:
     note: false
     quietmode: 0
     separatecontext: true
-    skipunavailable: true
+    skipunavailable: false
     task:
       brand: ''
       description: Disables the account in the directory and IAM integrations.
