@@ -12,7 +12,7 @@ configuration:
   required: true
   defaultvalue: https://api.prod.koi.security/
   type: 0
-  additionalinfo: 'The KOI API server URL.'
+  additionalinfo: 'The KOI API server URL. Use https://api.prod.koi.security/ for US tenants and https://api.prod.eu.koi.security/ for EU tenants.'
   section: Connect
 - name: api_key
   display: API Key
@@ -55,6 +55,8 @@ configuration:
   section: Collect
   hidden:
   - xsoar
+  supportedModules:
+  - xsiam
 - name: audit_types_filter
   display: Audit log type filter
   required: false
@@ -76,6 +78,8 @@ configuration:
   section: Collect
   hidden:
   - xsoar
+  supportedModules:
+  - xsiam
 - name: max_fetch
   display: Maximum number of events per fetch
   type: 0
@@ -104,6 +108,8 @@ name: KOI
 script:
   commands:
   - name: koi-get-events
+    supportedModules:
+    - xsiam
     description: Gets events from KOI. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     arguments:
     - name: event_type

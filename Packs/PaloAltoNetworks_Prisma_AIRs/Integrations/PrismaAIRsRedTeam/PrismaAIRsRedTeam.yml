@@ -3113,7 +3113,7 @@ script:
     - contextPath: PrismaAIRs.RedTeamCustomAttackPropertyStat.values
       description: The per-value attack-success statistics (value, successful_attack_count, total_attack_count, success_rate).
       type: Unknown
-  dockerimage: demisto/python3:3.12.14.12343672
+  dockerimage: demisto/python3:3.12.16.15725557
   runonce: false
   script: '-'
   subtype: python3

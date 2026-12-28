@@ -4989,6 +4989,20 @@ class TestOutputBuilders:
         assert output == {"scan": "1", "DATETIME": "2025-01-01", "TEXT": "done"}
         assert "Result" in readable
 
+    def test_build_one_value_parsed_output_text_only_response(self):
+        """
+        Given:  A Qualys SIMPLE_RETURN response with only DATETIME and TEXT (no ITEM_LIST and no CODE),
+                as returned when the Report Share disk limit is reached.
+        When:   build_one_value_parsed_output is called.
+        Then:   A DemistoException is raised with the Qualys TEXT instead of a KeyError.
+        """
+        text = "The Report Share disk limit for the subscription has been reached. This report will not be saved."
+        handled_result = {"DATETIME": "2026-12-03T11:37:00Z", "TEXT": text}
+        parse_data = {"collection_name": "ITEM_LIST", "table_name": "Host Based Findings Report"}
+
+        with pytest.raises(DemistoException, match="Report Share disk limit"):
+            Qualysv2.build_one_value_parsed_output(handled_result=handled_result, command_parse_and_output_data=parse_data)
+
     def test_build_single_text_output(self):
         """
         Given:  A response with a text.

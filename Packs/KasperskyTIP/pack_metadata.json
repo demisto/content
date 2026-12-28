@@ -1,0 +1,33 @@
+{
+    "name": "KasperskyTIP",
+    "description": "Unified Kaspersky Threat Intelligence Portal (TIP) integration: Threat Lookup enrichment for files, IPs, domains and URLs, plus Digital Footprint Intelligence (DFI) threat-notification incident fetching.",
+    "support": "community",
+    "created": "2026-11-30T00:00:00Z",
+    "currentVersion": "1.0.0",
+    "author": "Mohamed Abdelrahman",
+    "url": "https://tip.kaspersky.com",
+    "email": "mohamed.abdelrahman01@outlook.com",
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "tags": [
+        "Threat Intelligence Management"
+    ],
+    "useCases": [
+        "Threat Intelligence Management"
+    ],
+    "keywords": [
+        "Kaspersky",
+        "Threat Intelligence",
+        "Threat Lookup",
+        "DFI",
+        "Digital Footprint",
+        "Enrichment",
+        "Reputation"
+    ],
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2",
+        "platform"
+    ]
+}

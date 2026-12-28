@@ -56,7 +56,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### ip
 
 ***
-Investigate an IP address against Brandefense threat intelligence.
+Investigate an IP address against the Brandefense IOC Lookup API.
 
 #### Base Command
 
@@ -66,7 +66,7 @@ Investigate an IP address against Brandefense threat intelligence.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| ip | IP address to investigate. | Required |
+| ip | A comma-separated list of IP addresses to investigate. | Required |
 
 #### Context Output
 
@@ -80,16 +80,26 @@ Investigate an IP address against Brandefense threat intelligence.
 | DBotScore.Vendor | String | The vendor used to calculate the score. |
 | DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | Reliability of the source. |
-| Brandefense.IP.data | String | The IP address value. |
-| Brandefense.IP.severity | String | Severity level. |
-| Brandefense.IP.category | String | Category of the threat. |
-| Brandefense.IP.first_seen | Date | First seen date. |
-| Brandefense.IP.last_seen | Date | Last seen date. |
+| Brandefense.IP.indicator | String | The IP address value. |
+| Brandefense.IP.data | String | Deprecated. Use Brandefense.IP.indicator instead. The IP address value, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.IP.category | String | Deprecated. Use Brandefense.IP.categories instead. The first threat category associated with the IP address, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.IP.verdict | String | The verdict returned by the Lookup API \(malicious, suspicious, or unknown\). |
+| Brandefense.IP.score | Number | The risk score \(0-100\) returned by the Lookup API. |
+| Brandefense.IP.severity | String | The severity level \(high/medium/low\), present only when found. |
+| Brandefense.IP.status | String | The record status \(active, expired, not_found, or reserved\). |
+| Brandefense.IP.categories | Unknown | The threat categories associated with the IP. |
+| Brandefense.IP.tags | Unknown | The tags associated with the IP. |
+| Brandefense.IP.sources | Unknown | The sources that reported this IP. |
+| Brandefense.IP.first_seen | Date | The date the IP was first seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.IP.last_seen | Date | The date the IP was last seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.IP.valid_until | Date | The date until which the record is considered valid, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.IP.threat | Unknown | The linked malware, threat actors, and campaigns. |
+| Brandefense.IP.enrichment | Unknown | The IP enrichment data \(ASN, owner, network, country\). |
 
 ### domain
 
 ***
-Investigate a domain against Brandefense threat intelligence.
+Investigate a domain against the Brandefense IOC Lookup API.
 
 #### Base Command
 
@@ -99,7 +109,7 @@ Investigate a domain against Brandefense threat intelligence.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| domain | Domain name to investigate. | Required |
+| domain | A comma-separated list of domain names to investigate. | Required |
 
 #### Context Output
 
@@ -113,16 +123,26 @@ Investigate a domain against Brandefense threat intelligence.
 | DBotScore.Vendor | String | The vendor used to calculate the score. |
 | DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | Reliability of the source. |
-| Brandefense.Domain.data | String | The domain value. |
-| Brandefense.Domain.severity | String | Severity level. |
-| Brandefense.Domain.category | String | Category of the threat. |
-| Brandefense.Domain.first_seen | Date | First seen date. |
-| Brandefense.Domain.last_seen | Date | Last seen date. |
+| Brandefense.Domain.indicator | String | The domain value. |
+| Brandefense.Domain.data | String | Deprecated. Use Brandefense.Domain.indicator instead. The domain value, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.Domain.category | String | Deprecated. Use Brandefense.Domain.categories instead. The first threat category associated with the domain, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.Domain.verdict | String | The verdict returned by the Lookup API \(malicious, suspicious, or unknown\). |
+| Brandefense.Domain.score | Number | The risk score \(0-100\) returned by the Lookup API. |
+| Brandefense.Domain.severity | String | The severity level \(high/medium/low\), present only when found. |
+| Brandefense.Domain.status | String | The record status \(active, expired, not_found, or reserved\). |
+| Brandefense.Domain.categories | Unknown | The threat categories associated with the domain. |
+| Brandefense.Domain.tags | Unknown | The tags associated with the domain. |
+| Brandefense.Domain.sources | Unknown | The sources that reported this domain. |
+| Brandefense.Domain.first_seen | Date | The date the domain was first seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.Domain.last_seen | Date | The date the domain was last seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.Domain.valid_until | Date | The date until which the record is considered valid, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.Domain.threat | Unknown | The linked malware, threat actors, and campaigns. |
+| Brandefense.Domain.enrichment | Unknown | The domain enrichment data \(WHOIS, hosting\). |
 
 ### url
 
 ***
-Investigate a URL against Brandefense threat intelligence.
+Investigate a URL against the Brandefense IOC Lookup API.
 
 #### Base Command
 
@@ -132,7 +152,7 @@ Investigate a URL against Brandefense threat intelligence.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| url | URL address to investigate. | Required |
+| url | A comma-separated list of URL addresses to investigate. | Required |
 
 #### Context Output
 
@@ -146,16 +166,26 @@ Investigate a URL against Brandefense threat intelligence.
 | DBotScore.Vendor | String | The vendor used to calculate the score. |
 | DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | Reliability of the source. |
-| Brandefense.URL.data | String | The URL value. |
-| Brandefense.URL.severity | String | Severity level. |
-| Brandefense.URL.category | String | Category of the threat. |
-| Brandefense.URL.first_seen | Date | First seen date. |
-| Brandefense.URL.last_seen | Date | Last seen date. |
+| Brandefense.URL.indicator | String | The URL value. |
+| Brandefense.URL.data | String | Deprecated. Use Brandefense.URL.indicator instead. The URL value, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.URL.category | String | Deprecated. Use Brandefense.URL.categories instead. The first threat category associated with the URL, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.URL.verdict | String | The verdict returned by the Lookup API \(malicious, suspicious, or unknown\). |
+| Brandefense.URL.score | Number | The risk score \(0-100\) returned by the Lookup API. |
+| Brandefense.URL.severity | String | The severity level \(high/medium/low\), present only when found. |
+| Brandefense.URL.status | String | The record status \(active, expired, not_found, or reserved\). |
+| Brandefense.URL.categories | Unknown | The threat categories associated with the URL. |
+| Brandefense.URL.tags | Unknown | The tags associated with the URL. |
+| Brandefense.URL.sources | Unknown | The sources that reported this URL. |
+| Brandefense.URL.first_seen | Date | The date the URL was first seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.URL.last_seen | Date | The date the URL was last seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.URL.valid_until | Date | The date until which the record is considered valid, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.URL.threat | Unknown | The linked malware, threat actors, and campaigns. |
+| Brandefense.URL.enrichment | Unknown | The URL enrichment data \(host, registered domain, threat type\). |
 
 ### file
 
 ***
-Investigate a file hash against Brandefense threat intelligence.
+Investigate a file hash against the Brandefense IOC Lookup API.
 
 #### Base Command
 
@@ -165,7 +195,7 @@ Investigate a file hash against Brandefense threat intelligence.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| file | File hash to investigate (MD5, SHA1, or SHA256). | Required |
+| file | A comma-separated list of file hashes to investigate (MD5, SHA1, SHA256, or SHA512). | Required |
 
 #### Context Output
 
@@ -174,6 +204,7 @@ Investigate a file hash against Brandefense threat intelligence.
 | File.MD5 | String | The MD5 hash of the file. |
 | File.SHA1 | String | The SHA1 hash of the file. |
 | File.SHA256 | String | The SHA256 hash of the file. |
+| File.SHA512 | String | The SHA512 hash of the file. |
 | File.Malicious.Vendor | String | Vendor reporting the file as malicious. |
 | File.Malicious.Description | String | Description of the malicious file. |
 | DBotScore.Indicator | String | The indicator that was tested. |
@@ -181,11 +212,57 @@ Investigate a file hash against Brandefense threat intelligence.
 | DBotScore.Vendor | String | The vendor used to calculate the score. |
 | DBotScore.Score | Number | The actual score. |
 | DBotScore.Reliability | String | Reliability of the source. |
-| Brandefense.File.data | String | The hash value. |
-| Brandefense.File.severity | String | Severity level. |
-| Brandefense.File.category | String | Category of the threat. |
-| Brandefense.File.first_seen | Date | First seen date. |
-| Brandefense.File.last_seen | Date | Last seen date. |
+| Brandefense.File.indicator | String | The hash value. |
+| Brandefense.File.data | String | Deprecated. Use Brandefense.File.indicator instead. The hash value, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.File.category | String | Deprecated. Use Brandefense.File.categories instead. The first threat category associated with the hash, kept for backward compatibility with the v1 search endpoint. |
+| Brandefense.File.verdict | String | The verdict returned by the Lookup API \(malicious, suspicious, or unknown\). |
+| Brandefense.File.score | Number | The risk score \(0-100\) returned by the Lookup API. |
+| Brandefense.File.severity | String | The severity level \(high/medium/low\), present only when found. |
+| Brandefense.File.status | String | The record status \(active, expired, not_found, or reserved\). |
+| Brandefense.File.categories | Unknown | The threat categories associated with the hash. |
+| Brandefense.File.tags | Unknown | The tags associated with the hash. |
+| Brandefense.File.sources | Unknown | The sources that reported this hash. |
+| Brandefense.File.first_seen | Date | The date the hash was first seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.File.last_seen | Date | The date the hash was last seen, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.File.valid_until | Date | The date until which the record is considered valid, in ISO 8601 format \(e.g., 2026-01-15T10:00:00Z\). |
+| Brandefense.File.threat | Unknown | The linked malware, threat actors, and campaigns. |
+| Brandefense.File.enrichment | Unknown | The file enrichment data \(platform\). |
+
+### email
+
+***
+Investigate an e-mail address against the Brandefense IOC Lookup API. Unlike ip/domain/url/file, an e-mail record has no dates and no threat block.
+
+#### Base Command
+
+`email`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| email | A comma-separated list of e-mail addresses to investigate. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Email.Address | String | The e-mail address. |
+| Email.Malicious.Vendor | String | Vendor reporting the e-mail address as malicious. |
+| Email.Malicious.Description | String | Description of the malicious e-mail address. |
+| DBotScore.Indicator | String | The indicator that was tested. |
+| DBotScore.Type | String | The indicator type. |
+| DBotScore.Vendor | String | The vendor used to calculate the score. |
+| DBotScore.Score | Number | The actual score. |
+| DBotScore.Reliability | String | Reliability of the source. |
+| Brandefense.Email.indicator | String | The e-mail address value. |
+| Brandefense.Email.verdict | String | The verdict returned by the Lookup API \(malicious, suspicious, or unknown\). |
+| Brandefense.Email.score | Number | The risk score \(0-100\) returned by the Lookup API. |
+| Brandefense.Email.severity | String | The severity level \(high/medium/low\), present only when found. |
+| Brandefense.Email.status | String | The record status \(active, expired, not_found, or reserved\). |
+| Brandefense.Email.categories | Unknown | The threat categories associated with the e-mail address. |
+| Brandefense.Email.tags | Unknown | The tags associated with the e-mail address. |
+| Brandefense.Email.sources | Unknown | The sources that reported this e-mail address. |
 
 ### brandefense_get_incidents
 

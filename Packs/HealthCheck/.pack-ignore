@@ -36,3 +36,6 @@ ignore=GR105
 ignore=RM116
 [file:HealthCheckCustomScripts.yml]
 ignore=BA110
+
+[file:HealthCheckExportIssueDataXSIAM.yml]
+ignore=BC111

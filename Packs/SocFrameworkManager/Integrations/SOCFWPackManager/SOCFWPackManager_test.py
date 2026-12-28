@@ -41,8 +41,8 @@ def _make_common_server_python_stub(captured_results, captured_errors):
     class _StubBaseClient:
         """Minimal BaseClient compatible with the integration's usage.
 
-        ``_http_request`` is monkeypatched per test. ``stream`` is honored so
-        callers can pass it without exploding.
+        Pack downloads bypass ``_http_request``; tests patch
+        ``ContentClient._fetch_unauthenticated`` or ``DownloadClient._http_request`` instead.
         """
 
         def __init__(self, base_url, verify=True, proxy=False, headers=None, **kwargs):
@@ -123,6 +123,11 @@ class _StreamingResponse:
         self._content = content
         self.status_code = status_code
         self.headers = headers or {}
+        self.ok = status_code < 400
+        self.closed = False
+
+    def close(self):
+        self.closed = True
 
     def iter_content(self, chunk_size=1):
         idx = 0
@@ -269,10 +274,10 @@ def test_stream_download_writes_full_payload(tmp_path):
     payload = b"abc" * 100
 
     client = _make_client(mod)
-    client._http_request = lambda **kw: _StreamingResponse(payload, headers={"Content-Length": str(len(payload))})
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(payload, headers={"Content-Length": str(len(payload))})
 
     dest = str(tmp_path / "out.zip")
-    client.stream_download_zip("https://example.com/pack.zip", dest)
+    client.stream_download_zip("https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/pack.zip", dest)
     assert open(dest, "rb").read() == payload
 
 
@@ -281,11 +286,11 @@ def test_stream_download_rejects_oversized_content_length(tmp_path):
     too_big = mod.MAX_DOWNLOAD_BYTES + 1
 
     client = _make_client(mod)
-    client._http_request = lambda **kw: _StreamingResponse(b"x", headers={"Content-Length": str(too_big)})
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(b"x", headers={"Content-Length": str(too_big)})
 
     dest = str(tmp_path / "out.zip")
     with pytest.raises(Exception, match="exceeds size limit"):
-        client.stream_download_zip("https://example.com/pack.zip", dest)
+        client.stream_download_zip("https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/pack.zip", dest)
 
 
 def test_stream_download_rejects_oversized_streamed_body(tmp_path):
@@ -295,11 +300,11 @@ def test_stream_download_rejects_oversized_streamed_body(tmp_path):
     mod.DOWNLOAD_CHUNK_BYTES = 256
 
     client = _make_client(mod)
-    client._http_request = lambda **kw: _StreamingResponse(b"x" * 4096, headers={})
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(b"x" * 4096, headers={})
 
     dest = str(tmp_path / "out.zip")
     with pytest.raises(Exception, match="exceeds size limit during download"):
-        client.stream_download_zip("https://example.com/pack.zip", dest)
+        client.stream_download_zip("https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/pack.zip", dest)
     assert not os.path.exists(dest)
 
 
@@ -309,41 +314,236 @@ def test_stream_download_propagates_http_error(tmp_path):
 
     client = _make_client(mod)
 
-    def fake_http_request(**kw):
+    def fake_http_request(*a, **kw):
         raise mod.DemistoException("Download failed HTTP 404")
 
-    client._http_request = fake_http_request
+    client._fetch_unauthenticated = fake_http_request
 
     dest = str(tmp_path / "out.zip")
     with pytest.raises(Exception, match="Download failed HTTP 404"):
-        client.stream_download_zip("https://example.com/missing.zip", dest)
+        client.stream_download_zip(
+            "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/missing.zip", dest
+        )
 
 
-def test_stream_download_threads_verify_flag(tmp_path):
-    """verify is a ContentClient-level concern, plumbed into BaseClient.
+RELEASE_URL = "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0.zip"
+ASSET_URL = "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc?sig=x"
 
-    With verify=False the client records the flag at construction and any
-    requests it issues use that setting. Our stub records what BaseClient
-    was given so we can assert it.
+
+def _capture_requests_get(monkeypatch, mod, responses):
+    """Patch the download client's _http_request; return the list of recorded calls.
+
+    Each call records the request kwargs plus the state of the client that sent
+    it, so tests can assert that client holds no credentials.
+    """
+    calls = []
+    queue = list(responses)
+
+    def fake_http_request(self, **kwargs):
+        calls.append(
+            {
+                "url": kwargs.get("full_url"),
+                "verify": self._verify,
+                "client_headers": dict(self._headers),
+                "skip_ucp_auth": self._skip_ucp_auth,
+                **kwargs,
+            }
+        )
+        return queue.pop(0)
+
+    monkeypatch.setattr(mod.DownloadClient, "_http_request", fake_http_request)
+    return calls
+
+
+def test_stream_download_threads_verify_flag(tmp_path, monkeypatch):
+    """
+    Given: Clients built with verify=False and verify=True.
+    When: A pack ZIP is downloaded.
+    Then: The request uses the instance verify flag, streams, and does not follow redirects on its own.
     """
     mod, _ = load_integration()
+    for verify in (False, True):
+        client = _make_client(mod, verify=verify)
+        calls = _capture_requests_get(monkeypatch, mod, [_StreamingResponse(b"abc")])
 
-    insecure_client = _make_client(mod, verify=False)
-    assert insecure_client._verify is False
+        client.stream_download_zip(RELEASE_URL, str(tmp_path / "out.zip"))
 
-    secure_client = _make_client(mod, verify=True)
-    assert secure_client._verify is True
+        assert calls[0]["verify"] is verify
+        assert calls[0]["stream"] is True
+        assert calls[0]["allow_redirects"] is False
 
-    # And confirm stream=True is forwarded to the HTTP layer on download.
-    seen = {}
 
-    def capture(**kw):
-        seen.update(kw)
-        return _StreamingResponse(b"abc")
+def test_stream_download_does_not_send_tenant_credentials(tmp_path, monkeypatch):
+    """
+    Given: A client configured with the tenant API key ID and key.
+    When: A pack ZIP is downloaded through a GitHub redirect.
+    Then: No request carries the API key, the key ID, or any auth object.
+    """
+    mod, _ = load_integration()
+    client = _make_client(mod)
+    calls = _capture_requests_get(
+        monkeypatch,
+        mod,
+        [_StreamingResponse(b"", status_code=302, headers={"Location": ASSET_URL}), _StreamingResponse(b"zipdata")],
+    )
 
-    secure_client._http_request = capture
-    secure_client.stream_download_zip("https://example.com/pack.zip", str(tmp_path / "out.zip"))
-    assert seen.get("stream") is True
+    client.stream_download_zip(RELEASE_URL, str(tmp_path / "out.zip"))
+
+    assert [c["url"] for c in calls] == [RELEASE_URL, ASSET_URL]
+    for call in calls:
+        sent = json.dumps(call.get("headers") or {}).lower()
+        assert "my-key" not in sent
+        assert "x-xdr-auth-id" not in sent
+        assert "authorization" not in sent
+        assert call.get("auth") is None
+        assert call["client_headers"] == {}
+        assert call["skip_ucp_auth"] is True
+    downloaded_zip = (tmp_path / "out.zip").read_bytes()
+    assert downloaded_zip == b"zipdata"
+
+
+def test_stream_download_rejects_redirect_to_unlisted_host(tmp_path, monkeypatch):
+    """
+    Given: An allowed release URL that redirects to a host outside the allowlist.
+    When: The pack ZIP is downloaded.
+    Then: The redirect target is never requested and the download fails.
+    """
+    mod, _ = load_integration()
+    client = _make_client(mod)
+    calls = _capture_requests_get(
+        monkeypatch, mod, [_StreamingResponse(b"", status_code=302, headers={"Location": "https://attacker.example/p.zip"})]
+    )
+
+    with pytest.raises(Exception, match="not allowed"):
+        client.stream_download_zip(RELEASE_URL, str(tmp_path / "out.zip"))
+    assert len(calls) == 1
+
+
+def test_stream_download_resolves_relative_redirect(tmp_path, monkeypatch):
+    """
+    Given: An allowed release URL whose redirect Location is relative.
+    When: The pack ZIP is downloaded.
+    Then: The Location is resolved against the current URL per RFC 3986, not appended to it.
+    """
+    mod, _ = load_integration()
+    client = _make_client(mod)
+    calls = _capture_requests_get(
+        monkeypatch,
+        mod,
+        [
+            _StreamingResponse(
+                b"", status_code=302, headers={"Location": "/Palo-Cortex/secops-framework/releases/download/b/b.zip"}
+            ),
+            _StreamingResponse(b"zip"),
+        ],
+    )
+
+    client.stream_download_zip(RELEASE_URL, str(tmp_path / "out.zip"))
+
+    assert calls[1]["url"] == "https://github.com/Palo-Cortex/secops-framework/releases/download/b/b.zip"
+
+
+def test_stream_download_rejects_too_many_redirects(tmp_path, monkeypatch):
+    """
+    Given: A release URL that keeps redirecting to an allowed asset host.
+    When: The pack ZIP is downloaded.
+    Then: The download stops after MAX_DOWNLOAD_REDIRECTS hops.
+    """
+    mod, _ = load_integration()
+    client = _make_client(mod)
+    loop = [_StreamingResponse(b"", status_code=302, headers={"Location": ASSET_URL})] * (mod.MAX_DOWNLOAD_REDIRECTS + 1)
+    _capture_requests_get(monkeypatch, mod, loop)
+
+    with pytest.raises(Exception, match="exceeded"):
+        client.stream_download_zip(RELEASE_URL, str(tmp_path / "out.zip"))
+
+
+def test_stream_download_raises_on_http_error_status(tmp_path, monkeypatch):
+    """
+    Given: The release host answers 404.
+    When: The pack ZIP is downloaded.
+    Then: A clear error is raised and nothing is written.
+    """
+    mod, _ = load_integration()
+    client = _make_client(mod)
+    _capture_requests_get(monkeypatch, mod, [_StreamingResponse(b"nope", status_code=404)])
+
+    with pytest.raises(Exception, match="HTTP 404"):
+        client.stream_download_zip(RELEASE_URL, str(tmp_path / "out.zip"))
+    assert not os.path.exists(tmp_path / "out.zip")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://attacker.example/evil-pack.zip",
+        "http://github.com/Palo-Cortex/secops-framework/releases/download/a/a.zip",
+        "https://github.com/someone-else/secops-framework/releases/download/a/a.zip",
+        "https://github.com/Palo-Cortex/secops-framework/releases/download/../../../evil/a.zip",
+        "https://github.com/Palo-Cortex/secops-framework/releases/download/%2e%2e/%2e%2e/evil/a.zip",
+        "https://github.com:8443/Palo-Cortex/secops-framework/releases/download/a/a.zip",
+        "https://user:pw@github.com/Palo-Cortex/secops-framework/releases/download/a/a.zip",
+        "https://github.com.attacker.example/Palo-Cortex/secops-framework/releases/download/a/a.zip",
+        "https://github.com/Palo-Cortex/secops-framework/releases/downloadX/a.zip",
+        "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc",
+        "https://169.254.169.254/latest/meta-data/",
+        "",
+    ],
+)
+def test_install_pack_rejects_disallowed_url_before_any_request(url, monkeypatch):
+    """
+    Given: A socfw-install-pack url outside the allowed download prefixes.
+    When: The command runs.
+    Then: It fails before any HTTP request is made and nothing is installed.
+    """
+    mod, _ = load_integration()
+    client = _make_client(mod)
+    calls = _capture_requests_get(monkeypatch, mod, [])
+    client.upload_pack_as_system_content = lambda pp: pytest.fail("must not install")
+
+    with pytest.raises(Exception, match="not allowed"):
+        mod.install_pack_command(client, args={"url": url, "filename": "Pack-v1.0.0.zip"})
+    assert calls == []
+
+
+def test_install_pack_accepts_configured_extra_prefix(tmp_path, monkeypatch):
+    """
+    Given: An instance that allows an extra download prefix for a fork.
+    When: socfw-install-pack is given a URL under that prefix.
+    Then: The URL passes validation and the download is attempted.
+    """
+    mod, _ = load_integration()
+    fork_url = "https://github.com/my-org/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0.zip"
+    client = mod.ContentClient(
+        base_url="https://tenant.xdr.us.paloaltonetworks.com",
+        api_id="3",
+        api_key="my-key",
+        verify=True,
+        proxy=False,
+        allowed_download_prefixes=mod.parse_download_url_prefixes(
+            "https://github.com/my-org/secops-framework/releases/download/"
+        ),
+    )
+    calls = _capture_requests_get(monkeypatch, mod, [_StreamingResponse(b"x", status_code=404)])
+
+    with pytest.raises(Exception, match="HTTP 404"):
+        mod.install_pack_command(client, args={"url": fork_url})
+    assert calls[0]["url"] == fork_url
+
+
+def test_parse_download_url_prefixes_ignores_unsafe_values():
+    """
+    Given: A configured prefix list mixing valid and unsafe entries.
+    When: The prefixes are parsed.
+    Then: The default prefix is kept, valid https entries are added, and the rest are dropped.
+    """
+    mod, _ = load_integration()
+    raw = "https://github.com/my-org/repo/releases/download/, http://insecure.example/x/\nftp://x/y , https://u:p@host/x/"
+
+    prefixes = mod.parse_download_url_prefixes(raw)
+
+    assert prefixes == [*mod.DEFAULT_DOWNLOAD_URL_PREFIXES, "https://github.com/my-org/repo/releases/download/"]
+    assert mod.parse_download_url_prefixes(None) == list(mod.DEFAULT_DOWNLOAD_URL_PREFIXES)
 
 
 # ---------------------------------------------------------------------------
@@ -364,7 +564,9 @@ def test_command_install_pack_calls_download_and_sdk(tmp_path):
     zip_bytes = open(zip_path, "rb").read()
 
     client = _make_client(mod, verify=True)
-    client._http_request = lambda **kw: _StreamingResponse(zip_bytes, headers={"Content-Length": str(len(zip_bytes))})
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(
+        zip_bytes, headers={"Content-Length": str(len(zip_bytes))}
+    )
 
     sdk_calls = []
 
@@ -380,7 +582,7 @@ def test_command_install_pack_calls_download_and_sdk(tmp_path):
         result = mod.install_pack_command(
             client,
             args={
-                "url": "https://github.com/example/releases/download/Pack-v1.0.0/Pack-v1.0.0.zip",
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0.zip",
                 "filename": "Pack-v1.0.0.zip",
                 "use_sdk": "true",
             },
@@ -412,7 +614,9 @@ def test_command_install_pack_threads_insecure_param(tmp_path):
     # Insecure instance — verify=False is what the integration's main()
     # would build from params={"insecure": True}.
     client = _make_client(mod, verify=False)
-    client._http_request = lambda **kw: _StreamingResponse(zip_bytes, headers={"Content-Length": str(len(zip_bytes))})
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(
+        zip_bytes, headers={"Content-Length": str(len(zip_bytes))}
+    )
 
     sdk_calls = []
 
@@ -428,7 +632,7 @@ def test_command_install_pack_threads_insecure_param(tmp_path):
         mod.install_pack_command(
             client,
             args={
-                "url": "https://github.com/example/releases/download/Pack-v1.0.0/Pack-v1.0.0.zip",
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0.zip",
                 "use_sdk": "true",
             },
         )
@@ -444,22 +648,22 @@ def test_command_install_pack_404_raises():
     mod, _ = load_integration()
     client = _make_client(mod)
 
-    def fake_http_request(**kw):
+    def fake_http_request(*a, **kw):
         raise mod.DemistoException("Download failed HTTP 404")
 
-    client._http_request = fake_http_request
+    client._fetch_unauthenticated = fake_http_request
 
     with pytest.raises(Exception, match="Download failed HTTP 404"):
         mod.install_pack_command(
             client,
-            args={"url": "https://github.com/example/does-not-exist.zip"},
+            args={"url": "https://github.com/Palo-Cortex/secops-framework/releases/download/x/does-not-exist.zip"},
         )
 
 
 def test_command_install_pack_derives_filename_from_url(monkeypatch):
     mod, _ = load_integration()
     client = _make_client(mod)
-    client._http_request = lambda **kw: _StreamingResponse(b"fake")
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(b"fake")
 
     derived = []
 
@@ -473,7 +677,7 @@ def test_command_install_pack_derives_filename_from_url(monkeypatch):
         mod.install_pack_command(
             client,
             args={
-                "url": "https://github.com/org/repo/releases/download/Pack-v2.0.0/Pack-v2.0.0.zip",
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v2.0.0/Pack-v2.0.0.zip",
                 "use_sdk": "true",
             },
         )
@@ -484,7 +688,7 @@ def test_command_install_pack_derives_filename_from_url(monkeypatch):
 def test_command_install_pack_appends_zip_if_missing(monkeypatch):
     mod, _ = load_integration()
     client = _make_client(mod)
-    client._http_request = lambda **kw: _StreamingResponse(b"fake")
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(b"fake")
 
     derived = []
 
@@ -497,7 +701,11 @@ def test_command_install_pack_appends_zip_if_missing(monkeypatch):
     with pytest.raises(RuntimeError, match="stop"):
         mod.install_pack_command(
             client,
-            args={"url": "https://example.com/Pack-v1.0.0", "filename": "Pack-v1.0.0", "use_sdk": "true"},
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/Pack-v1.0.0/Pack-v1.0.0",
+                "filename": "Pack-v1.0.0",
+                "use_sdk": "true",
+            },
         )
 
     assert derived
@@ -629,7 +837,7 @@ def _install_client(mod, tmp_path, installed_version):
     data = open(zip_path, "rb").read()
 
     client = _make_client(mod, verify=True)
-    client._http_request = lambda **kw: _StreamingResponse(data, headers={"Content-Length": str(len(data))})
+    client._fetch_unauthenticated = lambda *a, **kw: _StreamingResponse(data, headers={"Content-Length": str(len(data))})
     # Both upload paths are stubbed: the SDK path is the default since 1.2.1,
     # and leaving it live reaches is_debug_mode(), which the harness does not
     # provide (it comes from CommonServerPython at runtime).
@@ -652,7 +860,13 @@ def test_install_pack_raises_when_version_did_not_change(tmp_path):
     try:
         os.chdir(str(tmp_path))
         with pytest.raises(Exception, match="did NOT take"):
-            mod.install_pack_command(client, args={"url": "https://x/soc-pack-v2.0.0.zip", "filename": "soc-pack-v2.0.0.zip"})
+            mod.install_pack_command(
+                client,
+                args={
+                    "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                    "filename": "soc-pack-v2.0.0.zip",
+                },
+            )
     finally:
         os.chdir(orig)
 
@@ -665,7 +879,11 @@ def test_install_pack_reports_verified_when_version_matches(tmp_path):
     try:
         os.chdir(str(tmp_path))
         result = mod.install_pack_command(
-            client, args={"url": "https://x/soc-pack-v2.0.0.zip", "filename": "soc-pack-v2.0.0.zip"}
+            client,
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                "filename": "soc-pack-v2.0.0.zip",
+            },
         )
     finally:
         os.chdir(orig)
@@ -686,7 +904,11 @@ def test_install_pack_survives_unreadable_installed_versions(tmp_path):
     try:
         os.chdir(str(tmp_path))
         result = mod.install_pack_command(
-            client, args={"url": "https://x/soc-pack-v2.0.0.zip", "filename": "soc-pack-v2.0.0.zip"}
+            client,
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                "filename": "soc-pack-v2.0.0.zip",
+            },
         )
     finally:
         os.chdir(orig)
@@ -712,7 +934,13 @@ def test_install_pack_uses_sdk_path_by_default(tmp_path):
     orig = os.getcwd()
     try:
         os.chdir(str(tmp_path))
-        mod.install_pack_command(client, args={"url": "https://x/soc-pack-v2.0.0.zip", "filename": "soc-pack-v2.0.0.zip"})
+        mod.install_pack_command(
+            client,
+            args={
+                "url": "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-pack-v2.0.0/soc-pack-v2.0.0.zip",
+                "filename": "soc-pack-v2.0.0.zip",
+            },
+        )
     finally:
         os.chdir(orig)
     assert called == ["sdk"]

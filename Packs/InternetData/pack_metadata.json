@@ -1,0 +1,45 @@
+{
+    "name": "InternetData",
+    "description": "Enrich IP addresses with their location, network, company and abuse contact, and whether each is a VPN, a proxy, a Tor node or hosting. Also looks up AS numbers and domains.",
+    "support": "community",
+    "githubUser": [
+        "UmanShahzad"
+    ],
+    "currentVersion": "1.0.0",
+    "author": "InternetData",
+    "url": "https://internetdata.io",
+    "email": "support@internetdata.io",
+    "created": "2026-12-15T00:00:00Z",
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "tags": [
+        "Security",
+        "Network",
+        "Threat Intelligence"
+    ],
+    "useCases": [
+        "Threat Intelligence Management",
+        "Hunting",
+        "Phishing"
+    ],
+    "keywords": [
+        "InternetData",
+        "IP",
+        "IP address",
+        "geolocation",
+        "VPN",
+        "proxy",
+        "residential proxy",
+        "Tor",
+        "hosting",
+        "ASN",
+        "abuse contact",
+        "enrichment"
+    ],
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2",
+        "platform"
+    ]
+}
