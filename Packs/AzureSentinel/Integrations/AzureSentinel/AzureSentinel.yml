@@ -42,9 +42,9 @@ configuration:
   section: Connect
   required: false
   hidden: true
-- displaypassword: Client ID
+- display: Client ID
   name: creds_client_id
-  hiddenusername: true
+  hiddenpassword: true
   type: 9
   section: Connect
   required: false
