@@ -1087,7 +1087,7 @@ def threatzone_list_submissions(client: Client, args: dict[str, Any]) -> list[Co
     response = client.sdk.list_submissions(
         page=page,
         page_size=limit,
-        level=parse_csv_list_argument(args.get("level")),
+        level=cast(Any, parse_csv_list_argument(args.get("level"))),
         type=args.get("type"),
         sha256=args.get("sha256"),
         search=args.get("filename"),
