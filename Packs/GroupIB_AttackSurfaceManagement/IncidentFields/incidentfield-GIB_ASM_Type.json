@@ -1,0 +1,32 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmtype",
+    "closeForm": true,
+    "content": true,
+    "description": "Specific type of the finding: the ASM check that produced it, within its category.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmtype",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Type",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

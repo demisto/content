@@ -1,4 +1,5 @@
 import json
+from typing import Any
 from unittest.mock import patch
 
 import demistomock as demisto
@@ -6,7 +7,6 @@ import pytest
 import Zoom
 from CommonServerPython import CommandResults, DemistoException
 from fastapi import Request, status
-from fastapi.security import HTTPBasicCredentials
 from freezegun import freeze_time
 from Zoom import Client
 
@@ -2433,6 +2433,74 @@ async def test_close_channel(mocker):
     assert result == "Channel successfully deleted."
 
 
+ZOOM_CLIENT_ID = "test_client_id"
+ZOOM_CLIENT_SECRET = "test_client_secret"
+ZOOM_VERIFICATION_TOKEN = "test_verification_token"
+ZOOM_SECRET_TOKEN = "test_secret_token"
+ZOOM_ACTION_BODY = {
+    "event": "interactive_message_actions",
+    "payload": {
+        "accountId": "mock_accountid",
+        "actionItem": {"text": "no", "value": "no", "action": "command"},
+        "messageId": "message_id",
+        "robotJid": "robot_jid",
+        "toJid": "mock_jid",
+        "userName": "admin zoom",
+        "userId": "mock_userId",
+    },
+}
+
+
+def build_zoom_params(verification_token: str = "", secret_token: str = "") -> dict:
+    return {
+        "credentials": {"identifier": ZOOM_CLIENT_ID, "password": ZOOM_CLIENT_SECRET},
+        "verification_token": {"password": verification_token},
+        "secret_token": {"password": secret_token},
+    }
+
+
+def build_basic_auth_header(username: str, password: str) -> str:
+    import base64
+
+    return "Basic " + base64.b64encode(f"{username}:{password}".encode()).decode()
+
+
+def build_zoom_signature(secret_token: str, timestamp: str, raw_body: bytes) -> str:
+    import hashlib
+    import hmac
+
+    message = f"v0:{timestamp}:".encode() + raw_body
+    return "v0=" + hmac.new(secret_token.encode(), msg=message, digestmod=hashlib.sha256).hexdigest()
+
+
+def build_request(body: Any, headers: dict | None = None) -> Request:
+    raw_body = json.dumps(body).encode()
+
+    async def receive():
+        return {"type": "http.request", "body": raw_body, "more_body": False}
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "headers": [(key.lower().encode(), value.encode()) for key, value in (headers or {}).items()],
+    }
+    return Request(scope, receive)
+
+
+@pytest.fixture
+def zoom_handler_mocks(mocker):
+    mocker.patch.object(Zoom, "SECRET_TOKEN", ZOOM_SECRET_TOKEN, create=True)
+    mocker.patch.object(Zoom, "MIRRORING_ENABLED", True, create=True)
+    return {
+        "url_validation": mocker.patch("Zoom.event_url_validation", return_value={"plainToken": 123, "encryptedToken": 123}),
+        "entitlement": mocker.patch("Zoom.check_and_handle_entitlement"),
+        "entitlement_reply": mocker.patch("Zoom.process_entitlement_reply"),
+        "mirroring": mocker.patch("Zoom.handle_mirroring"),
+        "user_email": mocker.patch("Zoom.zoom_get_user_email_by_id", return_value="mock_user_email"),
+    }
+
+
 @pytest.mark.parametrize(
     "event_type, expected_status",
     [
@@ -2442,53 +2510,184 @@ async def test_close_channel(mocker):
     ],
 )
 @pytest.mark.asyncio
-async def test_handle_zoom_response(event_type, expected_status, mocker):
+async def test_handle_zoom_response(event_type, expected_status, mocker, zoom_handler_mocks):
     """
-    Test the handle_zoom_response function with different event types and payload conditions.
-
     Given:
-    - Mocked request object.
-    - Mocked event_url_validation, check_and_handle_entitlement, process_entitlement_reply, and handle_mirroring functions.
-    - Parameters for event types and payload conditions.
-
+    - An authenticated request (valid Basic credentials) with different event types.
     When:
-    - Calling the handle_zoom_response function with different event types and payload conditions.
-
+    - Calling the handle_zoom_response function.
     Then:
     - Ensure that the function returns the expected response status code.
     """
-    mock_request = mocker.Mock(spec=Request)
-    json_res = {"plainToken": 123, "encryptedToken": 123}
-    mocker.patch("Zoom.event_url_validation", return_value=json_res)
-    mocker.patch("Zoom.check_and_handle_entitlement")
-    mocker.patch("Zoom.process_entitlement_reply")
-    mocker.patch("Zoom.handle_mirroring")
-    mocker.patch("Zoom.zoom_get_user_email_by_id", return_value="mock_user_email")
-    mocker.patch.object(demisto, "params", return_value={"credentials": {"identifier": "test", "password": "testpass"}})
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params())
+    request = build_request(
+        {**ZOOM_ACTION_BODY, "event": event_type},
+        {"Authorization": build_basic_auth_header(ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET)},
+    )
 
-    # Create a mock HTTPBasicCredentials object
-    mock_credentials = HTTPBasicCredentials(username="test", password="testpass")
-
-    Zoom.SECRET_TOKEN = "token"
-
-    from Zoom import handle_zoom_response
-
-    mock_request.json.return_value = {
-        "event": event_type,
-        "payload": {
-            "accountId": "mock_accountid",
-            "actionItem": {"text": "no", "value": "no", "action": "command"},
-            "messageId": "message_id",
-            "robotJid": "robot_jid",
-            "toJid": "mock_jid",
-            "userName": "admin zoom",
-            "userId": "mock_userId",
-        },
-    }
-
-    response = await handle_zoom_response(mock_request, mock_credentials)
+    response = await Zoom.handle_zoom_response(request)
 
     assert response.status_code == expected_status
+
+
+@pytest.mark.parametrize(
+    "verification_token, headers",
+    [
+        pytest.param("", {}, id="no auth configured beyond defaults, no header (CRTX-288228)"),
+        pytest.param(ZOOM_VERIFICATION_TOKEN, {}, id="token configured, no header"),
+        pytest.param(ZOOM_VERIFICATION_TOKEN, {"Authorization": "BasicX synthetic"}, id="Basic scheme prefix bypass"),
+        pytest.param("", {"Authorization": "BasicX synthetic"}, id="Basic scheme prefix, no token"),
+        pytest.param(ZOOM_VERIFICATION_TOKEN, {"Authorization": "wrong_token"}, id="wrong verification token"),
+        pytest.param("", {"Authorization": build_basic_auth_header(ZOOM_CLIENT_ID, "wrong")}, id="wrong Basic password"),
+        pytest.param("", {"Authorization": build_basic_auth_header("wrong", ZOOM_CLIENT_SECRET)}, id="wrong Basic username"),
+        pytest.param("", {"Authorization": "Basic not-base64!!"}, id="malformed Basic credentials"),
+        pytest.param("", {"Authorization": "Basic dGVzdA=="}, id="Basic credentials without a colon"),
+        pytest.param("", {"Authorization": "Basic "}, id="empty Basic credentials"),
+        pytest.param("", {"Authorization": "tökén"}, id="non-ASCII header"),
+        pytest.param("", {"Authorization": "Basic tökén"}, id="non-ASCII Basic credentials"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_handle_zoom_response_rejects_unauthenticated(verification_token, headers, mocker, zoom_handler_mocks):
+    """
+    Given:
+    - A request that is not authenticated by any configured method.
+    When:
+    - Calling the handle_zoom_response function.
+    Then:
+    - Ensure the request is rejected with 401 and no event is dispatched.
+    """
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params(verification_token=verification_token))
+
+    response = await Zoom.handle_zoom_response(build_request(ZOOM_ACTION_BODY, headers))
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    zoom_handler_mocks["entitlement"].assert_not_called()
+    zoom_handler_mocks["mirroring"].assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "event_type, mock_name",
+    [("endpoint.url_validation", "url_validation"), ("chat_message.sent", "mirroring")],
+)
+@pytest.mark.asyncio
+async def test_handle_zoom_response_unauthenticated_events_not_dispatched(event_type, mock_name, mocker, zoom_handler_mocks):
+    """
+    Given:
+    - An unauthenticated url_validation (HMAC oracle) or chat_message.sent (war room injection) request.
+    When:
+    - Calling the handle_zoom_response function.
+    Then:
+    - Ensure the request is rejected with 401 before the event handler is reached.
+    """
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params(secret_token=ZOOM_SECRET_TOKEN))
+    body = {"event": event_type, "payload": {"plainToken": "attacker_input", "object": {"channel_id": "c", "message": "m"}}}
+
+    response = await Zoom.handle_zoom_response(build_request(body))
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    zoom_handler_mocks[mock_name].assert_not_called()
+
+
+@pytest.mark.parametrize("body", [[], None, "text", 1])
+@pytest.mark.asyncio
+async def test_handle_zoom_response_non_object_body(body, mocker, zoom_handler_mocks):
+    """
+    Given:
+    - An authenticated request whose body is valid JSON but not an object.
+    When:
+    - Calling the handle_zoom_response function.
+    Then:
+    - Ensure the request is rejected with 400 and no event is dispatched.
+    """
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params(verification_token=ZOOM_VERIFICATION_TOKEN))
+
+    response = await Zoom.handle_zoom_response(build_request(body, {"Authorization": ZOOM_VERIFICATION_TOKEN}))
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    zoom_handler_mocks["entitlement"].assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_handle_zoom_response_valid_verification_token(mocker, zoom_handler_mocks):
+    """
+    Given:
+    - A configured verification token and a request with a matching Authorization header.
+    When:
+    - Calling the handle_zoom_response function.
+    Then:
+    - Ensure the request is accepted and dispatched.
+    """
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params(verification_token=ZOOM_VERIFICATION_TOKEN))
+
+    response = await Zoom.handle_zoom_response(build_request(ZOOM_ACTION_BODY, {"Authorization": ZOOM_VERIFICATION_TOKEN}))
+
+    assert response.status_code == status.HTTP_200_OK
+    zoom_handler_mocks["entitlement"].assert_called_once()
+
+
+@pytest.mark.parametrize("timestamp_multiplier", [1, 1000], ids=["seconds", "milliseconds"])
+@pytest.mark.asyncio
+async def test_handle_zoom_response_valid_signature(timestamp_multiplier, mocker, zoom_handler_mocks):
+    """
+    Given:
+    - A configured secret token and a request with a valid x-zm-signature and a recent timestamp.
+    When:
+    - Calling the handle_zoom_response function without an Authorization header.
+    Then:
+    - Ensure the request is accepted and dispatched.
+    """
+    import time
+
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params(secret_token=ZOOM_SECRET_TOKEN))
+    timestamp = str(int(time.time()) * timestamp_multiplier)
+    raw_body = json.dumps(ZOOM_ACTION_BODY).encode()
+    headers = {
+        "x-zm-request-timestamp": timestamp,
+        "x-zm-signature": build_zoom_signature(ZOOM_SECRET_TOKEN, timestamp, raw_body),
+    }
+
+    response = await Zoom.handle_zoom_response(build_request(ZOOM_ACTION_BODY, headers))
+
+    assert response.status_code == status.HTTP_200_OK
+    zoom_handler_mocks["entitlement"].assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "signing_secret, timestamp_offset, configured_secret",
+    [
+        pytest.param("wrong_secret", 0, ZOOM_SECRET_TOKEN, id="wrong signing secret"),
+        pytest.param(ZOOM_SECRET_TOKEN, -3600, ZOOM_SECRET_TOKEN, id="stale timestamp (replay)"),
+        pytest.param(ZOOM_SECRET_TOKEN, 3600, ZOOM_SECRET_TOKEN, id="future timestamp"),
+        pytest.param("", 0, "", id="no secret token configured"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_handle_zoom_response_invalid_signature(
+    signing_secret, timestamp_offset, configured_secret, mocker, zoom_handler_mocks
+):
+    """
+    Given:
+    - A request with an invalid, expired, or unverifiable x-zm-signature.
+    When:
+    - Calling the handle_zoom_response function.
+    Then:
+    - Ensure the request is rejected with 401.
+    """
+    import time
+
+    mocker.patch.object(demisto, "params", return_value=build_zoom_params(secret_token=configured_secret))
+    timestamp = str(int(time.time()) + timestamp_offset)
+    raw_body = json.dumps(ZOOM_ACTION_BODY).encode()
+    headers = {
+        "x-zm-request-timestamp": timestamp,
+        "x-zm-signature": build_zoom_signature(signing_secret, timestamp, raw_body),
+    }
+
+    response = await Zoom.handle_zoom_response(build_request(ZOOM_ACTION_BODY, headers))
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    zoom_handler_mocks["entitlement"].assert_not_called()
 
 
 @pytest.mark.asyncio

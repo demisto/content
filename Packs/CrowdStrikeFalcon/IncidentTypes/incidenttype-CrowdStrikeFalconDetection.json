@@ -21,6 +21,11 @@
 	"weeks": 0,
 	"weeksR": 0,
 	"marketplaces": [
-        "xsoar"
+        "xsoar",
+        "platform"
+    ],
+	"supportedModules": [
+        "agentix",
+        "xsiam"
     ]
 }

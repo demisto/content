@@ -46,12 +46,36 @@ import shutil
 import uuid
 from typing import Tuple, Callable, ValuesView, Iterator, Literal, TYPE_CHECKING
 from urllib.parse import urlparse
+from xml.sax.saxutils import escape as _sax_escape
 
 if TYPE_CHECKING:
     from typing import TypedDict, NotRequired  # type: ignore[attr-defined]
 else:
     TypedDict = type("TypedDict", (), {"__new__": lambda cls, **kw: kw})
     NotRequired = Optional
+
+
+def xml_escape(value: Any) -> str:
+    """Escapes a user supplied value so it can be safely placed inside an XML element or attribute."""
+    return _sax_escape(str(value), {'"': "&quot;", "'": "&apos;"})
+
+
+def xpath_literal(value: Any, quote: str = "'") -> str:
+    """Returns a user supplied value as a quoted XPath string literal, so it can not break out of the XPath expression.
+
+    Args:
+        value: The user supplied value.
+        quote: The preferred quote character, used whenever the value does not contain it.
+    """
+    value = str(value)
+    other_quote = '"' if quote == "'" else "'"
+    if quote not in value:
+        return f"{quote}{value}{quote}"
+    if other_quote not in value:
+        return f"{other_quote}{value}{other_quote}"
+    parts = value.split("'")
+    return "concat(" + ', "\'", '.join(f"'{part}'" for part in parts) + ")"
+
 
 """ GLOBALS """
 URL = ""
@@ -1171,17 +1195,17 @@ def panorama_commit(args):
     is_partial = False
     if device_group := args.get("device-group"):
         is_partial = True
-        partial_command += f"<device-group><member>{device_group}</member></device-group>"
+        partial_command += f"<device-group><member>{xml_escape(device_group)}</member></device-group>"
 
     if templates := argToList(args.get("template")):
         is_partial = True
-        templates_command = "".join(f"<member>{t}</member>" for t in templates)
+        templates_command = "".join(f"<member>{xml_escape(t)}</member>" for t in templates)
         partial_command += f"<template>{templates_command}</template>"
 
     admin_name = args.get("admin_name")
     if admin_name:
         is_partial = True
-        partial_command += f"<admin><member>{admin_name}</member></admin>"
+        partial_command += f"<admin><member>{xml_escape(admin_name)}</member></admin>"
 
     force_commit = argToBoolean(args.get("force_commit")) if args.get("force_commit") else None
     if force_commit:
@@ -1189,7 +1213,7 @@ def panorama_commit(args):
 
     description = args.get("description")
     if description:
-        command += f"<description>{description}</description>"
+        command += f"<description>{xml_escape(description)}</description>"
 
     exclude_device_network = args.get("exclude_device_network_configuration")
     exclude_device_network_configuration = argToBoolean(exclude_device_network) if exclude_device_network else None
@@ -1381,12 +1405,12 @@ def panorama_commit_status_command(args: dict):
 @logger
 def panorama_push_to_device_group(args: dict):
     command: str = ""
-    command += f'<device-group><entry name="{DEVICE_GROUP}"/></device-group>'
+    command += f'<device-group><entry name="{xml_escape(DEVICE_GROUP)}"/></device-group>'
 
     serial_number = args.get("serial_number")
     if serial_number:
         command = (
-            f'<device-group><entry name="{DEVICE_GROUP}"><devices><entry name="{serial_number}"/>'
+            f'<device-group><entry name="{xml_escape(DEVICE_GROUP)}"><devices><entry name="{xml_escape(serial_number)}"/>'
             f"</devices></entry></device-group>"
         )
 
@@ -1395,7 +1419,7 @@ def panorama_push_to_device_group(args: dict):
     if not argToBoolean(args.get("include-template", "true")):
         command += "<include-template>no</include-template>"
     if description := args.get("description"):
-        command += f"<description>{description}</description>"
+        command += f"<description>{xml_escape(description)}</description>"
 
     params = {
         "type": "commit",
@@ -1777,7 +1801,7 @@ def panorama_get_address(address_name: str) -> Dict:
     params = {
         "action": "show",
         "type": "config",
-        "xpath": f"{XPATH_OBJECTS}address/entry[@name='{address_name}']",
+        "xpath": f"{XPATH_OBJECTS}address/entry[@name={xpath_literal(address_name)}]",
         "key": API_KEY,
     }
 
@@ -1833,7 +1857,7 @@ def panorama_create_address(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address/entry[@name='" + address_name + "']",
+        "xpath": XPATH_OBJECTS + "address/entry[@name=" + xpath_literal(address_name) + "]",
         "key": API_KEY,
         "element": (
             add_argument(fqdn, "fqdn", False)
@@ -1927,7 +1951,7 @@ def panorama_create_address_command(args: dict):
 
 def pan_os_edit_address(name, element_value, element_to_change, is_listable):
     params = {
-        "xpath": f'{XPATH_OBJECTS}address/entry[@name="{name}"]/{element_to_change}',
+        "xpath": XPATH_OBJECTS + "address/entry[@name=" + xpath_literal(name, quote='"') + "]/" + element_to_change,
         "element": dict_to_xml(
             build_body_request_to_edit_pan_os_object(
                 behavior="replace",
@@ -1963,8 +1987,8 @@ def panorama_delete_address(address_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address/entry[@name='" + address_name + "']",
-        "element": "<entry name='" + address_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "address/entry[@name=" + xpath_literal(address_name) + "]",
+        "element": "<entry name='" + xml_escape(address_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -2093,7 +2117,7 @@ def panorama_get_address_group(address_group_name: str):
     params = {
         "action": "get",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -2137,7 +2161,7 @@ def panorama_create_static_address_group(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
         "key": API_KEY,
         "element": (
             "<static>"
@@ -2163,7 +2187,7 @@ def panorama_create_dynamic_address_group(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
         "element": "<dynamic>"
         + add_argument(match, "filter", False)
         + "</dynamic>"
@@ -2234,8 +2258,8 @@ def panorama_delete_address_group(address_group_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "address-group/entry[@name='" + address_group_name + "']",
-        "element": "<entry name='" + address_group_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "address-group/entry[@name=" + xpath_literal(address_group_name) + "]",
+        "element": "<entry name='" + xml_escape(address_group_name) + "'></entry>",
         "key": API_KEY,
     }
 
@@ -2290,7 +2314,7 @@ def panorama_edit_address_group_command(args: dict):
         if not match:
             raise Exception("To edit a Dynamic Address group, Please provide a match.")
         match_param = add_argument_open(match, "filter", False)
-        match_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/dynamic/filter"
+        match_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/dynamic/filter"
     else:
         match_param = ""
         match_path = ""
@@ -2317,7 +2341,7 @@ def panorama_edit_address_group_command(args: dict):
                     f"address-group {address_group_name} must have at least one address in its configuration"
                 )
         addresses_param = add_argument_list(addresses, "member", False)
-        addresses_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/static"
+        addresses_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/static"
     else:
         addresses_param = ""
         addresses_path = ""
@@ -2348,7 +2372,7 @@ def panorama_edit_address_group_command(args: dict):
 
     if description:
         description_param = add_argument_open(description, "description", False)
-        description_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/description"
+        description_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/description"
         params["xpath"] = description_path
         params["element"] = description_param
         result = http_request(URL, "POST", body=params)
@@ -2356,7 +2380,7 @@ def panorama_edit_address_group_command(args: dict):
 
     if tags:
         tag_param = add_argument_list(tags, "tag", True)
-        tag_path = f"{XPATH_OBJECTS}address-group/entry[@name='{address_group_name}']/tag"
+        tag_path = f"{XPATH_OBJECTS}address-group/entry[@name={xpath_literal(address_group_name)}]/tag"
         params["xpath"] = tag_path
         params["element"] = tag_param
         result = http_request(URL, "POST", body=params)
@@ -2485,7 +2509,7 @@ def panorama_get_service(service_name: str):
     params = {
         "action": "show",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service/entry[@name='" + service_name + "']",
+        "xpath": XPATH_OBJECTS + "service/entry[@name=" + xpath_literal(service_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -2534,7 +2558,7 @@ def panorama_create_service(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service/entry[@name='" + service_name + "']",
+        "xpath": XPATH_OBJECTS + "service/entry[@name=" + xpath_literal(service_name) + "]",
         "key": API_KEY,
         "element": "<protocol>"
         + "<"
@@ -2599,8 +2623,8 @@ def panorama_delete_service(service_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service/entry[@name='" + service_name + "']",
-        "element": "<entry name='" + service_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "service/entry[@name=" + xpath_literal(service_name) + "]",
+        "element": "<entry name='" + xml_escape(service_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -2710,7 +2734,7 @@ def panorama_get_service_group(service_group_name: str):
     params = {
         "action": "show",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']",
+        "xpath": XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -2748,7 +2772,7 @@ def panorama_create_service_group(service_group_name: str, services: list, tags:
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']",
+        "xpath": XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]",
         "element": "<members>"
         + add_argument_list(services, "member", True)
         + "</members>"
@@ -2798,8 +2822,8 @@ def panorama_delete_service_group(service_group_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']",
-        "element": "<entry name='" + service_group_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]",
+        "element": "<entry name='" + xml_escape(service_group_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -2844,14 +2868,14 @@ def panorama_edit_service_group(service_group_name: str, services: List[str], ta
     }
     result: Any
     if services:
-        services_xpath = XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']/members"
+        services_xpath = XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]/members"
         services_element = "<members>" + add_argument_list(services, "member", False) + "</members>"
         params["xpath"] = services_xpath
         params["element"] = services_element
         result = http_request(URL, "POST", body=params)
 
     if tag:
-        tag_xpath = XPATH_OBJECTS + "service-group/entry[@name='" + service_group_name + "']/tag"
+        tag_xpath = XPATH_OBJECTS + "service-group/entry[@name=" + xpath_literal(service_group_name) + "]/tag"
         tag_element = add_argument_list(tag, "tag", True)
         params["xpath"] = tag_xpath
         params["element"] = tag_element
@@ -2940,7 +2964,7 @@ def panorama_get_custom_url_category(name: str):
     params = {
         "action": "get",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name='" + name + "']",
+        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name=" + xpath_literal(name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -3009,7 +3033,7 @@ def panorama_create_custom_url_category(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": f"{XPATH_OBJECTS}profiles/custom-url-category/entry[@name='{custom_url_category_name}']",
+        "xpath": f"{XPATH_OBJECTS}profiles/custom-url-category/entry[@name={xpath_literal(custom_url_category_name)}]",
         "element": element,
         "key": API_KEY,
     }
@@ -3068,8 +3092,8 @@ def panorama_delete_custom_url_category(custom_url_category_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name='" + custom_url_category_name + "']",
-        "element": "<entry name='" + custom_url_category_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name=" + xpath_literal(custom_url_category_name) + "]",
+        "element": "<entry name='" + xml_escape(custom_url_category_name) + "'></entry>",
         "key": API_KEY,
     }
     result = http_request(
@@ -3120,7 +3144,7 @@ def panorama_edit_custom_url_category(custom_url_category_name: str, type_: str,
     params = {
         "action": "edit",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name='" + custom_url_category_name + "']",
+        "xpath": XPATH_OBJECTS + "profiles/custom-url-category/entry[@name=" + xpath_literal(custom_url_category_name) + "]",
         "element": element,
         "key": API_KEY,
     }
@@ -3254,8 +3278,32 @@ def panorama_get_url_category(url_cmd: str, url: str, target: Optional[str] = No
     return [url_category for url_category in PAN_DB_URL_FILTERING_CATEGORIES if url_category in result]
 
 
+def _get_context_entries_by_value(context_path: str, key: str, value: Any, field: str | None = None) -> Any:
+    """
+    Returns the context entries under context_path whose key equals value, keeping the result shapes of demisto.dt:
+    None when nothing matches, a single item when one entry matches, and a list when several entries match.
+    If field is given, the field value of each matching entry is returned instead of the entry itself.
+    """
+    context_entries = argToList(demisto.get(demisto.context() or {}, context_path))
+    matches: list = [entry for entry in context_entries if isinstance(entry, dict) and entry.get(key) == str(value)]
+    if field is not None:
+        field_values: list = []
+        for match in matches:
+            if match.get(field) is None:
+                continue
+            match_value = match[field]
+            if isinstance(match_value, list) and len(matches) > 1:
+                field_values.extend(match_value)
+            else:
+                field_values.append(match_value)
+        matches = field_values
+    if not matches:
+        return None
+    return matches[0] if len(matches) == 1 else matches
+
+
 def populate_url_filter_category_from_context(category: str):
-    url_filter_category = demisto.dt(demisto.context(), f'Panorama.URLFilter(val.Category === "{category}")')
+    url_filter_category = _get_context_entries_by_value("Panorama.URLFilter", "Category", category)
     if not url_filter_category:
         return []
 
@@ -4727,7 +4775,7 @@ def panorama_get_edl(edl_name: str):
     params = {
         "action": "show",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "external-list/entry[@name='" + edl_name + "']",
+        "xpath": XPATH_OBJECTS + "external-list/entry[@name=" + xpath_literal(edl_name) + "]",
         "key": API_KEY,
     }
     result = http_request(
@@ -4771,7 +4819,7 @@ def panorama_create_edl(
     params = {
         "action": "set",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "external-list/entry[@name='" + edl_name + "']/type/" + type_,
+        "xpath": XPATH_OBJECTS + "external-list/entry[@name=" + xpath_literal(edl_name) + "]/type/" + type_,
         "key": API_KEY,
     }
 
@@ -4841,7 +4889,7 @@ def panorama_edit_edl(edl_name: str, element_to_change: str, element_value: str)
         "action": "edit",
         "type": "config",
         "key": API_KEY,
-        "xpath": f"{XPATH_OBJECTS}external-list/entry[@name='{edl_name}']/type/{edl_type}/{element_to_change}",
+        "xpath": f"{XPATH_OBJECTS}external-list/entry[@name={xpath_literal(edl_name)}]/type/{edl_type}/{element_to_change}",
     }
 
     if element_to_change == "url":
@@ -4897,8 +4945,8 @@ def panorama_delete_edl(edl_name: str):
     params = {
         "action": "delete",
         "type": "config",
-        "xpath": XPATH_OBJECTS + "external-list/entry[@name='" + edl_name + "']",
-        "element": "<entry name='" + edl_name + "'></entry>",
+        "xpath": XPATH_OBJECTS + "external-list/entry[@name=" + xpath_literal(edl_name) + "]",
+        "element": "<entry name='" + xml_escape(edl_name) + "'></entry>",
         "key": API_KEY,
     }
 
@@ -5042,7 +5090,7 @@ def panorama_register_ip_tag_command(args: dict):
     # update context only if IPs are persistent
     if persistent == "1":
         # get existing IPs for this tag
-        context_ips = demisto.dt(demisto.context(), 'Panorama.DynamicTags(val.Tag =="' + tag + '").IPs')
+        context_ips = _get_context_entries_by_value("Panorama.DynamicTags", "Tag", tag, "IPs")
 
         if context_ips:
             all_ips = ips + context_ips
@@ -5153,7 +5201,7 @@ def panorama_register_user_tag_command(args: dict):
     result = panorama_register_user_tag(tag, users, timeout)
 
     # get existing Users for this tag
-    context_users = demisto.dt(demisto.context(), 'Panorama.DynamicTags(val.Tag =="' + tag + '").Users')
+    context_users = _get_context_entries_by_value("Panorama.DynamicTags", "Tag", tag, "Users")
 
     if context_users:
         all_users = users + context_users
@@ -5945,7 +5993,7 @@ def panorama_get_logs_command(args: dict):
     job_ids = argToList(args.get("job_id"))
     for job_id in job_ids:
         result = panorama_get_traffic_logs(job_id)
-        log_type_dt = demisto.dt(demisto.context(), f'Panorama.Monitor(val.JobID === "{job_id}").LogType')
+        log_type_dt = _get_context_entries_by_value("Panorama.Monitor", "JobID", job_id, "LogType")
         if isinstance(log_type_dt, list):
             log_type = log_type_dt[0]
         else:

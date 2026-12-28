@@ -316,7 +316,7 @@ script:
     - contextPath: Twinwave.TempArtifactURL.URL
       description: Temporary URL.
       type: Unknown
-  dockerimage: demisto/fastapi:0.125.0.12689358
+  dockerimage: demisto/fastapi:0.163.1.14846051
   isfetch: true
   script: ''
   subtype: python3

@@ -2,8 +2,11 @@ import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
 """ IMPORTS """
+import re
 import traceback
+from datetime import timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import dateparser
 import urllib3
@@ -15,6 +18,10 @@ urllib3.disable_warnings()
 
 MAX_INCIDENTS_TO_FETCH = 25
 API_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+SEARCH_EVENTS_DEFAULT_MAX = 25
+SEARCH_EVENTS_DEFAULT_LIMIT = 500
+SEARCH_EVENTS_URL = "/v1/searchBigDataEvents"
+SEARCH_EVENTS_ALERT_OR_INCIDENT_ID = re.compile(r"\bgra\.(alertid|incidentid)\b", re.IGNORECASE)
 
 """ CLIENT CLASS """
 
@@ -33,6 +40,10 @@ class Client(BaseClient):
         except Exception:
             demisto.error("Unable to fetch command result" + traceback.format_exc())
         return incidents
+
+    def search_big_data_events(self, form_data: dict[str, Any]) -> Any:
+        """POST form-urlencoded search against /v1/searchBigDataEvents."""
+        return self._http_request(method="POST", url_suffix=SEARCH_EVENTS_URL, data=form_data)
 
     def validate_api_key(self):
         self._http_request(method="GET", url_suffix="/validate", params={})
@@ -80,13 +91,15 @@ def _occurred_from_gra_date(raw_value: Any, gra_timezone: str = "UTC") -> str:
     now_ms = datetime.now().timestamp() * 1000
     if raw_value is None or raw_value == "":
         return timestamp_to_datestring(now_ms)
-    timezone = gra_timezone or "UTC"
+    timezone = (gra_timezone or "UTC").strip() or "UTC"
     try:
         parsed = dateparser.parse(
             str(raw_value),
-            settings={"TIMEZONE": timezone, "TO_TIMEZONE": "UTC"},
+            settings={"TIMEZONE": timezone, "RETURN_AS_TIMEZONE_AWARE": True},
         )
         if parsed is not None:
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=_gra_timezone_info(timezone))
             return timestamp_to_datestring(parsed.timestamp() * 1000)
     except Exception:
         pass
@@ -152,6 +165,187 @@ def _analytical_api_date_range(from_date: Any, to_date: Any, gra_timezone: str =
     from_day = _analytical_api_day(from_date, gra_timezone)
     to_day = _analytical_api_day(to_date, gra_timezone)
     return from_day + " 00:00:00", to_day + " 23:59:59"
+
+
+def _extract_search_events(response: Any) -> list[dict[str, Any]]:
+    """Normalize searchBigDataEvents JSON into a list of event dicts."""
+    if isinstance(response, list):
+        return [item for item in response if isinstance(item, dict)]
+    if not isinstance(response, dict):
+        return []
+    result = response.get("Result")
+    if isinstance(result, list):
+        return [item for item in result if isinstance(item, dict)]
+    return []
+
+
+def _is_search_events_empty_page_error(exc: Exception) -> bool:
+    """True when GRA returns HTTP 400 because the requested search page has no rows.
+
+    searchBigDataEvents often answers an empty trailing page with 400 and
+    Message "No data to display" instead of an empty Result list. Treat that as
+    end-of-results so exact multiples of ``max`` do not fail the command.
+    """
+    if not isinstance(exc, DemistoException):
+        return False
+    status = getattr(getattr(exc, "res", None), "status_code", None)
+    body = ""
+    res = getattr(exc, "res", None)
+    if res is not None:
+        try:
+            body = res.text or ""
+        except Exception:
+            body = ""
+    combined = f"{exc} {body}".lower()
+    is_400 = status == 400 or "[400]" in str(exc)
+    return is_400 and "no data" in combined
+
+
+def _search_events_async_message(response: Any) -> str | None:
+    """Return a message when the API deferred results (warm/cold async)."""
+    if not isinstance(response, dict):
+        return None
+    endpoint = response.get("Request Endpoint")
+    if not endpoint:
+        return None
+    message = response.get("Message") or "Search is processing asynchronously."
+    return f"{message} Poll results via: {endpoint}"
+
+
+def _normalize_search_expression(expression: str) -> str:
+    """Convert single-quoted literals to double quotes for GRA.
+    War Room: expression="gra.alertid='AL-123'"
+    Sent to GRA: gra.alertid="AL-123"
+    """
+    out: list[str] = []
+    i = 0
+    n = len(expression)
+    while i < n:
+        ch = expression[i]
+        if ch == '"':
+            out.append(ch)
+            i += 1
+            while i < n:
+                out.append(expression[i])
+                if expression[i] == '"':
+                    i += 1
+                    break
+                i += 1
+        elif ch == "'":
+            out.append('"')
+            i += 1
+            while i < n:
+                if expression[i] == "'":
+                    out.append('"')
+                    i += 1
+                    break
+                out.append(expression[i])
+                i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _expression_has_alert_or_incident_id(expression: str) -> bool:
+    """True when expression references gra.alertid or gra.incidentid."""
+    return bool(SEARCH_EVENTS_ALERT_OR_INCIDENT_ID.search(expression))
+
+
+def _gra_timezone_info(gra_timezone: str = "UTC") -> ZoneInfo:
+    """Return ZoneInfo for the GRA server timezone; fall back to UTC if invalid."""
+    timezone = (gra_timezone or "UTC").strip() or "UTC"
+    try:
+        return ZoneInfo(timezone)
+    except Exception:
+        demisto.debug(f'Invalid GRA server timezone "{timezone}", falling back to UTC')
+        return ZoneInfo("UTC")
+
+
+def _default_search_events_last_24h(gra_timezone: str = "UTC") -> tuple[str, str]:
+    """Return (from_date, to_date) for the last 24 hours in GRA server local wall-clock."""
+    tz = _gra_timezone_info(gra_timezone)
+    to_dt = datetime.now(tz).replace(microsecond=0, tzinfo=None)
+    from_dt = to_dt - timedelta(hours=24)
+    return from_dt.strftime(API_DATE_FORMAT), to_dt.strftime(API_DATE_FORMAT)
+
+
+def _resolve_search_events_dates(
+    expression: str, from_date: Any, to_date: Any, gra_timezone: str = "UTC"
+) -> tuple[str | None, str | None]:
+    """Resolve from/to dates for searchBigDataEvents.
+
+    - Both provided: use as-is.
+    - Both omitted + gra.alertid/gra.incidentid: omit (API auto range).
+    - Both omitted otherwise: default last 24 hours in GRA server timezone.
+    - Only one provided: error.
+    """
+    if bool(from_date) != bool(to_date):
+        raise ValueError('Provide both "from_date" and "to_date", or omit both')
+    if from_date and to_date:
+        return str(from_date), str(to_date)
+    if _expression_has_alert_or_incident_id(expression):
+        return None, None
+    return _default_search_events_last_24h(gra_timezone)
+
+
+def search_events_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """Search big-data events via POST /v1/searchBigDataEvents with page aggregation."""
+    expression = args.get("expression")
+    if not expression or not str(expression).strip():
+        raise ValueError('Missing required argument "expression"')
+    expression = _normalize_search_expression(str(expression).strip())
+
+    gra_timezone = demisto.params().get("gra_server_timezone") or "UTC"
+    from_date, to_date = _resolve_search_events_dates(expression, args.get("from_date"), args.get("to_date"), gra_timezone)
+
+    page = arg_to_int(args.get("page"), "page") or 1
+    page_size = arg_to_int(args.get("max"), "max") or SEARCH_EVENTS_DEFAULT_MAX
+    limit = arg_to_int(args.get("limit"), "limit") or SEARCH_EVENTS_DEFAULT_LIMIT
+    include_raw = argToBoolean(args.get("include_raw", False))
+
+    events: list[dict[str, Any]] = []
+    current_page = page
+    while len(events) < limit:
+        batch_size = min(page_size, limit - len(events))
+        form_data: dict[str, Any] = {
+            "expression": expression,
+            "page": str(current_page),
+            "max": str(batch_size),
+            "includeRawMessage": "true" if include_raw else "false",
+        }
+        if from_date and to_date:
+            form_data["eventFromDate"] = from_date
+            form_data["eventToDate"] = to_date
+
+        try:
+            response = client.search_big_data_events(form_data)
+        except DemistoException as exc:
+            if _is_search_events_empty_page_error(exc):
+                demisto.debug(f"searchBigDataEvents page {current_page} returned no data; treating as end of results")
+                break
+            raise
+
+        async_message = _search_events_async_message(response)
+        if async_message:
+            raise DemistoException(async_message)
+
+        page_events = _extract_search_events(response)
+        if not page_events:
+            break
+        events.extend(page_events[: limit - len(events)])
+        if len(page_events) < batch_size or len(events) >= limit:
+            break
+        current_page += 1
+
+    readable = tableToMarkdown(f"Gurucul.Event ({len(events)})", events, removeNull=True) if events else "No events found."
+    return CommandResults(
+        readable_output=readable,
+        outputs_prefix="Gurucul.Event",
+        outputs_key_field="",
+        outputs=events,
+        raw_response=events,
+    )
 
 
 """ COMMAND FUNCTIONS """
@@ -243,12 +437,41 @@ def fetch_gra_incidents(
     return next_run, incidents
 
 
+def _resolve_alert_expression(command_expression: Any = None) -> str | None:
+    """
+    Prefer War Room expression; otherwise use instance Alert expression.
+    """
+    raw = command_expression
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        raw = (demisto.params() or {}).get("alert_expression")
+    if isinstance(raw, list):
+        raw = raw[0] if raw else None
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    return text or None
+
+
+def build_alert_query_params(alert_filter: str | None = None) -> dict[str, str]:
+    """
+    Build GRA alert query params.
+
+    When an expression is present, send it as the expression query param.
+    Single-quoted literals are normalized to double quotes (War Room-friendly).
+    """
+    expression = (alert_filter or "").strip()
+    if expression:
+        return {"expression": _normalize_search_expression(expression)}
+    return {}
+
+
 def fetch_gra_alerts(
     client: Client,
     max_results: int,
     last_run: dict,
     first_fetch_time: int | None,
     gra_timezone: str = "UTC",
+    alert_filter: str | None = None,
 ) -> tuple[dict, list[dict]]:
     """Fetch OPEN GRA Alerts using maxAlertId cursor after first date bootstrap."""
     max_alert_id = last_run.get("maxAlertId")
@@ -256,10 +479,12 @@ def fetch_gra_alerts(
     incidents: list[dict[str, Any]] = []
     page = 1
     is_continue = True
+    filter_params = build_alert_query_params(alert_filter=alert_filter)
 
     demisto.debug(
         f"fetch_gra_alerts start max_fetch={max_results} maxAlertId={max_alert_id} "
-        f"first_fetch_time={first_fetch_time} gra_timezone={gra_timezone} page={page}"
+        f"first_fetch_time={first_fetch_time} gra_timezone={gra_timezone} page={page} "
+        f"filter_params={filter_params}"
     )
 
     while is_continue:
@@ -268,6 +493,7 @@ def fetch_gra_alerts(
             "max": max_results,
             "timezone": "UTC",
         }
+        params.update(filter_params)
         if max_alert_id is not None:
             params["maxAlertId"] = max_alert_id
         else:
@@ -315,14 +541,22 @@ def fetch_incidents(
     first_fetch_time: int | None,
     fetch_type: str = "Incidents",
     gra_timezone: str = "UTC",
+    alert_expression: str | None = None,
 ) -> tuple[dict, list[dict]]:
     """Fetch GRA objects into XSOAR. Cases are no longer imported; use Incidents or Alerts."""
     demisto.debug(
         f"fetch_incidents dispatch fetch_type={fetch_type} max_results={max_results} "
-        f"gra_timezone={gra_timezone} last_run={last_run}"
+        f"gra_timezone={gra_timezone} alert_expression={alert_expression!r} last_run={last_run}"
     )
     if fetch_type == "Alerts":
-        return fetch_gra_alerts(client, max_results, last_run, first_fetch_time, gra_timezone)
+        return fetch_gra_alerts(
+            client,
+            max_results,
+            last_run,
+            first_fetch_time,
+            gra_timezone,
+            alert_filter=alert_expression,
+        )
     return fetch_gra_incidents(client, max_results, last_run, first_fetch_time, gra_timezone)
 
 
@@ -380,6 +614,10 @@ def main() -> None:
                 max_results = MAX_INCIDENTS_TO_FETCH
             fetch_type = demisto.params().get("fetch_type") or "Incidents"
             gra_timezone = demisto.params().get("gra_server_timezone") or "UTC"
+            alert_expression = _resolve_alert_expression()
+            demisto.info(
+                f"fetch-incidents fetch_type={fetch_type!r} gra_timezone={gra_timezone!r} alert_expression={alert_expression!r}"
+            )
 
             next_run, incidents = fetch_incidents(
                 client=client,
@@ -388,6 +626,7 @@ def main() -> None:
                 first_fetch_time=first_fetch_time,
                 fetch_type=fetch_type,
                 gra_timezone=gra_timezone,
+                alert_expression=alert_expression,
             )
             demisto.setLastRun(next_run)
             demisto.incidents(incidents)
@@ -613,15 +852,20 @@ def main() -> None:
             fetch_records(client, anomalies_url, "Gra.Incidents.anomalies", "incidentId", params)
 
         elif demisto.command() == "gra-alerts":
+            # No War Room expression arg — use instance Alert expression only.
             status = arguments.get("status")
             start_date = arguments.get("startDate")
             end_date = arguments.get("endDate")
+            alert_expression = _resolve_alert_expression()
+            alert_query = build_alert_query_params(alert_filter=alert_expression)
             alerts_url = "/alerts/v1/" + status
             alert_params = dict(params)
             if start_date:
                 alert_params["startDate"] = start_date
             if end_date:
                 alert_params["endDate"] = end_date
+            alert_params.update(alert_query)
+            demisto.info(f"gra-alerts expression={alert_expression!r} request params keys={list(alert_params.keys())}")
             fetch_records(client, alerts_url, "Gra.Alerts", "alertId", alert_params)
 
         elif demisto.command() == "gra-alert-get":
@@ -659,6 +903,9 @@ def main() -> None:
         elif demisto.command() == "gra-alert-update-history":
             alert_id = arg_to_number(arguments.get("alertId"))
             fetch_records(client, "/alerts/getAlertUpdateHistory", "Gra.Alert.History", "alertId", {"alertId": alert_id})
+
+        elif demisto.command() == "gra-search-events":
+            return_results(search_events_command(client, arguments))
 
     # Log exceptions and return errors
     except Exception as e:

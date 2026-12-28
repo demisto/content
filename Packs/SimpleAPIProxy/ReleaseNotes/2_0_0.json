@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "Requests to the proxy are now rejected with HTTP 401 unless the Username and Password parameters are set, or the new Allow unauthenticated access parameter is selected. Existing instances without credentials must select Allow unauthenticated access to keep accepting requests. In addition, API Permission Definition targets now match on whole path segments, so an entry such as /v1/users no longer allows /v1/users-export."
+}

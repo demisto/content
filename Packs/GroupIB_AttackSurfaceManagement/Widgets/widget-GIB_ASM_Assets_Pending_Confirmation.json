@@ -1,0 +1,32 @@
+{
+    "id": "gib-asm-assets-pending-confirmation",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "name": "GIB ASM Assets Pending Confirmation",
+    "dataType": "incidents",
+    "widgetType": "number",
+    "query": "type:\"GIB ASM Asset\" and gibasmstatus:new and -gibasmassettype:typosq and -status:closed",
+    "isPredefined": true,
+    "dateRange": {
+        "fromDate": "0001-01-01T00:00:00Z",
+        "toDate": "0001-01-01T00:00:00Z",
+        "fromDateLicense": "0001-01-01T00:00:00Z",
+        "period": {
+            "by": "",
+            "byFrom": "",
+            "byTo": "",
+            "field": "",
+            "fromValue": null,
+            "toValue": null
+        },
+        "toDateLicense": "0001-01-01T00:00:00Z"
+    },
+    "params": {
+        "query": "type:\"GIB ASM Asset\" and gibasmstatus:new and -gibasmassettype:typosq and -status:closed",
+        "colors": {},
+        "sort": [],
+        "timeFrame": "hours"
+    },
+    "size": 1,
+    "description": "Open Group-IB ASM asset incidents whose asset is in status new, waiting for an owner to confirm or reject it, regardless of the date range of the GIB ASM Overview dashboard. Look-alike domains are not counted."
+}

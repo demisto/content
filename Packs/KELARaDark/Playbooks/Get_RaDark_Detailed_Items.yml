@@ -1,4 +1,4 @@
-description: Enriches RaDark incident with detailed items.
+description: 'Deprecated. No available replacement. Enriches RaDark incident with detailed items.'
 id: Get RaDark Detailed Items
 inputs: []
 name: Get RaDark Detailed Items
@@ -123,8 +123,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Returns 'yes' if integration brand is available. Otherwise returns
-        'no'
+      description: Returns 'yes' if integration brand is available. Otherwise returns 'no'
       id: a6ac657b-1f10-4bf7-85f6-24150f764c23
       iscommand: false
       name: RaDark  - Is Integration Available
@@ -243,8 +242,7 @@ tasks:
     skipunavailable: false
     task:
       brand: ""
-      description: Return the sub type of the incident in order to set the proper
-        grid table.
+      description: Return the sub type of the incident in order to set the proper grid table.
       id: fb1268df-724f-4f8c-8afc-89989274853f
       iscommand: false
       name: RaDark - Extract Grid Type
@@ -501,3 +499,4 @@ view: |-
 fromversion: 6.0.0
 tests:
 - No tests (auto formatted)
+deprecated: true
