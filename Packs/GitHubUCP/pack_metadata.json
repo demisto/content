@@ -1,0 +1,38 @@
+{
+    "name": "GitHub",
+    "description": "GitHub pack for the GitHub standard connector. Shares core logic with the GitHub pack via the GitHubApiModule.",
+    "support": "xsoar",
+    "currentVersion": "1.0.0",
+    "author": "Cortex XSOAR",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "email": "",
+    "created": "2026-12-15T00:00:00Z",
+    "categories": [
+        "Code Repositories"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [],
+    "dependencies": {
+        "IAM-SCIM": {
+            "mandatory": true,
+            "display_name": "IAM SCIM"
+        },
+        "Yara": {
+            "mandatory": false,
+            "display_name": "Yara"
+        }
+    },
+    "marketplaces": [
+        "marketplacev2",
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "cloud",
+        "cloud_posture",
+        "cloud_runtime_security",
+        "edr",
+        "xsiam"
+    ]
+}
