@@ -118,7 +118,7 @@ script:
     description: Gets events from IBM MaaS360 Security.
     execution: false
     name: ibm-maas360-security-get-events
-  dockerimage: demisto/python3:3.12.15.14069087
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetchevents: true
   runonce: false
   script: '-'

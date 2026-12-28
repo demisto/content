@@ -125,6 +125,27 @@ def _event_updated_at(event: dict) -> Any:
     return event.get("UpdatedAt", event.get("CreatedAt"))
 
 
+def add_time_to_events(events: list) -> list:
+    """Set the ``_time`` field of every event from the finding's ``UpdatedAt`` (falling back to ``CreatedAt``).
+
+    GuardDuty returns these fields as ISO 8601 strings (``Z`` suffixed or with a numeric offset),
+    which XSIAM parses as is. ``UpdatedAt`` is also the fetch cursor field, so ``_time`` lines up
+    with what each fetch collects.
+
+    Args:
+        events: Findings with their datetime fields already converted to strings.
+
+    Returns:
+        The same events, each with ``_time`` set when the finding has a timestamp.
+    """
+    for event in events:
+        if event_time := _event_updated_at(event):
+            event["_time"] = event_time
+        else:
+            demisto.debug(f"[Event Time] WARNING: Finding missing UpdatedAt/CreatedAt field: {event.get('Id', 'unknown')}")
+    return events
+
+
 def _cursor_second(value: Any) -> datetime:
     """Return the whole-second (microseconds truncated), naive-UTC datetime for a timestamp.
 
@@ -603,6 +624,7 @@ def run_all_regions_command(
             limit=command_limit or MAX_RESULTS,
             exclude_archived=exclude_archived,
         )
+        events = add_time_to_events(events)
         return_results(
             CommandResults(
                 readable_output=tableToMarkdown("AWSGuardDuty Logs", events, headerTransform=pascalToSpace),
@@ -626,6 +648,7 @@ def run_all_regions_command(
             next_region=last_run.get("next_region"),
             time_budget=ALL_REGIONS_FETCH_TIME_BUDGET,
         )
+        events = add_time_to_events(events)
         send_events_to_xsiam(events, VENDOR, PRODUCT)
         demisto.setLastRun({"collect_from": new_collect_from, "last_ids": new_last_ids, "next_region": next_region})
 
@@ -716,6 +739,7 @@ def main():  # pragma: no cover
                 limit=command_limit if command_limit else MAX_RESULTS,
                 exclude_archived=exclude_archived,
             )
+            events = add_time_to_events(events)
 
             command_results = CommandResults(
                 readable_output=tableToMarkdown("AWSGuardDuty Logs", events, headerTransform=pascalToSpace),
@@ -740,6 +764,7 @@ def main():  # pragma: no cover
                 limit=limit if limit else MAX_RESULTS,
                 exclude_archived=exclude_archived,
             )
+            events = add_time_to_events(events)
 
             send_events_to_xsiam(events, VENDOR, PRODUCT)
             demisto.setLastRun({"collect_from": new_collect_from_dict, "last_ids": new_last_ids})

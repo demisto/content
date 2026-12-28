@@ -96,7 +96,7 @@ script:
   script: '-'
   type: python
   subtype: python3
-  dockerimage: demisto/auth-utils:1.0.0.11671917
+  dockerimage: demisto/auth-utils:1.0.0.14665672
   isfetchevents: true
   runonce: false
   commands:
@@ -141,4 +141,3 @@ supportedModules:
 - xsiam
 tests:
 - No tests (auto formatted)
-excludefromtightlycoupled: true
