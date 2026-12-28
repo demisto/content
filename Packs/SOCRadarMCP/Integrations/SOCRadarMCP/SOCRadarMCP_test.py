@@ -3,6 +3,8 @@ from pytest_mock import MockerFixture
 from SOCRadarMCP import main
 import demistomock as demisto
 
+TEST_PARAMS = {"callback_url": {"password": "https://oproxy.demisto.ninja/authcode?code=test_code&state=test_state"}}
+
 
 class TestMain:
     """Unit tests for the main function of SOCRadarMCP."""
@@ -20,7 +22,7 @@ class TestMain:
         mock_client = mocker.MagicMock()
         mock_client.close = mock_close
         mocker.patch("SOCRadarMCP.Client", return_value=mock_client)
-        mocker.patch.object(demisto, "params", return_value={"auth_code": {"password": "test_code"}})
+        mocker.patch.object(demisto, "params", return_value=TEST_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="test-module")
         mock_return_error = mocker.patch("SOCRadarMCP.return_error")
@@ -48,7 +50,7 @@ class TestMain:
         mock_client.list_tools = mock_list_tools
         mock_client.close = mock_close
         mocker.patch("SOCRadarMCP.Client", return_value=mock_client)
-        mocker.patch.object(demisto, "params", return_value={"auth_code": {"password": "test_code"}})
+        mocker.patch.object(demisto, "params", return_value=TEST_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="list-tools")
         mock_return_results = mocker.patch("SOCRadarMCP.return_results")
@@ -74,7 +76,7 @@ class TestMain:
         mock_client.call_tool = mock_call_tool
         mock_client.close = mock_close
         mocker.patch("SOCRadarMCP.Client", return_value=mock_client)
-        mocker.patch.object(demisto, "params", return_value={"auth_code": {"password": "test_code"}})
+        mocker.patch.object(demisto, "params", return_value=TEST_PARAMS)
         mocker.patch.object(demisto, "args", return_value={"name": "test_tool", "arguments": '{"param": "value"}'})
         mocker.patch.object(demisto, "command", return_value="call-tool")
         mock_return_results = mocker.patch("SOCRadarMCP.return_results")
@@ -100,7 +102,7 @@ class TestMain:
         mock_client.test_connection = mock_test_connection
         mock_client.close = mock_close
         mocker.patch("SOCRadarMCP.Client", return_value=mock_client)
-        mocker.patch.object(demisto, "params", return_value={"auth_code": {"password": "test_code"}})
+        mocker.patch.object(demisto, "params", return_value=TEST_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="socradar-mcp-auth-test")
         mock_return_results = mocker.patch("SOCRadarMCP.return_results")
@@ -126,7 +128,7 @@ class TestMain:
         mock_client.close = mock_close
         mocker.patch("SOCRadarMCP.Client", return_value=mock_client)
         mocker.patch("SOCRadarMCP.generate_login_url", side_effect=mock_generate_login_url)
-        mocker.patch.object(demisto, "params", return_value={"auth_code": {"password": "test_code"}})
+        mocker.patch.object(demisto, "params", return_value=TEST_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="socradar-mcp-generate-login-url")
         mock_return_results = mocker.patch("SOCRadarMCP.return_results")
@@ -148,7 +150,7 @@ class TestMain:
         mock_client = mocker.MagicMock()
         mock_client.close = mock_close
         mocker.patch("SOCRadarMCP.Client", return_value=mock_client)
-        mocker.patch.object(demisto, "params", return_value={"auth_code": {"password": "test_code"}})
+        mocker.patch.object(demisto, "params", return_value=TEST_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="unknown-command")
         mock_return_error = mocker.patch("SOCRadarMCP.return_error")
@@ -176,7 +178,7 @@ class TestMain:
         mock_client.list_tools = mock_list_tools_with_error
         mock_client.close = mock_close
         mocker.patch("SOCRadarMCP.Client", return_value=mock_client)
-        mocker.patch.object(demisto, "params", return_value={"auth_code": {"password": "test_code"}})
+        mocker.patch.object(demisto, "params", return_value=TEST_PARAMS)
         mocker.patch.object(demisto, "args", return_value={})
         mocker.patch.object(demisto, "command", return_value="list-tools")
         mock_return_error = mocker.patch("SOCRadarMCP.return_error")

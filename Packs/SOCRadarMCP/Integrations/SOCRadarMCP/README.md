@@ -10,7 +10,7 @@ Connects Cortex agents to SOCRadar Extended Threat Intelligence tools for one co
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Redirect URL or Authorization Code | The full redirect URL you are sent to after running the `!socradar-mcp-generate-login-url` command and signing in to SOCRadar. Pasting only the authorization code still works. | False |
+| Callback URL | The full URL you are redirected to after running the `!socradar-mcp-generate-login-url` command and signing in to SOCRadar. Cortex uses it to verify the `state` parameter, which protects against CSRF attacks. | False |
 
 ## Commands
 

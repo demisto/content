@@ -20,15 +20,15 @@ async def main() -> None:  # pragma: no cover
 
     client = None
     try:
-        auth_code = params.get("auth_code", {}).get("password") or ""
-        # Not url-decoded here: MCPApiModule.parse_authorization_response accepts either a
-        # bare code or a full redirect URL and decodes each form correctly.
+        callback_url = params.get("callback_url", {}).get("password") or ""
+        # Not url-decoded here: MCPApiModule.parse_authorization_response parses the full
+        # callback URL and decodes its query parameters.
 
         client = Client(
             base_url=SOCRADAR_BASE_URL,
             command_prefix=COMMAND_PREFIX,
             auth_type=SOCRADAR_AUTH_TYPE,
-            auth_code=auth_code,
+            auth_code=callback_url,
             redirect_uri=SOCRADAR_REDIRECT_URI,
         )
         demisto.debug(f"Command being called is {command}")
@@ -37,7 +37,7 @@ async def main() -> None:  # pragma: no cover
             raise DemistoException(
                 "\nTest module is unavailable for this integration. "
                 f"Please use the **!{COMMAND_PREFIX}-auth-test** command to test "
-                "connectivity after setting the Authorization Code.",
+                "connectivity after setting the Callback URL.",
             )
 
         elif command == "list-tools":

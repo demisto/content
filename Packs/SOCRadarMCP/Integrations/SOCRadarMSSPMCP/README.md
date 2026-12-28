@@ -10,7 +10,7 @@ Connects Cortex agents to a SOCRadar multi-tenant account and manages every comp
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Redirect URL or Authorization Code | The full redirect URL you are sent to after running the `!socradar-mssp-mcp-generate-login-url` command and signing in to SOCRadar. Pasting only the authorization code still works. | False |
+| Callback URL | The full URL you are redirected to after running the `!socradar-mssp-mcp-generate-login-url` command and signing in to SOCRadar. Cortex uses it to verify the `state` and `iss` parameters, which protect against CSRF and authorization server mix-up attacks. | False |
 
 ## Commands
 
