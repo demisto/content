@@ -110,7 +110,7 @@ script:
     arguments: []
     execution: false
     hidden: true
-  dockerimage: demisto/auth-utils:1.0.0.10133006
+  dockerimage: demisto/auth-utils:1.0.0.14665672
   isfetchevents: true
   runonce: false
   script: '-'
