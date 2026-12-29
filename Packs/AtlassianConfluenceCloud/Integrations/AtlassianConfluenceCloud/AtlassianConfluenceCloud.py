@@ -1695,7 +1695,7 @@ def get_content_v2(
     if content_type and content_type not in LEGAL_CONTENT_TYPES:
         raise ValueError(MESSAGES["INVALID_CONTENT_TYPE"])
     if body_format not in LEGAL_BODY_FORMAT_V2:
-        raise ValueError(f"Unsupported v2 body format: {body_format}.")
+        raise ValueError(f"Unsupported v2 body format: '{body_format}'. Supported formats: {LEGAL_BODY_FORMAT_V2}.")
 
     encoded_id = urllib.parse.quote(str(content_id), safe="")
     resource_types = [content_type] if content_type else ["page", "blogpost"]
