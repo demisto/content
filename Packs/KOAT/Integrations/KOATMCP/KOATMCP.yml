@@ -1,0 +1,50 @@
+name: KOATMCP
+display: KOAT MCP
+category: Data Enrichment & Threat Intelligence
+sectionorder:
+- Connect
+commonfields:
+  id: KOATMCP
+  version: -1
+configuration:
+  - name: base_url
+    section: Connect
+    display: Server URL
+    type: 0
+    required: false
+    hidden: true
+    defaultvalue: https://mcp.koat.ai/mcp
+    additionalinfo: The KOAT MCP server endpoint. Preset; no need to change.
+  - name: token
+    type: 9
+    displaypassword: KOAT API Key
+    hiddenusername: true
+    required: true
+    additionalinfo: Your organization's KOAT API key. It identifies your KOAT account, so Cortex sees the data and tools your KOAT license allows. It is stored encrypted and sent in the `X-Api-Key` header. If you do not have a key, contact your KOAT account team (support@koat.ai).
+    section: Connect
+description: The integration connects Cortex to the KOAT MCP server and automatically discovers KOAT's media and social intelligence tools.
+script:
+  commands:
+  - arguments: []
+    description: Retrieves a list of the available tools in the KOAT MCP server.
+    name: list-tools
+    hidden: true
+    outputs: []
+  - arguments:
+    - name: name
+      description: The name of the tool to call.
+    - name: arguments
+      description: The parameters for the tool execution.
+    description: Calls a specific tool on the KOAT MCP server with optional input parameters.
+    name: call-tool
+    hidden: true
+    outputs: []
+  script: '-'
+  type: python
+  subtype: python3
+  dockerimage: demisto/mcp:1.0.0.13526390
+  mcp: true
+fromversion: 8.13.0
+supportlevelheader: partner
+tests:
+- No tests (auto formatted)
