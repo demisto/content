@@ -237,10 +237,35 @@ def test_fetch_windowed_resumes_next_url(client, requests_mock):
     assert new_state["last_window_end"] == "2026-01-01T11:55:00Z"
 
 
-def test_fetch_windowed_rejects_foreign_next_url(client):
-    state = {"next_url": "https://evil.example.com/x", "window_start": "a", "window_end": "b"}
-    with pytest.raises(DemistoException, match="does not match the Base URL"):
-        fetch_windowed_events(client, WINDOWED_EVENT_TYPES[CONFIGURATION_CHANGES], state, 100, NOW)
+@pytest.mark.parametrize(
+    "saved_link, link_status",
+    [
+        pytest.param(
+            "https://evil.example.com/api/v1/organizations/123/configurationChanges?startingAfter=abc", None, id="foreign"
+        ),
+        pytest.param(f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges?startingAfter=gone", 404, id="rejected-4xx"),
+    ],
+)
+def test_fetch_windowed_recovers_from_a_rejected_next_url(client, requests_mock, saved_link, link_status):
+    """
+    Given: a saved next_url that points at another base URL, or that the API rejects with a 4xx.
+    When:  fetching.
+    Then:  the saved window is reopened from its first page instead of failing every cycle, and the window completes.
+    """
+    url = f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges"
+    first_page = requests_mock.get(url, json=[config_change("2026-01-01T11:30:00Z")])
+    if link_status:
+        # Registered last, so it takes precedence over the first-page mock for this exact URL.
+        requests_mock.get(saved_link, status_code=link_status, json={"errors": ["gone"]}, complete_qs=True)
+    state = {"next_url": saved_link, "window_start": "2026-01-01T11:00:00Z", "window_end": "2026-01-01T11:55:00Z"}
+
+    events, new_state = fetch_windowed_events(client, WINDOWED_EVENT_TYPES[CONFIGURATION_CHANGES], state, 100, NOW)
+
+    assert len(events) == 1
+    assert first_page.last_request.qs["t0"] == ["2026-01-01t11:00:00z"]
+    assert first_page.last_request.qs["t1"] == ["2026-01-01t11:55:00z"]
+    assert new_state["last_window_end"] == "2026-01-01T11:55:00Z"
+    assert "next_url" not in new_state
 
 
 def test_fetch_windowed_follows_pagination_within_the_budget(client, requests_mock):
@@ -596,6 +621,213 @@ def test_fetch_windowed_stops_at_the_page_limit_and_resumes(client, requests_moc
 
 def test_max_pages_per_cycle_is_bounded():
     assert 0 < MAX_PAGES_PER_CYCLE <= 1000
+
+
+NETWORK_EVENTS_URL = f"{BASE_URL}/networks/N1/events"
+
+
+def network_event(ts: str, label: str) -> dict:
+    return {"occurredAt": ts, "label": label}
+
+
+def test_fetch_single_network_events_same_second_over_cycles_sends_each_event_once(client, requests_mock):
+    """
+    Given: a cursor whose second keeps getting new events, and an API that returns that second again every cycle.
+    When:  fetching the network over four cycles.
+    Then:  every event is returned exactly once: the hashes of the earlier events at that second are carried over.
+    """
+    second = "2026-01-01T11:40:00Z"
+    a, b, c = (network_event(second, label) for label in "abc")
+    mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}])
+    requests_mock.get(
+        NETWORK_EVENTS_URL,
+        [{"json": {"events": page}} for page in ([a], [a, b], [a, b, c], [a, b, c])],
+    )
+    state: dict = {}
+    returned = []
+    for _ in range(4):
+        events, state = fetch_network_events(client, [], state, 100, NOW)
+        returned.extend(event["label"] for event in events)
+
+    assert returned == ["a", "b", "c"]
+    assert state["cursors"]["N1:switch"]["starting_after"] == second
+
+
+def test_fetch_single_network_events_limit_splits_a_second_without_duplicates(client, requests_mock):
+    """
+    Given: three events in the same second and a budget of two events.
+    When:  fetching the network over three cycles.
+    Then:  the first cycle returns two, the second the third one, and the last cycle returns nothing again.
+    """
+    second = "2026-01-01T11:40:00Z"
+    page = [network_event(second, label) for label in "abc"]
+    mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}])
+    requests_mock.get(NETWORK_EVENTS_URL, json={"events": page})
+    state: dict = {}
+    per_cycle = []
+    for _ in range(3):
+        events, state = fetch_network_events(client, [], state, 2, NOW)
+        per_cycle.append([event["label"] for event in events])
+
+    assert per_cycle == [["a", "b"], ["c"], []]
+
+
+def test_fetch_windowed_newest_first_split_drops_the_window_end_event_in_the_next_window(client, requests_mock):
+    """
+    Given: newest-first results with an event exactly at the window end, split over two cycles by the budget.
+    When:  the window completes and the next window (which starts at that window end) returns the event again.
+    Then:  the next window drops it, because the window-end hashes were gathered over both cycles.
+    """
+    url = f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges"
+    at_end = config_change("2026-01-01T12:00:00Z", "at-end")
+    older = config_change("2026-01-01T11:30:00Z", "older")
+    newer = config_change("2026-01-01T12:30:00Z", "newer")
+    requests_mock.get(url, [{"json": [at_end, older]}, {"json": [at_end, older]}, {"json": [newer, at_end]}])
+    event_type = WINDOWED_EVENT_TYPES[CONFIGURATION_CHANGES]
+
+    first, state = fetch_windowed_events(client, event_type, {"last_window_end": "2026-01-01T11:00:00Z"}, 1, NOW)
+    second, state = fetch_windowed_events(client, event_type, state, 1, NOW)
+    third, state = fetch_windowed_events(client, event_type, state, 100, NOW + timedelta(hours=1))
+
+    assert [event["label"] for event in first] == ["at-end"]
+    assert [event["label"] for event in second] == ["older"]
+    assert [event["label"] for event in third] == ["newer"]
+
+
+def test_organization_change_refreshes_a_valid_network_cache(client, requests_mock):
+    """
+    Given: network events state of another organization, with a network cache that has not expired.
+    When:  fetching.
+    Then:  the state starts fresh: the network list is refreshed and only the new organization's networks are fetched.
+    """
+    networks = mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}])
+    requests_mock.get(NETWORK_EVENTS_URL, json={"events": []})
+    last_run = {
+        NETWORK_EVENTS: {
+            "organization_id": "old-org",
+            "base_url": client._base_url,
+            "network_cache": {"updated_at": format_meraki_time(NOW), "networks": [{"id": "OLD", "productTypes": ["switch"]}]},
+            "cursors": {"OLD:switch": {"starting_after": "2026-01-01T11:00:00Z"}},
+        }
+    }
+
+    _, next_run, errors = fetch_events_by_type(client, [NETWORK_EVENTS], [], last_run, 10, NOW)
+
+    assert not errors
+    assert networks.called
+    assert set(next_run[NETWORK_EVENTS]["cursors"]) == {"N1:switch"}
+    assert next_run[NETWORK_EVENTS]["organization_id"] == ORG_ID
+
+
+def test_region_change_drops_the_saved_page_link(client, requests_mock):
+    """
+    Given: a windowed state saved for another region (base URL), with a page link on that host.
+    When:  fetching.
+    Then:  the state starts fresh on the current base URL instead of failing on the saved link every cycle.
+    """
+    mock = requests_mock.get(f"{BASE_URL}/organizations/{ORG_ID}/configurationChanges", json=[])
+    last_run = {
+        CONFIGURATION_CHANGES: {
+            "organization_id": ORG_ID,
+            "base_url": "https://api.meraki.ca/api/v1",
+            "next_url": "https://api.meraki.ca/api/v1/organizations/123/configurationChanges?startingAfter=abc",
+            "window_start": "2026-01-01T10:00:00Z",
+            "window_end": "2026-01-01T10:30:00Z",
+        }
+    }
+
+    _, next_run, errors = fetch_events_by_type(client, [CONFIGURATION_CHANGES], [], last_run, 10, NOW)
+
+    assert not errors
+    assert mock.last_request.qs["t0"] == [format_meraki_time(NOW - timedelta(hours=1)).lower()]
+    assert next_run[CONFIGURATION_CHANGES]["base_url"] == client._base_url
+    assert "next_url" not in next_run[CONFIGURATION_CHANGES]
+
+
+def test_fetch_network_events_time_budget_saves_finished_cursors_and_continues(client, requests_mock, mocker):
+    """
+    Given: three networks, and a time budget that runs out while the first one is fetched.
+    When:  fetching network events, then fetching again.
+    Then:  the first network's cursor is saved, the others are not started, and the next cycle starts at the second one.
+    """
+    clock = [0.0]
+    mocker.patch(f"{INTEGRATION}.time.monotonic", side_effect=lambda: clock[0])
+    mock_networks(requests_mock, [{"id": f"N{i}", "productTypes": ["switch"]} for i in (1, 2, 3)])
+
+    def n1_events(request, context):
+        clock[0] = 100.0  # the budget runs out while N1 is fetched
+        return {"events": [network_event("2026-01-01T11:40:00Z", "n1")]}
+
+    requests_mock.get(f"{BASE_URL}/networks/N1/events", json=n1_events)
+    n2 = requests_mock.get(f"{BASE_URL}/networks/N2/events", json={"events": []})
+    n3 = requests_mock.get(f"{BASE_URL}/networks/N3/events", json={"events": []})
+
+    events, state = fetch_network_events(client, [], {}, 100, NOW, deadline=50.0)
+
+    assert [event["label"] for event in events] == ["n1"]
+    assert state["cursors"]["N1:switch"]["starting_after"] == "2026-01-01T11:40:00Z"
+    assert not n2.called
+    assert not n3.called
+    assert state["rotation"] == 1
+
+    fetch_network_events(client, [], state, 100, NOW)
+    events_requests = [request.path for request in requests_mock.request_history if request.path.endswith("/events")]
+    assert events_requests[1] == "/api/v1/networks/n2/events"
+
+
+def test_fetch_network_events_network_found_on_refresh_starts_at_the_previous_refresh(client, requests_mock):
+    """
+    Given: an expired network cache from 25 hours ago, and a refresh that finds a new network N2.
+    When:  fetching network events.
+    Then:  N2 starts at the previous refresh time, not at now - 1 hour, so its events since then are not skipped.
+    """
+    previous_refresh = format_meraki_time(NOW - timedelta(hours=25))
+    mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}, {"id": "N2", "productTypes": ["switch"]}])
+    requests_mock.get(NETWORK_EVENTS_URL, json={"events": []})
+    n2 = requests_mock.get(f"{BASE_URL}/networks/N2/events", json={"events": []})
+    state = {
+        "network_cache": {"updated_at": previous_refresh, "networks": [{"id": "N1", "productTypes": ["switch"]}]},
+        "cursors": {"N1:switch": {"starting_after": "2026-01-01T11:50:00Z"}},
+    }
+
+    _, new_state = fetch_network_events(client, [], state, 100, NOW)
+
+    assert n2.last_request.qs["startingafter"] == [previous_refresh.lower()]
+    assert new_state["cursors"]["N1:switch"]["starting_after"] == "2026-01-01T11:50:00Z"
+
+
+def test_get_events_command_applies_the_time_range_to_network_events(client, requests_mock):
+    """
+    Given: start_time and end_time arguments.
+    When:  running cisco-meraki-get-events for network events.
+    Then:  the network events request starts after start_time and ends before end_time.
+    """
+    mock_networks(requests_mock, [{"id": "N1", "productTypes": ["switch"]}])
+    mock = requests_mock.get(NETWORK_EVENTS_URL, json={"events": []})
+    get_events_command(
+        client,
+        {"event_types": "Network events", "start_time": "2026-01-01T08:00:00Z", "end_time": "2026-01-01T09:00:00Z"},
+        [],
+    )
+    assert mock.last_request.qs["startingafter"] == ["2026-01-01t08:00:00z"]
+    assert mock.last_request.qs["endingbefore"] == ["2026-01-01t09:00:00z"]
+
+
+def test_list_networks_follows_next_links(client, requests_mock):
+    """
+    Given: a networks endpoint that returns two pages, linked with rel=next.
+    When:  listing the networks.
+    Then:  the networks from both pages are returned.
+    """
+    next_url = f"{BASE_URL}/organizations/{ORG_ID}/networks?startingAfter=N1"
+    requests_mock.get(next_url, json=[{"id": "N2"}], complete_qs=True)
+    requests_mock.get(
+        f"{BASE_URL}/organizations/{ORG_ID}/networks?perPage=100000",
+        json=[{"id": "N1"}],
+        headers={"Link": f'<{next_url}>; rel="next"'},
+        complete_qs=True,
+    )
+    assert [network["id"] for network in client.list_networks()] == ["N1", "N2"]
 
 
 def test_get_events_command_uses_end_time(client, requests_mock):

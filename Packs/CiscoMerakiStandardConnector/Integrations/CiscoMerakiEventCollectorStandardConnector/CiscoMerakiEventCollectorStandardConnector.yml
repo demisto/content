@@ -97,9 +97,9 @@ script:
           description: The maximum number of events to return per event type.
           defaultValue: "10"
         - name: start_time
-          description: The start time to get events from (organization-level event types), e.g., "1 hour", "2026-01-01T00:00:00Z". Default is 1 hour ago.
+          description: The start time to get events from, e.g., "1 hour", "2026-01-01T00:00:00Z". Default is 1 hour ago.
         - name: end_time
-          description: The end time to get events until (organization-level event types), e.g., "now", "2026-01-01T01:00:00Z". Default is now.
+          description: The end time to get events until, e.g., "now", "2026-01-01T01:00:00Z". Default is now.
         - name: should_push_events
           description: Whether to push the events to Cortex XSIAM. Set to true only when you want to create events, otherwise use only for debugging.
           required: true

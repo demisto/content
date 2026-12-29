@@ -26,8 +26,8 @@ Gets events from Cisco Meraki. Use this command for development and debugging on
 | --- | --- | --- |
 | event_types | Comma-separated event types to get. Default is all event types. Possible values are: Configuration changes, Network events, API requests, Appliance security events. | Optional |
 | limit | The maximum number of events to return per event type. Default is 10. | Optional |
-| start_time | The start time to get events from (organization-level event types). Default is 1 hour ago. | Optional |
-| end_time | The end time to get events until (organization-level event types). Default is now. | Optional |
+| start_time | The start time to get events from. Default is 1 hour ago. | Optional |
+| end_time | The end time to get events until. Default is now. | Optional |
 | should_push_events | Whether to push the events to Cortex XSIAM. Possible values are: true, false. Default is false. | Required |
 
 #### Context Output

@@ -7,6 +7,7 @@ from CiscoMerakiApiModule import *
 import hashlib
 import http
 import json
+import time
 import traceback
 import urllib.parse
 from dataclasses import dataclass
@@ -23,6 +24,11 @@ FIRST_FETCH_LOOKBACK = timedelta(hours=1)
 NETWORK_CACHE_TTL = timedelta(hours=24)
 # Upper bound on the pages read for one event type, network or network list in one cycle.
 MAX_PAGES_PER_CYCLE = 100
+# Network events stop starting new (network, product type) targets once this time has passed since the fetch started,
+# so the run sends its events and saves its state before the fetch times out.
+FETCH_TIME_BUDGET = timedelta(minutes=3)
+# Client errors that do not mean a saved page link is invalid (auth and rate limit), so the link is kept.
+LINK_KEPT_STATUS_CODES = {401, 403, 429}
 BOUNDARY_TOLERANCE = timedelta(seconds=1)
 MERAKI_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 NETWORK_EVENTS_PRODUCT_TYPES = {"appliance", "camera", "cellularGateway", "switch", "systemsManager", "wireless"}
@@ -130,6 +136,12 @@ def next_link(links: dict[str, Any]) -> str | None:
     return dict_safe_get(links, ["next", "url"])
 
 
+def is_rejected_link(exc: DemistoException) -> bool:
+    """Whether the API rejected a saved page link for good (a client error), rather than a transient failure."""
+    status_code = exc.res.status_code if exc.res is not None else None
+    return status_code is not None and 400 <= status_code < 500 and status_code not in LINK_KEPT_STATUS_CODES
+
+
 def parse_event_types(raw_event_types: Any) -> list[str]:
     """Map the display names of the event types param/argument to internal names (all types when empty)."""
     selected = argToList(raw_event_types) or list(EVENT_TYPE_DISPLAY_TO_NAME)
@@ -207,18 +219,39 @@ def fetch_windowed_events(
     """
     log_prefix = f"[Fetch][{event_type.name}]"
     previous_hashes = set(state.get("boundary_hashes") or [])
+    # Hashes of the events at the window end, gathered over every cycle of the window: with newest-first results
+    # they are sent in the first cycle, and the next window (which starts at this window end) must drop them.
+    window_end_hashes = set(state.get("window_end_hashes") or [])
     next_url = state.get("next_url")
     skip = 0
+    page: Any = None
+    links: dict[str, Any] = {}
+    current_url = ""
+    resumed = False
     if next_url:
-        skip = int(state.get("page_skip") or 0)
         window_start, window_end = state["window_start"], state["window_end"]
-        demisto.debug(f"{log_prefix} Resuming the saved window {window_start} - {window_end} (skipping {skip} sent events).")
-        current_url = next_url
-        page, links = client.call_link(next_url)
+        if next_url.startswith(client._base_url):
+            try:
+                page, links = client.call_link(next_url)
+                resumed = True
+            except DemistoException as exc:
+                if not is_rejected_link(exc):
+                    raise
+                demisto.info(f"{log_prefix} The saved page link was rejected: {exc}")
+        if resumed:
+            skip = int(state.get("page_skip") or 0)
+            current_url = next_url
+            demisto.debug(f"{log_prefix} Resumed the saved window {window_start} - {window_end} (skipping {skip} sent events).")
+        else:
+            demisto.info(
+                f"{log_prefix} Reopening the window {window_start} - {window_end} from its first page;"
+                " events already sent from this window may be sent again."
+            )
     else:
         earliest = now - event_type.max_lookback
         start = parse_meraki_time(state.get("last_window_end")) or (now - FIRST_FETCH_LOOKBACK)
         window_start, window_end = format_meraki_time(max(start, earliest)), format_meraki_time(now)
+    if not resumed:
         params = {
             "t0": window_start,
             "t1": window_end,
@@ -257,6 +290,8 @@ def fetch_windowed_events(
         page, links = client.call_link(next_url)
         pages += 1
 
+    window_end_time = parse_meraki_time(window_end) or now
+    window_end_hashes.update(boundary_hashes(events, event_type.time_field, window_end_time))
     if next_url:
         demisto.debug(
             f"{log_prefix} Reached the limit of {max_events} events or {MAX_PAGES_PER_CYCLE} pages; saving the page link"
@@ -268,13 +303,13 @@ def fetch_windowed_events(
             "window_start": window_start,
             "window_end": window_end,
             "boundary_hashes": list(previous_hashes),
+            "window_end_hashes": sorted(window_end_hashes),
             "last_window_end": state.get("last_window_end"),
         }
     else:
-        window_end_time = parse_meraki_time(window_end) or now
         new_state = {
             "last_window_end": window_end,
-            "boundary_hashes": boundary_hashes(events, event_type.time_field, window_end_time),
+            "boundary_hashes": sorted(window_end_hashes),
         }
     demisto.debug(f"{log_prefix} Fetched {len(events)} events from {pages} page(s), dropped {duplicates} duplicates.")
     return events, new_state
@@ -324,6 +359,7 @@ def fetch_network_events(
     max_events: int,
     now: datetime,
     errors: list[str] | None = None,
+    deadline: float | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fetch network events, keeping one cursor per (network, product type).
 
@@ -332,27 +368,46 @@ def fetch_network_events(
 
     Args:
         errors (list[str] | None): Collects one message per failing (network, product type).
+        deadline (float | None): A `time.monotonic()` value. Once it has passed, no new target is started;
+            the cursors of the finished targets are kept and the next cycle starts at the first target not reached.
 
     Returns:
         tuple: The new events and the next state for this type.
     """
+    previous_cache_time = parse_meraki_time((state.get("network_cache") or {}).get("updated_at"))
     targets, network_cache = get_network_targets(client, network_ids, state, now)
     cursors: dict[str, Any] = dict(state.get("cursors") or {})
     # Fix the start of every target on first sight, so a target not reached this cycle does not slide to now - 1 hour.
-    first_start = format_meraki_time(now - FIRST_FETCH_LOOKBACK)
+    # A network found on a cache refresh starts at the previous refresh, so events since it was added are not skipped.
+    # `seed_start` and `ending_before` are set only by cisco-meraki-get-events.
+    cache_refreshed = network_cache.get("updated_at") == format_meraki_time(now)
+    if state.get("seed_start"):
+        first_start = state["seed_start"]
+    elif cache_refreshed and previous_cache_time:
+        first_start = format_meraki_time(previous_cache_time)
+    else:
+        first_start = format_meraki_time(now - FIRST_FETCH_LOOKBACK)
     for network_id, product_type in targets:
         cursors[f"{network_id}:{product_type}"] = cursors.get(f"{network_id}:{product_type}") or {"starting_after": first_start}
     rotation = state.get("rotation", 0) % len(targets) if targets else 0
+    next_rotation = rotation + 1
     events: list[dict[str, Any]] = []
 
-    for network_id, product_type in targets[rotation:] + targets[:rotation]:
+    for position, (network_id, product_type) in enumerate(targets[rotation:] + targets[:rotation]):
         remaining = max_events - len(events)
         if remaining <= 0:
+            break
+        if deadline is not None and time.monotonic() >= deadline:
+            next_rotation = rotation + position
+            demisto.info(
+                f"[Fetch][{NETWORK_EVENTS}] The fetch time budget ran out after {position} of {len(targets)} targets;"
+                " the next cycle continues from the next target."
+            )
             break
         key = f"{network_id}:{product_type}"
         try:
             network_events, cursors[key] = fetch_single_network_events(
-                client, network_id, product_type, cursors[key], remaining, now
+                client, network_id, product_type, cursors[key], remaining, now, state.get("ending_before")
             )
         except Exception as exc:  # noqa: BLE001 - one failing network must not stop the others
             message = f"network {network_id} ({product_type}): {exc}"
@@ -366,7 +421,7 @@ def fetch_network_events(
     new_state = {
         "network_cache": network_cache,
         "cursors": {key: value for key, value in cursors.items() if key in active_keys},
-        "rotation": rotation + 1,
+        "rotation": next_rotation % len(targets) if targets else 0,
     }
     demisto.debug(f"[Fetch][{NETWORK_EVENTS}] Fetched {len(events)} events from {len(targets)} network/product targets.")
     return events, new_state
@@ -379,6 +434,7 @@ def fetch_single_network_events(
     cursor: dict[str, Any],
     max_events: int,
     now: datetime,
+    ending_before: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     previous_hashes = set(cursor.get("boundary_hashes") or [])
     starting_after = cursor.get("starting_after") or format_meraki_time(now - FIRST_FETCH_LOOKBACK)
@@ -387,6 +443,8 @@ def fetch_single_network_events(
         "startingAfter": starting_after,
         "perPage": max(Client.MIN_PAGE_SIZE, min(NETWORK_EVENTS_MAX_PAGE_SIZE, max_events)),
     }
+    if ending_before:
+        params["endingBefore"] = ending_before
     events: list[dict[str, Any]] = []
     page, links = client.get_page(url_suffix=f"networks/{network_id}/events", params=params)
     for page_number in range(1, MAX_PAGES_PER_CYCLE + 1):
@@ -409,9 +467,15 @@ def fetch_single_network_events(
 
     event_times = [t for t in (parse_meraki_time(event.get(NETWORK_EVENTS_TIME_FIELD)) for event in events) if t]
     latest = max(event_times, default=None) or parse_meraki_time(starting_after) or now
+    new_hashes = set(boundary_hashes(events, NETWORK_EVENTS_TIME_FIELD, latest))
+    previous_start = parse_meraki_time(starting_after)
+    # The cursor is truncated to the second, so the next request returns the cursor's second again. While the cursor
+    # stays inside the boundary, the events sent in earlier cycles at that second are still returned: keep their hashes.
+    if previous_start and previous_start >= latest - BOUNDARY_TOLERANCE:
+        new_hashes |= previous_hashes
     new_cursor = {
         "starting_after": format_meraki_time(latest),
-        "boundary_hashes": boundary_hashes(events, NETWORK_EVENTS_TIME_FIELD, latest),
+        "boundary_hashes": sorted(new_hashes),
     }
     return events, new_cursor
 
@@ -424,10 +488,20 @@ def fetch_one_event_type(
     max_events: int,
     now: datetime,
     errors: list[str],
+    deadline: float | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Fetch one event type. The state is bound to the organization and base URL, and starts fresh when either changes,
+    so saved page links and the network cache never point at another organization or region."""
+    scope = {"organization_id": client.organization_id, "base_url": client._base_url}
+    changed = [key for key, value in scope.items() if type_state.get(key) not in (None, value)]
+    if changed:
+        demisto.info(f"[Fetch][{event_type}] The {' and '.join(changed)} changed; starting this event type fresh.")
+        type_state = {}
     if event_type == NETWORK_EVENTS:
-        return fetch_network_events(client, network_ids, type_state, max_events, now, errors)
-    return fetch_windowed_events(client, WINDOWED_EVENT_TYPES[event_type], type_state, max_events, now)
+        events, new_state = fetch_network_events(client, network_ids, type_state, max_events, now, errors, deadline)
+    else:
+        events, new_state = fetch_windowed_events(client, WINDOWED_EVENT_TYPES[event_type], type_state, max_events, now)
+    return events, {**new_state, **scope}
 
 
 def fetch_events_by_type(
@@ -437,6 +511,7 @@ def fetch_events_by_type(
     last_run: dict[str, Any],
     max_events_per_type: int,
     now: datetime | None = None,
+    deadline: float | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any], list[str]]:
     """Fetch every selected event type with its own, independent budget and state.
 
@@ -454,7 +529,7 @@ def fetch_events_by_type(
     for event_type in event_types:
         try:
             events, next_run[event_type] = fetch_one_event_type(
-                client, event_type, network_ids, last_run.get(event_type) or {}, max_events_per_type, now, errors
+                client, event_type, network_ids, last_run.get(event_type) or {}, max_events_per_type, now, errors, deadline
             )
         except Exception as exc:  # noqa: BLE001 - one failing event type must not stop the others
             demisto.error(f"[Fetch][{event_type}] Failed; keeping the previous state for this type: {exc}")
@@ -502,7 +577,7 @@ def get_events_command(
     seed = format_meraki_time(start_time)  # type: ignore[arg-type]
     seeded_last_run = {
         **{name: {"last_window_end": seed} for name in WINDOWED_EVENT_TYPES},
-        NETWORK_EVENTS: {},
+        NETWORK_EVENTS: {"seed_start": seed, "ending_before": format_meraki_time(end_time) if end_time else None},
     }
     events_by_type, _, errors = fetch_events_by_type(client, event_types, network_ids, seeded_last_run, limit, now)
 
@@ -534,7 +609,10 @@ def fetch_events_command(
         DemistoException: After the successful events were sent and the state saved, when any type or network failed.
     """
     last_run = demisto.getLastRun() or {}
-    events_by_type, next_run, errors = fetch_events_by_type(client, event_types, network_ids, last_run, max_events_per_type)
+    deadline = time.monotonic() + FETCH_TIME_BUDGET.total_seconds()
+    events_by_type, next_run, errors = fetch_events_by_type(
+        client, event_types, network_ids, last_run, max_events_per_type, deadline=deadline
+    )
     events = [event for type_events in events_by_type.values() for event in type_events]
     demisto.debug(
         f"[Fetch] Sending {len(events)} events to XSIAM: { {name: len(value) for name, value in events_by_type.items()} }"
