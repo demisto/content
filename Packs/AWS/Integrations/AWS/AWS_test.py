@@ -23097,15 +23097,19 @@ def test_health_check_gov_account_skips_sts(mocker, health_check_name):
     When: A health check is run.
     Then: No error is returned, the STS client is created, and get_caller_identity is not called.
     """
-    import AWS
+    from AWS import AWSServices, cspm_remediation_health_check, health_check
 
+    health_check_functions = {
+        "health_check": health_check,
+        "cspm_remediation_health_check": cspm_remediation_health_check,
+    }
     mock_is_gov_account = mocker.patch("AWS.is_gov_account", return_value=True)
     mock_client = mocker.Mock()
     mock_get_service_client = mocker.patch("AWS.get_service_client", return_value=(mock_client, None))
 
-    result = getattr(AWS, health_check_name)({"key": "key"}, "123456789012", "connector-1")
+    result = health_check_functions[health_check_name]({"key": "key"}, "123456789012", "connector-1")
 
     assert result is None
     mock_is_gov_account.assert_called_once_with("connector-1", "123456789012")
-    assert mock_get_service_client.call_args.kwargs["service_name"] == AWS.AWSServices.STS
+    assert mock_get_service_client.call_args.kwargs["service_name"] == AWSServices.STS
     mock_client.get_caller_identity.assert_not_called()
