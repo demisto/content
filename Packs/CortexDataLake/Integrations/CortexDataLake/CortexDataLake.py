@@ -49,9 +49,7 @@ SCM_GATEWAY_URL = "https://cortex-gateway.paloaltonetworks.com"  # guardrails-di
 SCM_GATEWAY_FEDERAL_URL = "https://cortex-gateway-federal.paloaltonetworks.com"  # guardrails-disable-line
 SCM_TOKEN_PATH = "/api/xdr_gateway/external_services/scm/get_access_token"
 
-# Polling limit for one page of results: each poll waits up to 2s on the server plus
-# 1s locally, so 60 polls is roughly 3 minutes - below the default command timeout.
-SLS_MAX_RESULT_POLLS = 60
+MAX_RESULT_POLLS_DISPLAY_NAME = "Maximum result polls per page"
 # Error messages
 SLS_CONNECTIVITY_ERROR_MESSAGE = "Failed to reach Strata Logging Service. Please verify connectivity."
 SLS_AUTH_ERROR_MESSAGE = "Failed to authenticate to Strata Logging Service. Please verify the integration credentials."
@@ -175,8 +173,11 @@ class Client(BaseClient):
         enc_key,
         client_secret: Optional[str] = None,
         auth_mode: str = AUTH_MODE_OPROXY,
+        max_result_polls: Optional[int] = None,
     ):
         self.auth_mode = auth_mode
+        # Polling limit for one page of query results. None means no limit.
+        self.max_result_polls = max_result_polls
         headers = get_x_content_info_headers()
         if self.auth_mode == AUTH_MODE_OPROXY:
             headers["Authorization"] = registration_id
@@ -660,12 +661,14 @@ class Client(BaseClient):
 
         Raises:
             DemistoException: On an HTTP error, a FAILED or unknown job state, or when the job is still not done
-                after SLS_MAX_RESULT_POLLS polls.
+                after max_result_polls (only when a limit is configured).
 
         Returns:
             The JSON body of the DONE response (the page of results).
         """
-        for poll_number in range(1, SLS_MAX_RESULT_POLLS + 1):
+        poll_number = 0
+        while self.max_result_polls is None or poll_number < self.max_result_polls:
+            poll_number += 1
             response = self.get_job_results(job_id, params)
             body = self._parse_sls_response(response)
             state = body.get("state")
@@ -680,9 +683,12 @@ class Client(BaseClient):
                 raise DemistoException(
                     SLS_QUERY_ERROR_MESSAGE_FORMAT.format(status_code=response.status_code, error_message=error_message)
                 )
-            demisto.debug(f"CDL - job {job_id} is {state} (poll {poll_number}/{SLS_MAX_RESULT_POLLS})")
+            demisto.debug(f"CDL - job {job_id} is {state} (poll {poll_number}/{self.max_result_polls or 'unlimited'})")
             time.sleep(1)
-        raise DemistoException(f"Strata Logging Service query job {job_id} did not complete after {SLS_MAX_RESULT_POLLS} polls.")
+        raise DemistoException(
+            f"Strata Logging Service query job {job_id} did not complete after {self.max_result_polls} polls. "
+            f"To wait longer, increase the '{MAX_RESULT_POLLS_DISPLAY_NAME}' instance parameter, or clear it to remove the limit."
+        )
 
     def _get_job_result_pages(
         self, job_id: str, page_number: Optional[int] = None, page_size: Optional[int] = None
@@ -2062,6 +2068,28 @@ def fetch_incidents(
     return next_run, incidents
 
 
+def parse_max_result_polls(value: Any) -> Optional[int]:
+    """Parses the maximum result polls instance parameter.
+
+    Args:
+        value: The raw parameter value. Empty or missing means no limit.
+
+    Raises:
+        DemistoException: When the value is zero or negative.
+        ValueError: When the value is not a number.
+
+    Returns:
+        The polling limit, or None for no limit.
+    """
+    max_result_polls = arg_to_number(value, arg_name=MAX_RESULT_POLLS_DISPLAY_NAME)
+    if max_result_polls is not None and max_result_polls <= 0:
+        raise DemistoException(
+            f"'{MAX_RESULT_POLLS_DISPLAY_NAME}' must be a positive number, got {max_result_polls}. "
+            "Leave it empty for no limit."
+        )
+    return max_result_polls
+
+
 """ EXECUTION CODE """
 
 
@@ -2102,6 +2130,7 @@ def main():
 
     use_commercial_gateway = argToBoolean(params.get("use_commercial_gateway", False))
     token_retrieval_url, registration_id = extract_client_args(registration_id_and_url, auth_mode, use_commercial_gateway)
+    max_result_polls = parse_max_result_polls(params.get("max_result_polls"))
     client = Client(
         token_retrieval_url,
         registration_id,
@@ -2111,6 +2140,7 @@ def main():
         enc_key,
         client_secret=client_secret,
         auth_mode=auth_mode,
+        max_result_polls=max_result_polls,
     )
 
     try:

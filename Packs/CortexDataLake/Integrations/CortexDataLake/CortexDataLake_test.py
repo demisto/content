@@ -1238,10 +1238,10 @@ class TestPollJobResults:
         Then:
             - A DemistoException is raised after exactly 3 polls.
         """
-        mocker.patch("CortexDataLake.SLS_MAX_RESULT_POLLS", 3)
+        sls_client.max_result_polls = 3
         get_mock = mocker.patch.object(sls_client, "get_job_results", return_value=_fake_sls_response(200, {"state": "RUNNING"}))
 
-        with pytest.raises(DemistoException, match="did not complete after 3 polls"):
+        with pytest.raises(DemistoException, match="did not complete after 3 polls.*Maximum result polls per page"):
             sls_client._poll_job_results(self.JOB_ID, self.PARAMS)
 
         assert get_mock.call_count == 3
@@ -1265,6 +1265,23 @@ class TestPollJobResults:
             sls_client._poll_job_results(self.JOB_ID, self.PARAMS)
 
         assert get_mock.call_count == 1
+
+    def test_has_no_limit_when_unset(self, sls_client, mocker: MockerFixture):
+        """
+        Given:
+            - A client without a polling limit, and a job that finishes only after 100 polls.
+        When:
+            - Calling Client._poll_job_results.
+        Then:
+            - Polling continues until the job is DONE.
+        """
+        mocker.patch("CortexDataLake.time.sleep")
+        responses = [_fake_sls_response(200, {"state": "RUNNING"})] * 100 + [_fake_sls_response(200, {"state": "DONE"})]
+        get_mock = mocker.patch.object(sls_client, "get_job_results", side_effect=responses)
+
+        assert sls_client.max_result_polls is None
+        assert sls_client._poll_job_results(self.JOB_ID, self.PARAMS) == {"state": "DONE"}
+        assert get_mock.call_count == 101
 
 
 class TestGetJobResultPages:
@@ -1959,3 +1976,87 @@ def test_get_access_token_does_not_leave_retry_policy_on_session(
             sls_client._get_access_token()
 
     assert sls_client._session.adapters["https://"] is original_adapter
+
+
+@pytest.mark.parametrize("value, expected", [(None, None), ("", None), ("1", 1), ("60", 60)])
+def test_parse_max_result_polls_accepts_empty_or_positive_values(value, expected):
+    """
+    Given:
+        - An empty, missing or positive parameter value.
+    When:
+        - Parsing the maximum result polls parameter.
+    Then:
+        - Empty and missing values mean no limit, and positive values are returned as numbers.
+    """
+    from CortexDataLake import parse_max_result_polls
+
+    assert parse_max_result_polls(value) == expected
+
+
+@pytest.mark.parametrize("value", ["0", "-1", 0])
+def test_parse_max_result_polls_rejects_non_positive_values(value):
+    """
+    Given:
+        - A zero or negative parameter value.
+    When:
+        - Parsing the maximum result polls parameter.
+    Then:
+        - A clear error naming the parameter is raised.
+    """
+    from CortexDataLake import parse_max_result_polls
+
+    with pytest.raises(DemistoException, match="'Maximum result polls per page' must be a positive number"):
+        parse_max_result_polls(value)
+
+
+@pytest.mark.parametrize("param_value, expected", [(None, None), ("", None), ("7", 7)])
+def test_main_passes_max_result_polls_to_client(mocker: MockerFixture, param_value, expected):
+    """
+    Given:
+        - Instance parameters with a missing, empty or set polling limit.
+    When:
+        - Running main().
+    Then:
+        - The Client receives that limit, with no default applied in code.
+    """
+    from CortexDataLake import demisto, main
+
+    params = _credentials_params(reg_id="reg", enc_key="key", refresh_token="token")
+    if param_value is not None:
+        params["max_result_polls"] = param_value
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch("CortexDataLake.extract_client_args", return_value=("https://token.example.com", "reg"))
+    client_mock = mocker.patch("CortexDataLake.Client")
+    mocker.patch("CortexDataLake.test_module")
+
+    main()
+
+    assert client_mock.call_args.kwargs["max_result_polls"] == expected
+
+
+@pytest.mark.parametrize("param_value", ["0", "-1"])
+def test_main_rejects_non_positive_max_result_polls(mocker: MockerFixture, param_value):
+    """
+    Given:
+        - Instance parameters with a zero or negative polling limit.
+    When:
+        - Running main().
+    Then:
+        - A clear error is raised and no Client is constructed.
+    """
+    from CortexDataLake import demisto, main
+
+    params = _credentials_params(reg_id="reg", enc_key="key", refresh_token="token")
+    params["max_result_polls"] = param_value
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch("CortexDataLake.extract_client_args", return_value=("https://token.example.com", "reg"))
+    client_mock = mocker.patch("CortexDataLake.Client")
+
+    with pytest.raises(DemistoException, match="'Maximum result polls per page' must be a positive number"):
+        main()
+
+    client_mock.assert_not_called()
