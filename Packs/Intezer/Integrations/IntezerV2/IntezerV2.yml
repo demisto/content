@@ -1,5 +1,7 @@
 category: Forensics & Malware Analysis
 provider: Symphony Talent Group
+sectionorder:
+- Connect
 commonfields:
   id: Intezer v2
   version: -1
@@ -8,20 +10,24 @@ configuration:
   name: APIKey
   required: true
   type: 4
+  section: Connect
 - display: Intezer Analyze Base URL
   name: AnalyzeBaseURL
   defaultvalue: https://analyze.intezer.com/api/
   type: 0
   additionalinfo: The API address to intezer Analyze - i.e. http(s)://<address>/api/
   required: false
+  section: Connect
 - display: Use system proxy settings
   name: proxy
   type: 8
   required: false
+  section: Connect
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8
   required: false
+  section: Connect
 description: Malware detection and analysis based on code reuse.
 display: Intezer v2
 name: Intezer v2
