@@ -1557,51 +1557,28 @@ def test_ecs_update_cluster_settings_command_failure(mocker):
         ECS.update_cluster_settings_command(mock_client, args)
 
 
-def test_register_proxydome_header(mocker):
+def test_get_service_client_platform_path_does_not_use_proxy(mocker):
     """
-    Given: A mocked boto3 client and ProxyDome token.
-    When: register_proxydome_header is called to configure ProxyDome authentication.
-    Then: It should register an event handler to inject the ProxyDome header.
+    Given: Platform CTS credentials.
+    When: get_service_client builds a boto3 client.
+    Then: No proxy is configured and SSL verification is enabled.
     """
-    from AWS import register_proxydome_header
+    from AWS import get_service_client
 
-    mock_client = mocker.Mock()
-    mock_event_system = mocker.Mock()
-    mock_client.meta.events = mock_event_system
+    mock_session = mocker.Mock()
+    mocker.patch("AWS.get_connector_id", return_value="connector-id")
 
-    mocker.patch("AWS.get_proxydome_token", return_value="test-token")
+    get_service_client(
+        credentials={"key": "key", "access_token": "secret", "session_token": "token"},
+        params={},
+        args={},
+        command="aws-s3-bucket-policy-get",
+        session=mock_session,
+    )
 
-    register_proxydome_header(mock_client)
-
-    mock_event_system.register_last.assert_called_once()
-    assert mock_event_system.register_last.call_args[0][0] == "before-send.*.*"
-
-
-def test_register_proxydome_header_adds_correct_header(mocker):
-    """
-    Given: A mocked boto3 client and the ProxyDome header injection function.
-    When: register_proxydome_header sets up the header injection and a request is made.
-    Then: It should add the correct x-caller-id header to the request.
-    """
-    from AWS import register_proxydome_header
-
-    mock_client = mocker.Mock()
-    mock_event_system = mocker.Mock()
-    mock_client.meta.events = mock_event_system
-
-    mocker.patch("AWS.get_proxydome_token", return_value="test-token-123")
-
-    register_proxydome_header(mock_client)
-
-    # Get the registered function
-    header_function = mock_event_system.register_last.call_args[0][1]
-
-    # Test the header injection
-    mock_request = mocker.Mock()
-    mock_request.headers = {}
-    header_function(mock_request)
-
-    assert mock_request.headers["x-caller-id"] == "test-token-123"
+    call_kwargs = mock_session.client.call_args.kwargs
+    assert call_kwargs["verify"] is True
+    assert not call_kwargs["config"].proxies
 
 
 def test_aws_error_handler_handle_response_error_with_request_id(mocker):
@@ -22984,3 +22961,155 @@ def test_yml_output_prefixes_match_py_handler(yml_spec: dict[str, dict[str, list
         "The following YML output contextPaths are NOT covered by any output "
         "prefix declared in their command's handler in AWS.py:\n" + "\n".join(uncovered)
     )
+
+
+def test_cspm_remediation_allowed_permissions_are_used_by_commands():
+    """
+    Given: The set of permissions granted by the CSPM Remediation permission set.
+    When: Comparing it to the commands permission requirements.
+    Then: Every allowed permission is required by at least one command in COMMAND_REQUIREMENTS.
+    """
+    from AWS import COMMAND_REQUIREMENTS, CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+
+    required_permissions = {permission for _, permissions in COMMAND_REQUIREMENTS.values() for permission in permissions}
+    assert required_permissions >= CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+
+
+@pytest.mark.parametrize(
+    "command, is_allowed",
+    [
+        ("aws-s3-bucket-versioning-put", True),
+        ("aws-s3-public-access-block-quick-action", True),
+        ("aws-iam-account-password-policy-update", True),
+        ("aws-iam-account-password-policy-get", True),
+        ("aws-iam-login-profile-delete", False),
+        ("aws-s3-bucket-delete", False),
+        ("aws-ec2-instances-run", False),
+    ],
+)
+def test_cspm_remediation_command_permissions_validation(command, is_allowed):
+    """
+    Given: A command and the CSPM Remediation permission set.
+    When: Validating the command's required permissions against the allowed permissions.
+    Then: Only commands whose required permissions are all allowed pass the validation.
+    """
+    from AWS import COMMAND_REQUIREMENTS, CSPM_REMEDIATION_ALLOWED_PERMISSIONS
+
+    assert (set(COMMAND_REQUIREMENTS[command][1]) <= CSPM_REMEDIATION_ALLOWED_PERMISSIONS) == is_allowed
+
+
+def test_cspm_remediation_health_check_success(mocker):
+    """
+    Given: Valid AWS credentials.
+    When: cspm_remediation_health_check is called.
+    Then: None is returned, and only an STS client is created to call get_caller_identity with the credentials.
+    """
+    mocker.patch("AWS.is_gov_account", return_value=False)
+    from AWS import AWSServices, cspm_remediation_health_check
+
+    mock_sts_client = mocker.Mock()
+    mock_get_service_client = mocker.patch("AWS.get_service_client", return_value=(mock_sts_client, None))
+    credentials = {"key": "key", "access_token": "secret", "session_token": "token"}
+
+    result = cspm_remediation_health_check(credentials, "123456789012", "connector-1")
+
+    assert result is None
+    mock_get_service_client.assert_called_once()
+    assert mock_get_service_client.call_args.kwargs["credentials"] == credentials
+    assert mock_get_service_client.call_args.kwargs["service_name"] == AWSServices.STS
+    mock_sts_client.get_caller_identity.assert_called_once_with()
+
+
+def test_cspm_remediation_health_check_failure(mocker):
+    """
+    Given: AWS credentials that cannot be validated (get_caller_identity fails).
+    When: cspm_remediation_health_check is called.
+    Then: A connectivity error (ERROR) with the AUTOMATION-format fields and the failure reason is returned.
+    """
+    mocker.patch("AWS.is_gov_account", return_value=False)
+    from AWS import cspm_remediation_health_check
+    from COOCApiModule import ErrorType, HealthStatus
+
+    mock_sts_client = mocker.Mock()
+    mock_sts_client.get_caller_identity.side_effect = Exception("The security token included in the request is invalid")
+    mocker.patch("AWS.get_service_client", return_value=(mock_sts_client, None))
+
+    result = cspm_remediation_health_check({"key": "key"}, "123456789012", "connector-1")
+
+    assert result is not None
+    assert result.to_dict() == {
+        "account_id": "123456789012",
+        "connector_id": "connector-1",
+        "message": "Failed to connect to AWS: The security token included in the request is invalid",
+        "error": ErrorType.CONNECTIVITY_ERROR,
+        "classification": HealthStatus.ERROR,
+        "capability": "AUTOMATION",
+    }
+
+
+def test_health_check_success_calls_get_caller_identity(mocker):
+    """
+    Given: Valid AWS credentials.
+    When: health_check is called.
+    Then: None is returned, and get_caller_identity is called once, using the credentials, after all service clients.
+    """
+    mocker.patch("AWS.is_gov_account", return_value=False)
+    from AWS import AWSServices, health_check
+
+    mock_client = mocker.Mock()
+    mock_get_service_client = mocker.patch("AWS.get_service_client", return_value=(mock_client, None))
+    credentials = {"key": "key", "access_token": "secret", "session_token": "token"}
+
+    result = health_check(credentials, "123456789012", "connector-1")
+
+    assert result is None
+    sts_call = mock_get_service_client.call_args_list[-1]
+    assert sts_call.kwargs["credentials"] == credentials
+    assert sts_call.kwargs["service_name"] == AWSServices.STS
+    mock_client.get_caller_identity.assert_called_once_with()
+
+
+def test_health_check_invalid_credentials(mocker):
+    """
+    Given: AWS credentials that cannot be validated (get_caller_identity fails).
+    When: health_check is called.
+    Then: A connectivity error with the failure reason is returned.
+    """
+    mocker.patch("AWS.is_gov_account", return_value=False)
+    from AWS import health_check
+    from COOCApiModule import ErrorType
+
+    mock_client = mocker.Mock()
+    mock_client.get_caller_identity.side_effect = Exception("Invalid token")
+    mocker.patch("AWS.get_service_client", return_value=(mock_client, None))
+
+    result = health_check({"key": "key"}, "123456789012", "connector-1")
+
+    assert result is not None
+    assert result.to_dict()["error"] == ErrorType.CONNECTIVITY_ERROR
+    assert result.to_dict()["message"] == "Failed to connect to AWS: Invalid token"
+
+
+@pytest.mark.parametrize("health_check_name", ["health_check", "cspm_remediation_health_check"])
+def test_health_check_gov_account_skips_sts(mocker, health_check_name):
+    """
+    Given: A GovCloud account.
+    When: A health check is run.
+    Then: No error is returned, the STS client is created, and get_caller_identity is not called.
+    """
+    from AWS import AWSServices, cspm_remediation_health_check, health_check
+
+    health_check_functions = {
+        "health_check": health_check,
+        "cspm_remediation_health_check": cspm_remediation_health_check,
+    }
+    mock_is_gov_account = mocker.patch("AWS.is_gov_account", return_value=True)
+    mock_client = mocker.Mock()
+    mock_get_service_client = mocker.patch("AWS.get_service_client", return_value=(mock_client, None))
+
+    result = health_check_functions[health_check_name]({"key": "key"}, "123456789012", "connector-1")
+
+    assert result is None
+    mock_is_gov_account.assert_called_once_with("connector-1", "123456789012")
+    assert mock_get_service_client.call_args.kwargs["service_name"] == AWSServices.STS
+    mock_client.get_caller_identity.assert_not_called()
