@@ -42,15 +42,17 @@ This can typically be done during user creation or by modifying the user's prope
 2. Search for **IBM Storage Scale**.
 3. Click **Add instance** to create and configure a new integration instance.
 
-    | Parameter | Description | Required |
+    | **Parameter** | **Description** | **Required** |
     | --- | --- | --- |
-    | **Server URL** | The base URL of the IBM Storage Scale API server. The URL must include the protocol and port. **Example**: `https://storagescale.example.com:443` | True |
-    | **Credentials** | The username and password for the dedicated service account. | True |
-    | **Fetch events** | Select this checkbox to enable scheduled, automatic event collection. | False |
-    | **Maximum number of events per fetch** | The maximum number of events to pull in a single collection cycle. The default is 10,000. | False |
-    | **Server Timezone** | Timezone of the IBM Storage Scale server. Accepts IANA names (e.g., `UTC`, `America/New_York`) or fixed offsets (e.g., `+03:00`, `-0500`, `UTC-7`). Used to build time filters with the correct local time when querying the API. Defaults to `UTC`. | False |
-    | **Trust any certificate (not secure)** | This option bypasses SSL certificate validation. Only select this if your API server uses a self-signed certificate. Not recommended for production. | False |
-    | **Use system proxy settings** | Select this to route traffic from the integration through the system's configured proxy server. | False |
+    | Server URL | The base URL of the IBM Storage Scale API server. The URL must include the protocol and port. **Example**: `https://storagescale.example.com:443` | True |
+    | Username | The username of the dedicated service account. The user should have the ProtocolAdmin role. | True |
+    | Password | The password of the dedicated service account. | True |
+    | Fetch events | Select this checkbox to enable scheduled, automatic event collection. | False |
+    | Events Fetch Interval | How often to fetch events. The default is 1 minute. | False |
+    | Maximum number of events per fetch | The maximum number of events to pull in a single fetch-events cycle. The default is 10,000. | False |
+    | Server Timezone | Timezone of the IBM Storage Scale server. Accepts IANA names \(e.g., 'UTC', 'America/New_York'\) or fixed offsets \(e.g., '\+03:00', '-0500', 'UTC-7'\). Used to build time filters with the correct local time. The default is UTC. | False |
+    | Trust any certificate (not secure) | Bypasses SSL certificate validation. Select this only if the API server uses a self-signed certificate. Not recommended for production. | False |
+    | Use system proxy settings | Routes the integration's traffic through the system's configured proxy server. | False |
 
 4. Click **Test** to validate the URL, credentials, and connection to the API.
 
