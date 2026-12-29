@@ -1,6 +1,7 @@
 """Collect, review, and safely install Cortex Marketplace content updates."""
-# XSOAR injects these runtime symbols and provides CommonServerPython in the script container.
-# pylint: disable=import-error,undefined-variable
+
+import demistomock as demisto  # noqa: F401
+from CommonServerPython import *  # noqa: F401,F403
 
 import json
 import re
@@ -10,65 +11,6 @@ from datetime import datetime, UTC
 from functools import cmp_to_key
 from typing import Any
 from urllib.parse import quote
-
-try:
-    import demistomock as demisto
-except ModuleNotFoundError:
-    # Cortex automation runtimes inject `demisto`; demistomock is a local test shim.
-    pass
-
-# Marketplace pack builds unify CommonServerPython into the uploaded script.
-# A raw XSIAM upload of this file does not, so keep the required import for
-# content CI and fall back to the helpers this automation actually uses.
-_common_server_python: Any = None
-try:
-    import CommonServerPython as _imported_common_server_python
-
-    _common_server_python = _imported_common_server_python
-except ModuleNotFoundError:
-    pass
-
-if _common_server_python is not None:
-    from CommonServerPython import *  # noqa: F401,F403
-else:
-
-    class CommandResults:  # type: ignore[no-redef]
-        """Small runtime-neutral result container for Cortex automation workers."""
-
-        def __init__(self, readable_output=None, outputs_prefix=None, outputs=None, **_kwargs):
-            self.readable_output = readable_output
-            self.outputs_prefix = outputs_prefix
-            self.outputs = outputs
-
-    def is_error(entry):  # type: ignore[no-redef]
-        """Return whether an executeCommand result represents an error."""
-        return isinstance(entry, dict) and (entry.get("Type") == 4 or bool(entry.get("Error")))
-
-    def argToBoolean(value):  # type: ignore[no-redef]
-        """Convert common XSOAR boolean argument representations."""
-        if isinstance(value, bool):
-            return value
-        return str(value or "").strip().lower() in ("1", "true", "yes", "y", "on")
-
-    def return_results(result):  # type: ignore[no-redef]
-        """Return outputs and context using the injected Cortex demisto API."""
-        demisto.results(
-            {
-                "Type": 1,
-                "ContentsFormat": "json",
-                "Contents": result.outputs,
-                "HumanReadable": result.readable_output,
-                "EntryContext": {result.outputs_prefix: result.outputs},
-            }
-        )
-
-    def return_error(message, error=None, outputs=None):  # type: ignore[no-redef]
-        """Return a failed automation result without CommonServerPython helpers."""
-        if error is not None:
-            demisto.error(str(error))
-        demisto.results({"Type": 4, "ContentsFormat": "text", "Contents": message})
-        if outputs:
-            demisto.results({"Type": 1, "ContentsFormat": "json", "Contents": outputs})
 
 
 CONTEXT = "TypeSafeJevMarketplace"
@@ -1238,7 +1180,7 @@ def _find_review_issue(review, instance):
         title = str(issue.get("name") or "")
         if not title.startswith(prefix) or not title.endswith(suffix):
             continue
-        if "({})".format(review["pack_id"]) not in title and title[len(prefix) :].split(" ")[0] != review["pack_id"]:
+        if "({})".format(review["pack_id"]) not in title and title[len(prefix):].split(" ")[0] != review["pack_id"]:
             continue
         fields = issue.get("CustomFields") or {}
         external_id = fields.get("external_id") or issue.get("external_id")

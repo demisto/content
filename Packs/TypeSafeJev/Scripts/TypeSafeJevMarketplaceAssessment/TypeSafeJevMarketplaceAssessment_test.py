@@ -1,21 +1,17 @@
 """Unit tests for the deterministic Marketplace assessment logic."""
 
-import importlib.util
 import json
-import sys
 import types
 from pathlib import Path
 
+import demistomock as demisto  # noqa: F401
 import pytest
+from CommonServerPython import *  # noqa: F401,F403
+
+import TypeSafeJevMarketplaceAssessment as marketplace
 
 
 SCRIPT = Path(__file__).with_name("TypeSafeJevMarketplaceAssessment.py")
-common_server = sys.modules.setdefault("CommonServerPython", types.ModuleType("CommonServerPython"))
-common_server.is_error = lambda entry: entry.get("Type") == 4
-common_server.argToBoolean = lambda value: value if isinstance(value, bool) else str(value).lower() == "true"
-SPEC = importlib.util.spec_from_file_location("marketplace_assessment", SCRIPT)
-marketplace = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(marketplace)
 
 
 def test_version_comparison_handles_release_and_prerelease_ordering():
@@ -1220,16 +1216,14 @@ def test_script_entry_guard_includes_python3_builtins_name():
     assert 'if __name__ in ("__main__", "__builtin__", "builtins"):' in source
 
 
-def test_script_loads_without_common_server_python(monkeypatch):
-    monkeypatch.delitem(sys.modules, "CommonServerPython", raising=False)
-    spec = importlib.util.spec_from_file_location("marketplace_assessment_raw", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert module.argToBoolean("true") is True
-    assert module.is_error({"Type": 4}) is True
-    result = module.CommandResults(readable_output="ok", outputs_prefix="Prefix", outputs={"a": 1})
-    assert result.outputs_prefix == "Prefix"
-    assert result.outputs == {"a": 1}
+def test_script_uses_standard_imports_and_compiles_after_sdk_strips_them():
+    source = SCRIPT.read_text()
+    assert "import demistomock as demisto" in source
+    assert "from CommonServerPython import *" in source
+    assert "except ModuleNotFoundError" not in source
+    built = source.replace("import demistomock as demisto  # noqa: F401\n", "")
+    built = built.replace("from CommonServerPython import *  # noqa: F401,F403\n", "")
+    compile(built, str(SCRIPT), "exec")
 
 
 def test_wrap_ai_requires_and_stamps_run_id(monkeypatch):
