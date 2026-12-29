@@ -13904,6 +13904,28 @@ def test_validate_next_link_on_a_gov_tenant():
         validate_next_link(commercial_next_link, gov_host)
 
 
+@pytest.mark.parametrize(
+    "next_link",
+    [
+        "https://other.example\\@management.azure.com/subscriptions/sub1?$skipToken=abc",
+        "https://user:pass@management.azure.com/subscriptions/sub1?$skipToken=abc",
+    ],
+)
+def test_validate_next_link_rejects_backslash_or_user_info(next_link):
+    """
+    Given:
+        - A pagination link that contains a backslash or user info.
+    When:
+        - validate_next_link is called with the configured management host.
+    Then:
+        - The link is rejected.
+    """
+    from Azure import validate_next_link
+
+    with pytest.raises(DemistoException, match="Invalid next_token"):
+        validate_next_link(next_link, "management.azure.com")
+
+
 def test_http_request_does_not_duplicate_api_version_from_full_url(mocker):
     """
     Given:
