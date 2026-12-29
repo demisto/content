@@ -13,7 +13,7 @@ configuration:
   defaultvalue: https://app.asana.com
   section: Connect
   advanced: true
-  additionalinfo: The Asana server URL. The API path (/api/1.0) is added by the integration.
+  additionalinfo: 'The Asana server URL. Default is https://app.asana.com. Used by Log Collection only: Security Posture and Identity Posture are not affected.'
 - display: Workspace GIDs
   name: workspace_ids
   type: 0

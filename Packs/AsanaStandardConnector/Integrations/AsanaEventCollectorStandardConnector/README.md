@@ -15,7 +15,7 @@ This integration runs only through the **Asana** connector. In the connector, en
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Server URL | The Asana server URL. The API path (/api/1.0) is added by the integration. Default is `https://app.asana.com`. | False |
+| Server URL | The Asana server URL. Default is `https://app.asana.com`. Set on the connector's Connection step, and used by Log Collection only: Security Posture and Identity Posture are not affected. | False |
 | Workspace GIDs | A comma-separated list of Asana workspace or organization IDs (GIDs) to collect audit log events from. Leave empty to collect from every organization the Service Account can access. | False |
 | The maximum number of events per fetch | The maximum number of audit log events to collect in each fetch, from 100 to 1000. When several workspaces are in scope, the number is split between them, and every workspace gets at least 100 events. Any remainder is collected on the following fetch. Default is 1000. | False |
 
