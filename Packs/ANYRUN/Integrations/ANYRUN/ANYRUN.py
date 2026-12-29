@@ -1,8 +1,7 @@
-from anyrun.utils.config import Config
-from CommonServerUserPython import *
-
 import demistomock as demisto
 from CommonServerPython import *
+
+from CommonServerUserPython import *
 
 """ IMPORTS """
 
@@ -39,8 +38,6 @@ ALWAYS_UPPER_CASE = {"md5", "sha1", "sha256", "sha512", "pcap", "ip", "url", "id
 THREAT_TEXT_TO_DBOTSCORE = {"no threats detected": 1, "suspicious activity": 2, "malicious activity": 3}
 
 """ SETUP """
-
-Config.ENABLE_THROTTLING = True
 
 # Disable insecure warnings
 urllib3.disable_warnings()
