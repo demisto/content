@@ -1743,14 +1743,24 @@ def hydrate_search_content_v2(client: Client, content: dict[str, Any], body_form
         return content
     result = dict(content)
     for body_format in body_formats:
-        details = get_content_v2(client, content["id"], content_type, body_format, content.get("status", ""))
+        details = get_content_v2(client, content["id"], content_type, body_format, content.get("status", "")) or {}
         for key in ("body", "space", "history", "_links", "version"):
-            if key in details:
-                if key == "history" and "createdBy" in details[key]:
-                    details[key]["createdBy"] = {
-                        **result.get(key, {}).get("createdBy", {}), **details[key]["createdBy"]
-                    }
-                details[key] = {**result.get(key, {}), **details[key]}
+            if key not in details:
+                continue
+            existing = result.get(key) or {}
+            incoming = details.get(key) or {}
+            if not isinstance(existing, dict):
+                existing = {}
+            if not isinstance(incoming, dict):
+                incoming = {}
+            if key == "history" and "createdBy" in incoming:
+                existing_creator = existing.get("createdBy") or {}
+                incoming_creator = incoming.get("createdBy") or {}
+                incoming["createdBy"] = {
+                    **(existing_creator if isinstance(existing_creator, dict) else {}),
+                    **(incoming_creator if isinstance(incoming_creator, dict) else {}),
+                }
+            details[key] = {**existing, **incoming}
         result.update(details)
     return result
 
