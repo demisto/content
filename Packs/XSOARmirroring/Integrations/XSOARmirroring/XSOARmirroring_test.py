@@ -1000,13 +1000,15 @@ def test_update_remote_system_keeps_entry_tags_on_outgoing_file(mocker, requests
         - Running update_remote_system_command (outgoing mirroring).
 
     Then:
-        - The tags of the local entry are set on the remote file entry and on the remote note entry
-          through /entry/tags.
+        - The tags of the local entry are sent in the "tags" form field of the /entry/upload request, so the
+          remote file entry is created with them (a separate /entry/tags call on a just-uploaded file entry
+          does not persist on Cortex XSOAR 8).
+        - No /entry/tags request is sent for the remote file entry, only for the remote note entry.
     """
     file_path = tmp_path / "evidence.txt"
     file_path.write_bytes(b"attachment content")
     mocker.patch("XSOARmirroring.demisto.getFilePath", return_value={"name": "evidence.txt", "path": str(file_path)})
-    requests_mock.post(
+    upload_mock = requests_mock.post(
         "https://test.com/xsoar/entry/upload/123",
         json={"id": "123", "entries": [{"id": "5@123", "file": "evidence.txt", "investigationId": "123"}]},
     )
@@ -1026,10 +1028,37 @@ def test_update_remote_system_keeps_entry_tags_on_outgoing_file(mocker, requests
 
     update_remote_system_command(client, args, {"mirror_out"})
 
+    upload_body = upload_mock.last_request.body
+    assert b'name="tags"\r\n\r\nmirror_out,important\r\n' in upload_body
+    assert b'filename="evidence.txt"' in upload_body
     assert [request.json() for request in tags_mock.request_history] == [
-        {"id": "5@123", "version": -1, "investigationId": "123", "tags": entry_tags},
         {"id": "6@123", "version": -1, "investigationId": "123", "tags": entry_tags},
     ]
+
+
+def test_add_incident_entry_uploads_untagged_file_without_tags_field(mocker, requests_mock, tmp_path):
+    """
+    Given:
+        - An outgoing file entry (type 3) without tags.
+
+    When:
+        - Calling Client.add_incident_entry.
+
+    Then:
+        - The /entry/upload request has no "tags" form field and no /entry/tags request is sent.
+    """
+    file_path = tmp_path / "evidence.txt"
+    file_path.write_bytes(b"attachment content")
+    mocker.patch("XSOARmirroring.demisto.getFilePath", return_value={"name": "evidence.txt", "path": str(file_path)})
+    upload_mock = requests_mock.post("https://test.com/xsoar/entry/upload/123", json={"id": "123", "entries": []})
+    requests_mock.post("https://test.com/xsoar/entry/note", json={"id": "6@123"})
+    tags_mock = requests_mock.post("https://test.com/xsoar/entry/tags", json={})
+    client = Client(base_url="https://test.com/xsoar", headers={})
+
+    client.add_incident_entry(incident_id="123", entry={"type": EntryType.FILE, "id": "1@1", "note": True, "contents": ""})
+
+    assert b'name="tags"' not in upload_mock.last_request.body
+    assert not tags_mock.called
 
 
 def test_add_incident_entry_does_not_set_tags_when_entry_has_none(mocker, requests_mock):

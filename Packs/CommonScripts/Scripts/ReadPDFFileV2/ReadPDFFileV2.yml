@@ -17,6 +17,7 @@ args:
   - 'false'
 comment: |-
   Load a PDF file's content and metadata into context. Supports extraction of hashes, urls, and emails when available.
+  Note: The extraction output is limited to 1000 values per indicator type.
 commonfields:
   id: ReadPDFFileV2
   version: -1

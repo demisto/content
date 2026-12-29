@@ -72,7 +72,7 @@ script:
     - description: End time for event retrieval. Supports relative times or ISO format.
       name: to_date
       required: false
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetchevents: true
   runonce: false
   script: ''

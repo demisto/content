@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, call, mock_open, patch
+from unittest.mock import MagicMock, call, create_autospec, mock_open, patch
 
 import pytest
 import ThreatZone as integration
@@ -33,6 +33,7 @@ from threatzone.types import (
     IndicatorsResponse,
     IoC,
     IoCsResponse,
+    ListEnvelope,
     SubmissionCreated,
     UserInfo,
     YaraRule,
@@ -40,6 +41,11 @@ from threatzone.types import (
 )
 from threatzone.types.indicators import ArtifactHashes, IndicatorLevels
 from threatzone.types.config import MetafieldOption
+
+
+def _page(items: list, total: int | None = None, page: int = 1) -> dict:
+    """Build the list envelope that every ThreatZone list route returns."""
+    return {"items": items, "total": len(items) if total is None else total, "page": page, "pageSize": 100, "next": None}
 
 
 def _user_info(api_used: int = 5, daily_used: int = 5, concurrent_used: int = 1) -> UserInfo:
@@ -63,10 +69,10 @@ def _user_info(api_used: int = 5, daily_used: int = 5, concurrent_used: int = 1)
             },
             "plan": {
                 "planName": "Enterprise",
-                "startTime": "2025-01-01",
-                "endTime": "2026-01-01",
-                "subsTime": "yearly",
-                "fileLimits": {"extensions": ["exe", "dll"], "fileSize": "256 MiB"},
+                "startsAt": "2025-01-01T00:00:00Z",
+                "endsAt": "2026-01-01T00:00:00Z",
+                "subsTime": "annual",
+                "fileLimits": {"extensions": ["exe", "dll"], "fileSizeBytes": 268435456},
                 "submissionLimits": {
                     "apiLimit": 9999,
                     "dailyLimit": 999,
@@ -75,16 +81,14 @@ def _user_info(api_used: int = 5, daily_used: int = 5, concurrent_used: int = 1)
             },
             "modules": [
                 {
-                    "moduleId": "m1",
                     "moduleName": "Sandbox",
-                    "startTime": "2025-01-01",
-                    "endTime": "2026-01-01",
+                    "startsAt": "2025-01-01T00:00:00Z",
+                    "endsAt": "2026-01-01T00:00:00Z",
                 },
                 {
-                    "moduleId": "m2",
                     "moduleName": "CDR",
-                    "startTime": "2025-01-01",
-                    "endTime": "2026-01-01",
+                    "startsAt": "2025-01-01T00:00:00Z",
+                    "endsAt": "2026-01-01T00:00:00Z",
                 },
             ],
         }
@@ -98,7 +102,14 @@ def _submission(level: str = "malicious", status: str = "completed", report_type
     payload = {
         "uuid": "c89d310b-7862-4534-998a-3eb39d9a9d42",
         "type": "file",
-        "filename": "sample.exe",
+        "file": {
+            "name": "sample.exe",
+            "sizeBytes": 10,
+            "mimeType": "application/x-dosexec",
+            "declaredExtension": "exe",
+            "isMimetypeChecked": True,
+            "source": {"type": "upload"},
+        },
         "hashes": {
             "md5": "5d41402abc4b2a76b9719d911017c592",
             "sha1": "aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d",
@@ -127,7 +138,8 @@ def _make_client() -> integration.Client:
         patch.object(integration, "ThreatZoneSDK") as mock_sdk,
     ):
         mock_httpx.Client.return_value = MagicMock()
-        mock_sdk.return_value = MagicMock()
+        # The spec makes a call with an argument that the SDK does not accept raise TypeError.
+        mock_sdk.return_value = create_autospec(ThreatZoneSDK, instance=True)
         return integration.Client(base_url="https://app.threat.zone", api_key="key", verify=True, proxy=False)
 
 
@@ -267,6 +279,7 @@ class TestPureHelpers(unittest.TestCase):
         assert integration.submission_level_int("malicious") == 3
         assert integration.submission_level_int("suspicious") == 2
         assert integration.submission_level_int("benign") == 1
+        assert integration.submission_level_int("informative") == 1
         assert integration.submission_level_int("unknown") == 0
         assert integration.submission_level_int(None) is None
 
@@ -275,11 +288,11 @@ class TestPureHelpers(unittest.TestCase):
         assert integration.report_status_int("in_progress") == 3
         assert integration.report_status_int(None) is None
 
-    def test_parse_file_size_mib(self):
-        assert integration.parse_file_size_mib("256 MiB") == 256
-        assert integration.parse_file_size_mib(128) == 128
-        assert integration.parse_file_size_mib("1.5 MiB") == 1.5
-        assert integration.parse_file_size_mib("unknown") is None
+    def test_file_size_mib(self):
+        assert integration.file_size_mib(268435456) == 256
+        assert integration.file_size_mib(1572864) == 1.5
+        assert integration.file_size_mib(0) is None
+        assert integration.file_size_mib(None) is None
 
 
 class TestClient(unittest.TestCase):
@@ -369,15 +382,15 @@ class TestUrlSubmission(unittest.TestCase):
         primary = results[0]
         assert primary.outputs["UUID"] == "abc"
         assert primary.outputs["URL"] == "https://example.com"
-        self.client.sdk.create_url_submission.assert_called_once_with("https://example.com", private=True, safe_browsing=False)
+        self.client.sdk.create_url_submission.assert_called_once_with("https://example.com", private=True)
 
-    def test_url_submission_forwards_safe_browsing(self):
+    def test_url_submission_accepts_deprecated_safe_browsing(self):
         self.client.sdk.create_url_submission.return_value = SubmissionCreated(uuid="abc", message="ok")
         integration.threatzone_submit_url_analysis(
             self.client,
             {"url": "https://example.com", "safe_browsing": "true"},
         )
-        assert self.client.sdk.create_url_submission.call_args.kwargs["safe_browsing"] is True
+        self.client.sdk.create_url_submission.assert_called_once_with("https://example.com", private=True)
 
     def test_url_submission_requires_url(self):
         with pytest.raises(DemistoException):
@@ -511,23 +524,20 @@ class TestSectionHandlers(unittest.TestCase):
         self.client = _make_client()
 
     def test_get_indicator_result(self):
+        indicator = Indicator(
+            id="ind-1",
+            name="Suspicious behavior",
+            description="desc",
+            category=["cat"],
+            level="suspicious",
+            score=50,
+            pids=[],
+            attackCodes=[],
+            eventIds=[],
+            syscallLineNumbers=[],
+        )
         self.client.sdk.get_indicators.return_value = IndicatorsResponse(
-            items=[
-                Indicator(
-                    id="ind-1",
-                    name="Suspicious behavior",
-                    description="desc",
-                    category=["cat"],
-                    level="suspicious",
-                    score=50,
-                    pids=[],
-                    attackCodes=[],
-                    eventIds=[],
-                    syscallLineNumbers=[],
-                    author="system",
-                )
-            ],
-            total=1,
+            **_page([indicator]),
             levels=IndicatorLevels(malicious=0, suspicious=1, benign=0),
         )
         result = integration.threatzone_get_indicator_result(
@@ -545,7 +555,7 @@ class TestSectionHandlers(unittest.TestCase):
         self.client.sdk.get_indicators.assert_called_once_with(
             "u",
             page=1,
-            limit=integration.REPORT_FINDINGS_PAGE_SIZE,
+            page_size=integration.REPORT_FINDINGS_PAGE_SIZE,
             level="suspicious",
             category="cat",
             pid=7,
@@ -554,57 +564,48 @@ class TestSectionHandlers(unittest.TestCase):
 
     def test_get_ioc_result_fetches_every_page(self):
         self.client.sdk.get_iocs.side_effect = [
-            IoCsResponse(
-                items=[IoC(type="domain", value="evil.example", artifacts=[])],
-                total=2,
-            ),
-            IoCsResponse(
-                items=[IoC(type="ip", value="192.0.2.1", artifacts=[])],
-                total=2,
-            ),
+            IoCsResponse(**_page([IoC(type="domain", value="evil.example")], total=2)),
+            IoCsResponse(**_page([IoC(type="ip", value="192.0.2.1")], total=2, page=2)),
         ]
         result = integration.threatzone_get_ioc_result(self.client, {"uuid": "u", "type": "domain"})[0]
         assert result.outputs["Data"][0]["value"] == "evil.example"
         assert result.outputs["Data"][1]["value"] == "192.0.2.1"
         assert self.client.sdk.get_iocs.call_args_list == [
-            call("u", page=1, limit=integration.REPORT_FINDINGS_PAGE_SIZE, type="domain"),
-            call("u", page=2, limit=integration.REPORT_FINDINGS_PAGE_SIZE, type="domain"),
+            call("u", page=1, page_size=integration.REPORT_FINDINGS_PAGE_SIZE, types=["domain"]),
+            call("u", page=2, page_size=integration.REPORT_FINDINGS_PAGE_SIZE, types=["domain"]),
         ]
 
     def test_get_yara_result(self):
         self.client.sdk.get_yara_rules.return_value = YaraRulesResponse(
-            items=[YaraRule(rule="EvilRule", category="malicious", artifacts=[])],
-            total=1,
+            **_page([YaraRule(rule="EvilRule", level="malicious", artifacts=[])])
         )
         result = integration.threatzone_get_yara_result(self.client, {"uuid": "u", "category": "malicious"})[0]
         assert result.outputs["Data"][0]["rule"] == "EvilRule"
+        assert result.outputs["Data"][0]["category"] == "malicious"
         self.client.sdk.get_yara_rules.assert_called_once_with(
             "u",
             page=1,
-            limit=integration.REPORT_FINDINGS_PAGE_SIZE,
-            category="malicious",
+            page_size=integration.REPORT_FINDINGS_PAGE_SIZE,
+            level="malicious",
         )
 
     def test_get_artifact_result(self):
-        self.client.sdk.get_artifacts.return_value = ArtifactsResponse(
-            items=[
-                Artifact(
-                    id="art-1",
-                    filename="dropped.bin",
-                    size=10,
-                    type="dropped_file",
-                    source="dropped",
-                    hashes=ArtifactHashes(md5="m", sha1="s", sha256="x"),
-                    tags=[],
-                )
-            ],
-            total=1,
+        artifact = Artifact(
+            id="art-1",
+            filename="dropped.bin",
+            sizeBytes=10,
+            type="dropped_file",
+            source="dropped",
+            hashes=ArtifactHashes(md5="m", sha1="s", sha256="x"),
+            tags=[],
         )
+        self.client.sdk.get_artifacts.return_value = ArtifactsResponse(**_page([artifact]))
         result = integration.threatzone_get_artifact_result(self.client, {"uuid": "u"})[0]
         assert result.outputs["Data"][0]["filename"] == "dropped.bin"
+        assert result.outputs["Data"][0]["size"] == 10
 
     def test_get_config_empty(self):
-        self.client.sdk.get_extracted_configs.return_value = ExtractedConfigsResponse(items=[], total=0)
+        self.client.sdk.get_extracted_configs.return_value = ExtractedConfigsResponse(**_page([]))
         result = integration.threatzone_get_config_result(self.client, {"uuid": "u"})[0]
         assert result.outputs is None
 
@@ -649,6 +650,12 @@ class TestConfigurationAndSubmissionCommands(unittest.TestCase):
         integration.threatzone_get_metafields(self.client, {})
         self.client.sdk.get_metafields.assert_called_once_with()
 
+    def test_get_url_metafields_maps_scan_type(self):
+        self.client.sdk.get_metafields.return_value = []
+        result = integration.threatzone_get_metafields(self.client, {"scan_type": "url"})[0]
+        assert result.outputs == {"Data": [], "ScanType": "url"}
+        self.client.sdk.get_metafields.assert_called_once_with("url_analysis")
+
     def test_get_metafields_rejects_unknown_scan_type(self):
         with pytest.raises(DemistoException, match="scan_type"):
             integration.threatzone_get_metafields(self.client, {"scan_type": "unknown"})
@@ -673,7 +680,6 @@ class TestConfigurationAndSubmissionCommands(unittest.TestCase):
         self.client.sdk.create_open_in_browser_submission.assert_called_once_with(
             "https://example.com",
             environment="w11_x64",
-            auto_select_environment=False,
             metafields={"timeout": 120},
             private=False,
             configurations={"networkConfig": "config-id"},
@@ -685,8 +691,8 @@ class TestConfigurationAndSubmissionCommands(unittest.TestCase):
             "items": [],
             "total": 0,
             "page": 2,
-            "limit": 50,
-            "totalPages": 0,
+            "pageSize": 50,
+            "next": None,
         }
         self.client.sdk.list_submissions.return_value = response
 
@@ -699,22 +705,27 @@ class TestConfigurationAndSubmissionCommands(unittest.TestCase):
                 "tags": "tag-1,tag-2",
                 "private": "true",
                 "type": "file",
+                "filename": "invoice",
             },
         )[0]
 
         assert result.outputs_prefix == "ThreatZone.Submission.List"
         assert result.outputs["page"] == 2
+        assert result.outputs["limit"] == 50
+        assert result.outputs["totalPages"] == 0
         call_kwargs = self.client.sdk.list_submissions.call_args.kwargs
         assert call_kwargs["level"] == ["malicious", "suspicious"]
         assert call_kwargs["tags"] == ["tag-1", "tag-2"]
         assert call_kwargs["private"] is True
         assert call_kwargs["type"] == "file"
+        assert call_kwargs["page_size"] == 50
+        assert call_kwargs["search"] == "invoice"
 
     def test_search_submissions_serializes_empty_result(self):
-        self.client.sdk.search_by_sha256.return_value = []
+        self.client.sdk.search_by_sha256.return_value = ListEnvelope(**_page([]))
         result = integration.threatzone_search_submissions(self.client, {"sha256": "a" * 64})[0]
         assert result.outputs == {"Data": []}
-        self.client.sdk.search_by_sha256.assert_called_once_with("a" * 64)
+        self.client.sdk.search_by_sha256.assert_called_once_with("a" * 64, page=1, page_size=100)
 
 
 @pytest.mark.parametrize(
@@ -742,9 +753,27 @@ def test_uuid_section_sdk_mappings(sdk_method, section):
     getattr(client.sdk, sdk_method).assert_called_once_with("u")
 
 
+def test_mitre_keeps_legacy_technique_ids():
+    client = _make_client()
+    client.sdk.get_mitre_techniques.return_value = _page([{"techniqueId": "T1055", "name": "Process Injection"}])
+
+    result = integration.threatzone_get_uuid_section(client, {"uuid": "u"}, "get_mitre_techniques", "MITRE", "Title")[0]
+
+    assert result.outputs["Data"]["techniques"] == ["T1055"]
+
+
 class TestTelemetryCommands(unittest.TestCase):
     def setUp(self):
         self.client = _make_client()
+
+    def test_behaviours_keep_legacy_fields(self):
+        event = {"type": "process", "process": {"pid": 42, "name": "sample.exe"}}
+        self.client.sdk.get_behaviours.return_value = _page([event], total=101)
+        data = integration.threatzone_get_behaviours(self.client, {"uuid": "u"})[0].outputs["Data"]
+        assert data["items"][0]["pid"] == 42
+        assert data["items"][0]["processName"] == "sample.exe"
+        assert data["limit"] == 100
+        assert data["totalPages"] == 2
 
     def test_behaviours_defaults_and_filters(self):
         self.client.sdk.get_behaviours.return_value = {"items": [], "total": 0}
@@ -755,12 +784,12 @@ class TestTelemetryCommands(unittest.TestCase):
         assert result.outputs["UUID"] == "u"
         self.client.sdk.get_behaviours.assert_called_once_with(
             "u",
-            type=None,
-            pid=42,
-            operation=None,
-            process_name="sample.exe",
+            types=None,
+            pids=[42],
+            operations=None,
+            process_name_contains="sample.exe",
             page=1,
-            limit=100,
+            page_size=100,
         )
 
     def test_behaviours_bounds_limit(self):
@@ -770,7 +799,7 @@ class TestTelemetryCommands(unittest.TestCase):
     def test_syscalls_defaults_and_limit_bound(self):
         self.client.sdk.get_syscalls.return_value = {"items": [], "total": 0}
         integration.threatzone_get_syscalls(self.client, {"uuid": "u"})
-        self.client.sdk.get_syscalls.assert_called_once_with("u", page=1, limit=500)
+        self.client.sdk.get_syscalls.assert_called_once_with("u", page=1, page_size=500)
         with pytest.raises(DemistoException, match="between 1 and 2000"):
             integration.threatzone_get_syscalls(self.client, {"uuid": "u", "limit": "2001"})
 
@@ -783,7 +812,7 @@ class TestTelemetryCommands(unittest.TestCase):
             "get_network_threats",
         ):
             sdk_mock = getattr(self.client.sdk, sdk_method)
-            sdk_mock.return_value = []
+            sdk_mock.return_value = ListEnvelope(**_page([]))
             result = integration.threatzone_get_network_data(
                 self.client,
                 {"uuid": "u", "limit": "1000", "skip": "0"},
@@ -792,9 +821,17 @@ class TestTelemetryCommands(unittest.TestCase):
                 "Title",
             )[0]
             assert result.outputs == {"UUID": "u", "Data": []}
-            sdk_mock.assert_called_once_with("u", limit=1000, skip=0)
+            sdk_mock.assert_called_once_with("u", page_size=1000, skip=0)
 
     def test_network_window_rejects_out_of_range(self):
+        with pytest.raises(DemistoException, match="between 1 and 1000"):
+            integration.threatzone_get_network_data(
+                self.client,
+                {"uuid": "u", "limit": "0"},
+                "get_dns_queries",
+                "DNSQueries",
+                "DNS Queries",
+            )
         with pytest.raises(DemistoException, match="between 0 and 1000"):
             integration.threatzone_get_network_data(
                 self.client,
@@ -810,7 +847,7 @@ class TestGetResult(unittest.TestCase):
         self.client = _make_client()
         self.client.sdk.get_submission.return_value = _submission()
         # By default, the legacy IOC query returns no items.
-        self.client.sdk.get_iocs.return_value = IoCsResponse(items=[], total=0)
+        self.client.sdk.get_iocs.return_value = IoCsResponse(**_page([]))
 
     def test_basic_result(self):
         results = integration.threatzone_get_result(self.client, {"uuid": "u"})
@@ -825,12 +862,16 @@ class TestGetResult(unittest.TestCase):
         assert analysis.outputs["REPORT"]["status"] == 5
         assert submission.outputs["Summary"]["REPORT"]["status"] == 5
         assert submission.outputs["reports"][0]["status"] == "completed"
+        assert submission.outputs["filename"] == "sample.exe"
+        assert submission.outputs["file"]["size"] == 10
+        assert submission.outputs["file"]["extension"] == "exe"
+        assert analysis.outputs["INFO"]["file_name"] == "sample.exe"
         assert analysis.outputs["SHA256"].startswith("6e899ff7")
 
     def test_legacy_iocs_include_every_page(self):
         self.client.sdk.get_iocs.side_effect = [
-            IoCsResponse(items=[IoC(type="domain", value="one.example", artifacts=[])], total=2),
-            IoCsResponse(items=[IoC(type="domain", value="two.example", artifacts=[])], total=2),
+            IoCsResponse(**_page([IoC(type="domain", value="one.example")], total=2)),
+            IoCsResponse(**_page([IoC(type="domain", value="two.example")], total=2, page=2)),
         ]
 
         results = integration.threatzone_get_result(self.client, {"uuid": "u"})
@@ -840,17 +881,16 @@ class TestGetResult(unittest.TestCase):
 
     def test_details_use_paginated_finding_endpoints(self):
         self.client.sdk.get_indicators.return_value = IndicatorsResponse(
-            items=[],
-            total=0,
+            **_page([]),
             levels=IndicatorLevels(malicious=0, suspicious=0, benign=0),
         )
-        self.client.sdk.get_yara_rules.return_value = YaraRulesResponse(items=[], total=0)
-        self.client.sdk.get_artifacts.return_value = ArtifactsResponse(items=[], total=0)
-        self.client.sdk.get_extracted_configs.return_value = ExtractedConfigsResponse(items=[], total=0)
+        self.client.sdk.get_yara_rules.return_value = YaraRulesResponse(**_page([]))
+        self.client.sdk.get_artifacts.return_value = ArtifactsResponse(**_page([]))
+        self.client.sdk.get_extracted_configs.return_value = ExtractedConfigsResponse(**_page([]))
 
         integration.threatzone_get_result(self.client, {"uuid": "u", "details": "true"})
 
-        expected_page_call = call("c89d310b-7862-4534-998a-3eb39d9a9d42", page=1, limit=100)
+        expected_page_call = call("c89d310b-7862-4534-998a-3eb39d9a9d42", page=1, page_size=100)
         assert self.client.sdk.get_indicators.call_args == expected_page_call
         assert self.client.sdk.get_yara_rules.call_args == expected_page_call
         assert self.client.sdk.get_iocs.call_args_list == [expected_page_call]
