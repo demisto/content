@@ -19,6 +19,7 @@
         "gpt",
         "chatgpt"
     ],
+    "hidden": true,
     "marketplaces": [
         "platform"
     ],
