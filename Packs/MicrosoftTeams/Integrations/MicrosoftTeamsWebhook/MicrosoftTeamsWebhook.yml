@@ -52,7 +52,7 @@ script:
       name: overwrite_adaptive_card_json
     description: Send a message to Microsoft Teams via Incoming Webhook.
     name: ms-teams-message
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   runonce: false
   script: ''
   subtype: python3

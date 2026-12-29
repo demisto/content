@@ -26,7 +26,6 @@
     ],
     "supportedModules": [
         "agentix",
-        "xsiam",
-        "edr"
+        "xsiam"
     ]
 }
