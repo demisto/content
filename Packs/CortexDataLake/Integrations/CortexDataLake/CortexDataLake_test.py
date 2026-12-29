@@ -1933,3 +1933,29 @@ def test_main_credentials_validation(mocker: MockerFixture, params: dict, expect
         main()
         assert client_mock.call_count == 1
         assert test_module_mock.call_count == 1
+
+
+@pytest.mark.parametrize("status_code", [200, 400])
+def test_get_access_token_does_not_leave_retry_policy_on_session(
+    sls_client, mocker: MockerFixture, requests_mock, status_code: int
+):
+    """
+    Given:
+        - A client whose token request defines a retry policy for 400 responses.
+    When:
+        - Requesting an access token, both successfully and with a 400 failure.
+    Then:
+        - The session's original HTTPS adapter is restored, so SLS query requests are not retried.
+    """
+    mocker.patch("CortexDataLake.get_encrypted", return_value="encrypted-token")
+    mocker.patch("CortexDataLake.demisto.error")
+    requests_mock.post(re.compile("/cdl-token$"), status_code=status_code, json={})
+    original_adapter = sls_client._session.adapters["https://"]
+
+    if status_code == 200:
+        sls_client._get_access_token()
+    else:
+        with pytest.raises(DemistoException):
+            sls_client._get_access_token()
+
+    assert sls_client._session.adapters["https://"] is original_adapter
