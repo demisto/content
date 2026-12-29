@@ -98,7 +98,7 @@ script:
       type: String
     description: Queries an IP address in ipstack.
   runonce: false
-  dockerimage: demisto/python3:3.12.13.10325753
+  dockerimage: demisto/python3:3.12.16.14990175
 tests:
 - Ipstack_Test
 fromversion: 5.0.0
