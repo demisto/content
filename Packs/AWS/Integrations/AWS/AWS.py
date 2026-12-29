@@ -12193,13 +12193,12 @@ def verify_issue_execution():
     Raises:
         DemistoException: If the current investigation type is one of the blocked types.
     """
-    BLOCKED_TYPES = {0, 1, 9, 10 , 11}  # incident, restricted incident, playground
+    BLOCKED_TYPES = {0, 1, 9, 10, 11}  # incident, restricted incident, playground, playbook debugger, job run.
     inv = demisto.investigation() or {}
     demisto.debug(f"[AWS CLI] investigation info {inv}")
     executed_from_incident = inv.get("type") in BLOCKED_TYPES
     if executed_from_incident:
         raise DemistoException(f"The {AWS_CLI_COMMAND} command isn't supported in a manual run.")
-    return
 
 
 def main():  # pragma: no cover
