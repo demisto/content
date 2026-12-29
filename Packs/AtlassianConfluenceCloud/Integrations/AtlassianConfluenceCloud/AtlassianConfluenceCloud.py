@@ -1775,7 +1775,7 @@ def confluence_cloud_content_search_command(client: Client, args: dict[str, str]
     # CQL has no v2 equivalent. Keep v1 discovery but request bodies through v2.
     body_formats = ["storage"]
     discovery_expansions = []
-    for expansion in params.get("expand", "").split(","):
+    for expansion in argToList(params.get("expand")):
         expansion = expansion.strip()
         if expansion == "body":
             continue
