@@ -1,0 +1,41 @@
+{
+    "autorun": true,
+    "color": "#28A745",
+    "days": 0,
+    "daysR": 0,
+    "default": false,
+    "detached": false,
+    "disabled": false,
+    "extractSettings": {
+        "fieldCliNameToExtractSettings": {
+            "gibasmcve": {
+                "extractAsIsIndicatorTypeId": "",
+                "extractIndicatorTypesIDs": [
+                    "CVE"
+                ],
+                "isExtractingAllIndicatorTypes": false
+            },
+            "gibasmlookalikedomain": {
+                "extractAsIsIndicatorTypeId": "Domain",
+                "extractIndicatorTypesIDs": [],
+                "isExtractingAllIndicatorTypes": false
+            }
+        },
+        "mode": "Specific"
+    },
+    "hours": 0,
+    "hoursR": 0,
+    "id": "GIB ASM Asset",
+    "layout": "GIB ASM Asset Layout",
+    "locked": false,
+    "name": "GIB ASM Asset",
+    "onChangeRepAlg": 0,
+    "readonly": false,
+    "reputationCalc": 0,
+    "system": false,
+    "version": -1,
+    "weeks": 0,
+    "weeksR": 0,
+    "fromVersion": "6.10.0",
+    "playbookId": "Group-IB ASM - Incident Postprocessing"
+}

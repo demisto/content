@@ -1,0 +1,33 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmlastseen",
+    "closeForm": true,
+    "content": true,
+    "description": "When ASM last observed the issue, asset or leak. On a look-alike domain it is the time of the latest scan, which stamps every look-alike domain it covers, not a sighting of the domain. Recency only: a newer value alone does not re-ingest the record, so an open incident may keep the value it was created with.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmlastseen",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Last Seen",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "date",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

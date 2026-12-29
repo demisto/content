@@ -1,0 +1,32 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmfirstseen",
+    "closeForm": true,
+    "content": true,
+    "description": "When ASM first saw the issue or leak, from the record's own first-seen date; empty when the record does not say. The lifecycle date to triage on: the scanner's first observation of the finding, which can be years older, is GIB ASM Scanner First Seen and never stands in for it.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmfirstseen",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM First Seen",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "date",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}
