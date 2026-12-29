@@ -21,6 +21,7 @@ from utils import (
     Checkout,
     get_content_reviewers,
     get_support_level,
+    XSOAR_REVIEW_SUPPORT_LEVELS,
     get_content_roles,
     get_metadata,
     post_ai_review_introduction,
@@ -58,6 +59,10 @@ Please fill out the **[XSIAM Content Information Form](https://forms.gle/Nt6Vup4
 
 If you have any questions, feel free to reach out to your assigned reviewer.
 """
+CONTACT_FORM_MSG = (
+    "For any questions for our Content team, please fill out the "
+    "[Contribution Contact Form](https://forms.gle/yheMPCeTXZu8429A9)."
+)
 XSOAR_SUPPORT_LEVEL_LABEL = "Xsoar Support Level"
 PARTNER_SUPPORT_LEVEL_LABEL = "Partner Support Level"
 COMMUNITY_SUPPORT_LEVEL_LABEL = "Community Support Level"
@@ -244,10 +249,11 @@ def get_highest_support_label(packs_support_levels: set[str]) -> str:
     Get the highest support level.
 
     xsoar - highest support level of review, support level with the highest dev standards.
+    preview - reviewed at the same level as xsoar.
     partner - support level of review for partner packs.
     community - usually an individual contributor, lowest support level possible.
     """
-    if "xsoar" in packs_support_levels:
+    if packs_support_levels.intersection(XSOAR_REVIEW_SUPPORT_LEVELS):
         return XSOAR_SUPPORT_LEVEL_LABEL
     elif "partner" in packs_support_levels:
         return PARTNER_SUPPORT_LEVEL_LABEL
@@ -626,6 +632,9 @@ def main():
     pr.create_issue_comment(body)
     print(f"{t.cyan}Created welcome comment{t.normal}")
 
+    pr.create_issue_comment(CONTACT_FORM_MSG)
+    print(f"{t.cyan}Created contact form comment{t.normal}")
+
     print("contributors.md section")
     print(f"pack path: {pr_files[0]}")
     ver = get_pack_metadata(pr_files[0]).get("currentVersion")
@@ -642,7 +651,7 @@ def main():
             f"credit for your generous contribution please follow this [link]"
             f"(https://xsoar.pan.dev/docs/packs/packs-format#contributorsjson)."
         )
-    if XSOAR_SUPPORT_LEVEL_LABEL or COMMUNITY_SUPPORT_LEVEL_LABEL in labels_to_add and ver != "1.0.0":
+    if (XSOAR_SUPPORT_LEVEL_LABEL in labels_to_add or PARTNER_SUPPORT_LEVEL_LABEL in labels_to_add) and ver != "1.0.0":
         pr.create_issue_comment(contributors_body)
 
     post_ai_review_introduction(pr, reviewers, t)
