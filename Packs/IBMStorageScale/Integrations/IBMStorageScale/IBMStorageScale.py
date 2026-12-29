@@ -661,12 +661,12 @@ class Client:
 
         Calls GET /scalemgmt/v2/filesystems/{file_system_name}/acl/{path}, optionally with a
         ``fields`` query parameter, which is omitted when ``fields`` is None. The ``path``
-        argument uses forward slashes (e.g. 'rest01' or 'dir1/file1.txt', with or without a leading
-        slash) and is URL-encoded so '/' becomes '%2F'.
+        argument uses forward slashes (e.g. 'rest01' or 'dir1/file1.txt'). A leading slash is
+        removed, and the path is URL-encoded so '/' becomes '%2F'.
         """
         url_suffix = FILESYSTEM_ACL_ENDPOINT_TEMPLATE.format(
             file_system_name=_encode_path_segment(file_system_name),
-            path=_encode_path_segment(path),
+            path=_encode_path_segment(path.lstrip("/")),
         )
         params = {"fields": fields} if fields else None
         return await self._request("GET", url_suffix, params=params)

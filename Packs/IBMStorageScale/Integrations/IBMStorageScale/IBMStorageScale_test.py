@@ -743,6 +743,15 @@ class TestFilesystemAclGet:
         called_url = session.request.call_args.args[1]
         assert called_url == "/scalemgmt/v2/filesystems/gpfs0/acl/mnt%2Fgpfs0%2Frest01"
 
+    async def test_filesystem_acl_get_strips_leading_slash(self, mocker: MockerFixture):
+        """A leading '/' in the path is removed, so '/dir1/file1.txt' and 'dir1/file1.txt' send the same URL."""
+        client = mock_client(mocker, DEFAULT_ACL_PARAMS)
+        body = {"status": {"code": 200, "message": "ok"}, "acl": {"type": "NFSv4", "entries": []}}
+        session = _build_acl_session(mocker, body)
+        await client.get_filesystem_acl("gpfs0", "/dir1/file1.txt")
+        called_url = session.request.call_args.args[1]
+        assert called_url == "/scalemgmt/v2/filesystems/gpfs0/acl/dir1%2Ffile1.txt"
+
     async def test_filesystem_acl_get_no_fields_arg_omits_query_param(self, mocker: MockerFixture):
         """When `fields` is omitted, no fields query parameter is sent at all."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
