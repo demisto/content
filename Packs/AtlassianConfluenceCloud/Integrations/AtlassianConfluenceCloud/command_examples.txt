@@ -9,3 +9,4 @@
 !confluence-cloud-footer-comment-create page_id=12345 body_value="A footer comment"
 !confluence-cloud-space-listv2 limit=2
 !confluence-cloud-space-createv2 name="XSOAR Space" key=XSOAR
+!confluence-cloud-content-search query="type=page AND space=ABC"
