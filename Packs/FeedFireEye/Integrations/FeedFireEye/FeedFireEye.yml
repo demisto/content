@@ -131,7 +131,7 @@ script:
     name: fireeye-get-indicators
   - description: 'WARNING: This command will reset your fetch history.'
     name: fireeye-reset-fetch-indicators
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   feed: true
   runonce: false
   script: '-'
