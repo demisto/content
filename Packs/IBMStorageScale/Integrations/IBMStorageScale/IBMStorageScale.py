@@ -59,7 +59,7 @@ def _raise_http_error(error: httpx.HTTPStatusError) -> Never:
 
     Mapping:
         - HTTP 401 / 403 -> "Authorization Error: Ensure the credentials are correct and
-          have the required permissions."
+          have the required permissions. <body>" message.
         - HTTP 400 -> "Invalid Request (HTTP 400). <body>" message.
         - Any other status (404, 500, ...) -> generic "HTTP Error. Status code: <status>.
           <body>" message that includes the status code and the raw response body, so
@@ -79,7 +79,9 @@ def _raise_http_error(error: httpx.HTTPStatusError) -> Never:
         demisto.debug(f"Failed to extract response body from error: {traceback.format_exc()}")
 
     if status in (401, 403):
-        raise DemistoException("Authorization Error: Ensure the credentials are correct and have the required permissions.")
+        raise DemistoException(
+            f"Authorization Error: Ensure the credentials are correct and have the required permissions. {body}".strip()
+        )
     elif status == 400:
         raise DemistoException(f"Invalid Request (HTTP 400). {body}".strip())
     raise DemistoException(f"HTTP Error. Status code: {status}. {body}".strip())

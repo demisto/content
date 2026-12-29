@@ -724,6 +724,14 @@ class TestAclList:
         with pytest.raises(DemistoException, match="Invalid Request"):
             await client.list_acls()
 
+    @pytest.mark.parametrize("status_code", [401, 403])
+    async def test_acl_list_auth_error_includes_body(self, mocker: MockerFixture, status_code: int):
+        """A 401 or 403 response is mapped to 'Authorization Error' and keeps the server body."""
+        client = mock_client(mocker, DEFAULT_ACL_PARAMS)
+        _build_acl_error_session(mocker, status_code, text="User not authorized for this endpoint")
+        with pytest.raises(DemistoException, match="Authorization Error.*User not authorized for this endpoint"):
+            await client.list_acls()
+
     async def test_acl_list_500_raises_http_error(self, mocker: MockerFixture):
         """A 500 response is mapped to the generic 'HTTP Error' branch (includes server body)."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
