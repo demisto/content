@@ -319,6 +319,21 @@ configuration:
   - marketplacev2
   - platform
   required: false
+- display: Fetch alerts
+  name: isFetch
+  type: 8
+  required: false
+  section: Collect
+- display: Alert type
+  name: incidentType
+  type: 13
+  required: false
+  section: Collect
+- display: Incidents Fetch Interval
+  name: incidentFetchInterval
+  type: 19
+  required: false
+  section: Collect
 description: This integration is configured automatically as part of the ServiceNow connector. Do not configure this integration directly. Set it up from the connector page instead.
 display: ServiceNow Fetch Issues (Standard Connector)
 name: ServiceNowFetchIssuesStandardConnector

@@ -3,56 +3,70 @@ provider: ServiceNow
 commonfields:
   id: ServiceNowIAMStandardConnector
   version: -1
+sectionorder:
+- Connect
+- Optimize
 configuration:
 - display: ServiceNow URL (https://<domain>.service-now.com)
   name: url
+  section: Connect
   required: false
   type: 0
 - display: ServiceNow API Version (e.g. 'v1'). Specify this value to use an endpoint version other than the latest.
   name: api_version
+  section: Connect
   type: 0
   required: false
 - display: Trust any certificate (not secure)
   name: insecure
+  section: Connect
   type: 8
   required: false
 - display: Use system proxy settings
   name: proxy
+  section: Connect
   type: 8
   required: false
 - defaultvalue: 'true'
   display: Allow creating users
   name: create_user_enabled
+  section: Optimize
   type: 8
   required: false
 - defaultvalue: 'true'
   display: Allow updating users
   name: update_user_enabled
+  section: Optimize
   type: 8
   required: false
 - defaultvalue: 'true'
   display: Allow enabling users
   name: enable_user_enabled
+  section: Optimize
   type: 8
   required: false
 - defaultvalue: 'true'
   display: Allow disabling users
   name: disable_user_enabled
+  section: Optimize
   type: 8
   required: false
 - defaultvalue: 'true'
   display: Automatically create user if not found in update command
   name: create_if_not_exists
+  section: Optimize
   type: 8
   required: false
 - defaultvalue: User Profile - ServiceNow (Incoming)
   display: Incoming Mapper
   name: mapper_in
+  section: Optimize
   required: true
   type: 0
 - defaultvalue: User Profile - ServiceNow (Outgoing)
   display: Outgoing Mapper
   name: mapper_out
+  section: Optimize
   required: false
   type: 0
   additionalinfo: Cortex XSOAR only parameter.
@@ -235,7 +249,7 @@ script:
     - User Hard Remediation
   - description: Retrieves a User Profile schema, which holds all of the user fields within the application. Used for outgoing-mapping through the Get Schema option.
     name: get-mapping-fields
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.16131418
   runonce: false
   script: '-'
   subtype: python3

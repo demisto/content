@@ -16,18 +16,19 @@ The connector's Connection step offers these methods for the ServiceNow integrat
 |---|---|---|
 | OAuth 2.0 Client Credentials Flow | ServiceNow v2, Fetch Issues, Event Collector, CMDB, IAM | The same connection the connector's other capabilities use. The platform obtains and renews the access token. The OAuth application's user needs the roles of every capability you enable. |
 | OAuth 2.0 JWT Bearer | ServiceNow v2, Fetch Issues, CMDB | Client ID, Client Secret, RSA private key, Key ID (kid), User (sub) and optional Issuer (iss). The integration signs the assertion and exchanges it at `/oauth_token.do`. |
-| Sign in with ServiceNow (OAuth 2.0 Authorization Code) | ServiceNow MCP | The platform runs the sign-in and renews the access token. |
+| Sign in with ServiceNow (OAuth 2.0 Authorization Code) | All six integrations; the only method for ServiceNow MCP | The platform runs the sign-in and renews the access token. Commands run with the permissions of the user who signed in, so Client Credentials is recommended for background work such as fetching. |
 
 Username and Password (Basic authentication) and the OAuth 2.0 password grant (`Use OAuth Login`
-and the `*-oauth-login` commands) are not offered by the connector. Use the Client Credentials or
-JWT Bearer method instead.
+and the `*-oauth-login` commands) are not offered by the connector. Use one of the
+methods above instead.
 
 ## Capabilities
 
 | Capability | Integrations |
 |---|---|
-| Automation and Remediation | ServiceNow v2 (ticket and record commands), CMDB, IAM, MCP |
-| Fetch Issues | ServiceNow Fetch Issues: fetching tickets as issues and mirroring them. Runs without Automation and Remediation. |
+| Automation, Remediation & MCP: API Commands, Scripts & Playbooks | ServiceNow v2 (ticket and record commands), CMDB, IAM |
+| Automation, Remediation & MCP: Model Context Protocol (MCP) | ServiceNow MCP |
+| Fetch Issues | ServiceNow Fetch Issues: fetching tickets as issues and mirroring them. Runs without Automation, Remediation & MCP. |
 | Log Collection | ServiceNow Event Collector |
 
 ## Moving from the legacy ServiceNow integrations

@@ -15,9 +15,9 @@ This integration connects securely with a ServiceNow Model Context Protocol (MCP
 ## Configuration
 
 1. In the ServiceNow connector, enter your **ServiceNow Instance URL** (e.g., `dev12345.service-now.com`).
-2. Select the **Automation and Remediation** capability.
+2. Select the **Automation, Remediation & MCP** capability and its **Model Context Protocol (MCP)** sub-capability.
 3. On the **Connection** step, choose **Sign in with ServiceNow**, enter the **Client ID** and **Client Secret** from the OAuth Inbound Integration, click **Connect** and sign in with a ServiceNow user.
-4. In the **Automation and Remediation** configuration, enter the **MCP Server Name** (use `sn_mcp_server_default` for the Quickstart Server).
+4. In the **Model Context Protocol (MCP)** configuration, enter the **MCP Server Name** (use `sn_mcp_server_default` for the Quickstart Server).
 5. Save the connector, then run `!servicenow-mcp-auth-test` from the Playground to verify connectivity.
 
 The platform runs the sign-in and renews the access token, so the `servicenow-mcp-generate-login-url` command and the **Redirect URL or Authorization Code** parameter are not needed.

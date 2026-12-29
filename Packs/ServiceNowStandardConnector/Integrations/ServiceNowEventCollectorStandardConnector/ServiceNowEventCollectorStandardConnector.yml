@@ -69,6 +69,22 @@ configuration:
   type: 8
   section: Connect
   advanced: true
+- display: Fetch events
+  name: isFetchEvents
+  type: 8
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+- defaultvalue: '1'
+  display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  required: false
+  section: Collect
+  advanced: true
+  hidden:
+  - xsoar
 description: This integration is configured automatically as part of the ServiceNow connector. Do not configure this integration directly. Set it up from the connector page instead.
 display: ServiceNow Event Collector (Standard Connector)
 name: ServiceNowEventCollectorStandardConnector
