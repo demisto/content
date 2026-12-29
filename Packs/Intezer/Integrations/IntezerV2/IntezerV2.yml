@@ -50,7 +50,7 @@ script:
       isArray: false
       required: false
       secret: false
-    description: Submit a new alert, including the raw alert information, to Intezer for processing.
+    description: Deprecated. No available replacement.
     outputs:
     - contextPath: Intezer.Alert.ID
       description: Intezer alert id.
@@ -58,7 +58,7 @@ script:
     - contextPath: Intezer.Alert.Status
       description: Status of the Alert.
       type: string
-    deprecated: false
+    deprecated: true
   - name: intezer-submit-suspected-phishing-email
     arguments:
     - description: The email file entry id to upload.
