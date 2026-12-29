@@ -26,10 +26,12 @@ Perform deep searches, look up threats online, and enrich your security solution
 
 ## Teamspace
 
-Select **Enabled** in **Enable Teamspace** to use the optional **Team ID** and **Customer ID** settings.
-Team ID and Customer ID are always visible and optional.
-Leave either ID empty to use the server default. When Teamspace is disabled (the default),
-the IDs are ignored even if values were previously saved.
+Teamspace allows SOC teams and MSSPs to manage multiple teams and customers, keep their data separate, and group related analyses into cases.
+ 
+Enable Teamspace to specify a **Team ID** and **Customer ID**.
+Both fields are optional. Leave them empty to use the default values.
+ 
+Teamspace is disabled by default. When disabled, both IDs are ignored, even if saved.
 
 ## Commands
 

@@ -1,4 +1,4 @@
-Threat Intelligence Feed provide data on the known indicators of compromise: malicious IPs, URLs, Domains
+Threat Intelligence Feed provide data on the known indicators of compromise: malicious IPs, URLs, Domains and file hashes.
 
 ## Generate your API key
 
@@ -22,10 +22,12 @@ Please contact your ANY.RUN account manager to get your API key.
 
 ## Teamspace
 
-Select **Enabled** in **Enable Teamspace** to use the optional **Team ID** and **Customer ID** settings.
-Team ID and Customer ID are always visible and optional.
-Leave either ID empty to use the server default. When Teamspace is disabled (the default),
-the IDs are ignored even if values were previously saved.
+Teamspace allows SOC teams and MSSPs to manage multiple teams and customers, keep their data separate, and group related analyses into cases.
+
+Enable Teamspace to specify a **Team ID** and **Customer ID**.
+Both fields are optional. Leave them empty to use the default values.
+
+Teamspace is disabled by default. When disabled, both IDs are ignored, even if saved.
 
 ## Commands
 
@@ -45,7 +47,7 @@ Receive ANY.RUN Indicators
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| collection | ANY.RUN indicator collection type. Supports: full, ip, url, domain. Possible values are: full, ip, url, domain. | Optional |
+| collection | ANY.RUN indicator collection type. Supports: full, ip, url, domain, file. Possible values are: full, ip, url, domain, file. | Optional |
 | match_type | Filter results based on the STIX object types. | Optional |
 | match_id | IOC identifier. | Optional |
 | match_revoked | Enable or disable receiving revoked feeds in report. Default is False. | Optional |

@@ -8,7 +8,7 @@ ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool fo
     * Windows
     * Ubuntu, Debian
     * Android
-2. Retrieve report details for a given analysis task ID in various formats:
+2. Retrieve report details for a given analysis ID in various formats:
     * JSON summary
     * Full HTML or Tier1 HTML
     * AI summary with execution flow or attack chain
@@ -42,56 +42,28 @@ Integration is officially supported from XSOAR 8.x
 | Password                                                                                                        | ANY.RUN API-KEY without prefix.                                                                                                                                 | True |
 | Base domain                                                                                                        | Base domain for the ANY.RUN connection. By default, the domain is any.run.                                                                                      | False |
 
-## Analysis queue
-
-All six file and URL commands accept `queue_enable`. It defaults to `false`, so a busy sandbox returns the original capacity error. The detonation playbooks set it to `true`. Queueing requires Cortex XSOAR 6.2 or later or Cortex XSIAM.
-
-When queueing is enabled, the integration submits once and checks the submission status. The response determines what to monitor.
-
-| Status | Result | Next command |
-| --- | --- | --- |
-| Started | The analysis ID and interactive link | `!anyrun-wait-for-analysis task_uuid="<TaskID>"` |
-| Queued | Queue ID, also available as SubmissionID | `!anyrun-wait-for-analysis queue_id="<QueueID>"` |
-| Pending | Submission ID, when the initial status could not be confirmed | `!anyrun-wait-for-analysis queue_id="<SubmissionID>"` |
-
-When an analysis starts, the detonation or queue step shows **Open interactive analysis** and **Analysis ID**. The first wait message and the completion result also show the ID and link. Playbooks and scripts read the same ID from `TaskID` and pass it as `task_uuid`. The link remains available in `SandboxURL`.
-
-The playbooks schedule the next normal check after 10 seconds. Each status check has a 10-second time limit. Transient read errors use a longer retry delay of up to 60 seconds. If a manual stop leaves an inconclusive monitor event, the integration checks for a finished JSON report with the same UUID before accepting a verdict.
-
-The 24-hour polling limit is independent of the sandbox runtime (`opt_timeout`). If monitoring stops, resume the wait with the last known ID and the same integration instance. Submitting the file or URL again creates another analysis.
-
-For concurrent runs in the same incident, invoke each playbook in a private sub-playbook context. The playbooks retain their original shared task and verdict output paths.
-
 ## Teamspace
 
-Select **Enabled** in **Enable Teamspace** to use the optional **Team ID** and **Customer ID** settings.
-Team ID and Customer ID are always visible and optional.
-Leave either ID empty to use the server default. When Teamspace is disabled (the default),
-the IDs are ignored even if values were previously saved.
+Teamspace allows SOC teams and MSSPs to manage multiple teams and customers, keep their data separate, and group related analyses into cases.
 
-With Teamspace enabled, the six detonation commands and their XSOAR/XDR playbooks accept
-`case_id` and `create_case`:
+Enable Teamspace to specify a **Team ID** and **Customer ID**.
+Both fields are optional. Leave them empty to use the server defaults.
+
+File and URL detonation commands and playbooks also support `case_id` and `create_case`.
 
 | Case ID | Create Case | Behavior |
 | --- | --- | --- |
-| Provided | Either | Submit to the existing case. |
-| Empty | true | Create a new case for each analysis submission. |
-| Empty | false (default) | Submit outside a case. |
+| Provided | Either | Add the analysis to an existing case. |
+| Empty | true | Create a new case for each analysis. |
+| Empty | false (default) | Run the analysis outside a case. |
 
-When Teamspace is disabled, both case inputs are ignored. Empty or whitespace-only Case IDs
-are treated as absent. Case selection applies only to analysis submission.
-
-## User tags
-
-Use `user_tags` to label new file and URL analyses. Tags do not require Teamspace.
-Enter tags as a comma-separated string in a detonation command or in the playbook's Options section.
-For example, `!anyrun-detonate-url-windows obj_url="https://example.com" user_tags="phishing,triage-1"` adds two tags to the analysis.
+Teamspace is disabled by default. When disabled, all Teamspace and case settings are ignored.
 
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
-A detonation returns the interactive link and task ID immediately if the task has started. Otherwise, it returns the submission status and ID.
+A detonation returns the interactive link and analysis ID immediately if the analysis has started. Otherwise, it returns the submission status and ID.
 
 ### anyrun-detonate-file-windows
 
@@ -441,11 +413,7 @@ There is no context output for this command.
 ### anyrun-get-analysis-report
 
 ***
-Retrieves an analysis report, AI summary, or indicators for an ANY.RUN task.
-
-The `ai` format displays the executive summary first, followed by the execution flow. If the execution flow is missing or empty, it displays the attack chain instead. The original text is available in context. The `tier1-html` format attaches the Tier1 report as `anyrun_tier1_report_<task_uuid>.html`.
-
-For malicious or suspicious verdicts, the detonation playbooks request the AI summary, Tier1 HTML, and full HTML in that order. They request full HTML even if Tier1 fails. Each of these steps has a 60-second timeout. IOC processing continues even if all three requests fail.
+Retrieves an analysis report, AI summary, or indicators for an ANY.RUN analysis.
 
 #### Base Command
 
@@ -778,7 +746,7 @@ The bundled playbooks write the task ID, analysis link, and completion result to
 ### anyrun-get-analysis-verdict
 
 ***
-Standalone calls wait for the final status event and reconnect up to twice if the stream ends early. The bundled playbooks pass the final verdict from the wait step and verify that it belongs to the requested task. This avoids opening a second monitor connection. A finished report for the same UUID can confirm an inconclusive manual stop. A completed task with a missing verdict or mismatched task UUID returns an error.
+Returns a threat level text. Possible values: No threats detected, Suspicious activity, Malicious activity.
 
 #### Base Command
 
