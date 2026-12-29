@@ -1,0 +1,64 @@
+{
+    "powerdns_powerdns_raw": {
+        "ede": {
+            "type": "int",
+            "is_array": false
+        },
+        "from_port": {
+            "type": "int",
+            "is_array": false
+        },
+        "id": {
+            "type": "int",
+            "is_array": false
+        },
+        "in_bytes": {
+            "type": "int",
+            "is_array": false
+        },
+        "initial_request_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "message_id": {
+            "type": "string",
+            "is_array": false
+        },
+        "meta": {
+            "type": "string",
+            "is_array": false
+        },
+        "question": {
+            "type": "string",
+            "is_array": false
+        },
+        "response": {
+            "type": "string",
+            "is_array": false
+        },
+        "server_identity": {
+            "type": "string",
+            "is_array": false
+        },
+        "to": {
+            "type": "string",
+            "is_array": false
+        },
+        "to_port": {
+            "type": "int",
+            "is_array": false
+        },
+        "type": {
+            "type": "int",
+            "is_array": false
+        },
+        "from": {
+            "type": "string",
+            "is_array": false
+        },
+        "ede_text": {
+            "type": "string",
+            "is_array": false
+        }
+    }
+}

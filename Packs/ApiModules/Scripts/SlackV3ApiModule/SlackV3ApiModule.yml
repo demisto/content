@@ -13,7 +13,7 @@ system: true
 scripttarget: 0
 dependson: {}
 timeout: 0s
-dockerimage: demisto/slackv3:1.0.0.13712671
+dockerimage: demisto/slackv3:1.0.0.14788468
 fromversion: 6.10.0
 tests:
 - No tests

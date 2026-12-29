@@ -212,7 +212,7 @@ class SlackAssistantHandler(AssistantMessagingHandler):
         """
         body: dict = {"channel": channel_id, "ts": message_ts}
         response = send_slack_request_sync(CLIENT, "chat.delete", body=body)
-        return response.get("ok", False), dict(response)
+        return response.get("ok", False), response.data  # type: ignore[return-value]
 
     async def get_user_info(self, user_id: str) -> dict:
         """

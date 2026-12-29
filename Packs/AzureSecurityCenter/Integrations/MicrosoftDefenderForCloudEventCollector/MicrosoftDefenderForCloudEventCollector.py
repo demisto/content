@@ -291,6 +291,21 @@ def handle_last_run(first_fetch_time: str) -> dict:
     }
 
 
+def validate_auth_params(enc_key: str | None, certificate_thumbprint: str | None, private_key: str | None) -> None:
+    """
+    Validates that either a Client Secret, or both a Certificate Thumbprint and a Private Key, were provided.
+
+    Raises:
+        DemistoException: if no complete authentication method was configured.
+    """
+    if not enc_key and not (certificate_thumbprint and private_key):
+        raise DemistoException(
+            "Client Secret, or both Certificate Thumbprint and Private Key, must be provided. "
+            "For further information see "
+            "https://xsoar.pan.dev/docs/reference/articles/microsoft-integrations---authentication"
+        )
+
+
 def main() -> None:  # pragma: no cover
     """
     main function, parses params and runs command functions
@@ -301,21 +316,15 @@ def main() -> None:  # pragma: no cover
     server = params.get("server_url", "").rstrip("/") + "/"
     tenant = params.get("tenant_id", {}).get("password")
     client_id = params.get("client_id", {}).get("password")
-    enc_key = params.get("enc_key", {}).get("password")
+    # Client Secret and Certificate Thumbprint are optional in the configuration, so they may be missing or null.
+    enc_key = (params.get("enc_key") or {}).get("password")
     use_ssl = not params.get("unsecure", False)
     proxy = params.get("proxy", False)
     subscription_id = params.get("sub_id", {}).get("password")
     ok_codes = (200, 201, 202, 204)
-    certificate_thumbprint = params.get("certificate_thumbprint", {}).get("password")
+    certificate_thumbprint = (params.get("certificate_thumbprint") or {}).get("password")
     private_key = params.get("private_key")
     first_fetch_time = params.get("first_fetch", "3 days")
-
-    if not enc_key and not (certificate_thumbprint and private_key):
-        raise DemistoException(
-            "Key or Certificate Thumbprint and Private Key must be provided."
-            "For further information see "
-            "https://xsoar.pan.dev/docs/reference/articles/microsoft-integrations---authentication"
-        )
 
     first_fetch_time: datetime = arg_to_datetime(  # type: ignore
         arg=first_fetch_time,
@@ -327,6 +336,8 @@ def main() -> None:  # pragma: no cover
 
     demisto.debug(f"{LOG_PREFIX} Command being called is {command}")
     try:
+        validate_auth_params(enc_key, certificate_thumbprint, private_key)
+
         client = MsClient(
             tenant_id=tenant,
             auth_id=client_id,

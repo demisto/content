@@ -62,6 +62,7 @@ The following table provides a brief description of each role.
 * For API rate limits, refer [here](https://automation.trendmicro.com/xdr/Guides/API-Request-Limits)
 * Observed Attack Techniques Logs and Search Detection Logs are fetched from the newest to the oldest as its the logs are returned in descending order from the api.
 * For Observed Attack Techniques Logs and Search Detection Logs it is possible that the limit will be exceeded due to api limitations.
+* A single Search Detections query cannot be paged past 100,000 records. The next page returns *Error in API call [400] - Bad Request (6000408)*.
 
 ### Reliability and fetch behavior
 
@@ -69,6 +70,7 @@ The following table provides a brief description of each role.
 * **Page size handling:** the *maximum number of events per fetch* is mapped to the closest valid page size accepted by the API. For Observed Attack Techniques logs the accepted values are *50*, *100* and *200*; for Search Detections logs they are *50*, *100*, *500*, *1000* and *5000*. When the fetch-timeout backoff reduces the limit, the resulting value is clamped to a valid page size.
 * **Per-log-type checkpoints:** each log type is sent to Cortex XSIAM and checkpointed as soon as it is fetched, instead of accumulating all types and sending them at the end. If one log type fails, the others keep their progress and the failed type resumes from its last saved checkpoint on the next run.
 * **Fetch-timeout backoff:** if a fetch round reaches the execution timeout, the next round halves the page size and is scheduled *30* seconds later, so the collector catches up on a large backlog instead of re-scanning overlapping time windows.
+* **Search Detections time windows:** each Search Detections query covers a bounded time window (60 minutes at first) so it stays below the 100,000 records limit. When a window is fully fetched, the next window is sized from the number of records in the previous one, between 1 minute and 24 hours, and grows to at most twice the previous window. If a query still reaches the limit, the collector drops its pagination link and starts again from the last checkpoint with a window half the size. Events already fetched from the dropped query can be fetched again, so a few duplicates are possible in that case. If the window is already 1 minute and still holds more than 100,000 records, the collector logs an error and skips the unfetched part of that minute.
 * **User-Agent header:** all API requests include a *User-Agent* header identifying the integration (for example *TMV1CortexXSOAREventCollector/4.6.0*), so traffic from this collector can be traced in TrendAI Vision One™.
 
 ## Commands

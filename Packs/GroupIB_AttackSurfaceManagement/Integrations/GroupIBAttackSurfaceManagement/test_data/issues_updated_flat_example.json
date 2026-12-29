@@ -1,0 +1,155 @@
+{
+    "companyName": "Company A",
+    "count": "3 of 3",
+    "items": [
+        {
+            "id": "issue-id-1",
+            "companyName": "Company A",
+            "companyWebsite": "example.com",
+            "companyId": "company-id-1",
+            "status": "Detected",
+            "body": {
+                "category": "Network Security",
+                "type": "Insecure Network Headers",
+                "status": "Medium severity",
+                "reason": "Found HTTP response header: Server. This information can be used by hackers to try to exploit any vulnerabilities.",
+                "asset": "203.0.113.10",
+                "assetId": "asset-id-1",
+                "assetDiscovered": "auto",
+                "assetStatus": "confirmed",
+                "descriptions": "Headers Excessive Information was detected in service response. HTTP response headers can restrict modern browsers from running into easily preventable vulnerabilities.",
+                "alertMitreInfo": {
+                    "T1046": "Network Service Scanning",
+                    "T1595": "Active Scanning",
+                    "T1592": "Gather Victim Host Information"
+                },
+                "firstSeen": "2022-04-19T00:00:00+00:00",
+                "lastSeen": "2025-04-16T00:00:00+00:00",
+                "path": [
+                    {
+                        "name": "example.com",
+                        "type": "Domain",
+                        "degree": 19
+                    },
+                    {
+                        "name": "203.0.113.10",
+                        "type": "IP",
+                        "degree": 12
+                    }
+                ],
+                "context": "HTTP response headers can restrict modern browsers from running into easily preventable vulnerabilities. A browser can elect to refuse connection when the header is too long or contains too much information. "
+            },
+            "additionInfo": {
+                "Port": [
+                    80,
+                    443
+                ]
+            },
+            "firstSeen": "2023-12-05T23:38:32+00:00",
+            "lastSeen": "2025-04-16T04:13:30+00:00"
+        },
+        {
+            "id": "issue-id-3",
+            "companyName": "Company A",
+            "companyWebsite": "example.com",
+            "companyId": "company-id-1",
+            "status": "Detected",
+            "body": {
+                "category": "Leaked Credentials",
+                "type": "Credentials from phishing or malware attack",
+                "status": "Medium severity",
+                "reason": "Found 2 leaked credentials for domain example.com from phishing or malware attack!",
+                "asset": "example.com",
+                "assetId": "asset-id-3",
+                "assetDiscovered": "manual",
+                "assetStatus": "confirmed",
+                "descriptions": "Domain credentials stolen by hackers",
+                "alertMitreInfo": {
+                    "T1078": "Valid Accounts",
+                    "T1110": "Brute Force"
+                },
+                "firstSeen": "2025-04-15T22:10:48+00:00",
+                "lastSeen": "2025-04-15T22:10:48+00:00",
+                "path": [
+                    {
+                        "name": "example.com",
+                        "type": "Domain"
+                    }
+                ],
+                "context": "Credentials for the domain were published in a leak database.",
+                "leakType": "Stealer logs cloud, Combolist",
+                "leakName": "Combolist",
+                "leaksCount": 2,
+                "massiveLeaksCount": 1,
+                "leaks": [
+                    {
+                        "domain": "smtp.example.net",
+                        "leak_name": "Combolist",
+                        "login": "user1@example.com",
+                        "password": "********",
+                        "date": "2025-04-15T22:10:48+00:00"
+                    },
+                    {
+                        "domain": "portal.example.com",
+                        "leak_name": "Combolist",
+                        "login": "user2",
+                        "password": "a******5",
+                        "date": "2025-04-15T22:10:48+00:00"
+                    }
+                ]
+            },
+            "additionInfo": {},
+            "firstSeen": "2025-04-16T02:30:11+00:00",
+            "lastSeen": "2025-04-16T02:30:11+00:00"
+        },
+        {
+            "id": "issue-id-2",
+            "companyName": "Company A",
+            "companyWebsite": "example.com",
+            "companyId": "company-id-1",
+            "status": "Solved",
+            "body": {
+                "category": "Network Security",
+                "type": "Insecure Network Headers",
+                "status": "Low severity",
+                "reason": "There is missing header: Referrer-Policy. The Referrer-Policy HTTP header controls how much referrer information (sent via the Referer header) should be included with requests.",
+                "asset": "203.0.113.25",
+                "assetId": "asset-id-2",
+                "assetDiscovered": "auto",
+                "assetStatus": "confirmed",
+                "descriptions": "Headers Excessive Information was detected in service response. HTTP response headers can restrict modern browsers from running into easily preventable vulnerabilities.",
+                "alertMitreInfo": {
+                    "T1046": "Network Service Scanning",
+                    "T1595": "Active Scanning",
+                    "T1592": "Gather Victim Host Information"
+                },
+                "firstSeen": "2023-10-02T00:00:00+00:00",
+                "lastSeen": "2024-10-08T00:00:00+00:00",
+                "path": [
+                    {
+                        "name": "example.com",
+                        "type": "Domain"
+                    },
+                    {
+                        "name": "mail.example.com",
+                        "type": "Domain"
+                    },
+                    {
+                        "name": "203.0.113.25",
+                        "type": "IP"
+                    }
+                ],
+                "context": "HTTP response headers can restrict modern browsers from running into easily preventable vulnerabilities. A browser can elect to refuse connection when the header is too long or contains too much information. "
+            },
+            "additionInfo": {
+                "Port": [
+                    443,
+                    80
+                ]
+            },
+            "firstSeen": "2023-12-06T01:29:40+00:00",
+            "lastSeen": "2024-10-08T05:25:53+00:00"
+        }
+    ],
+    "seqUpdate": 1728365153000000
+}

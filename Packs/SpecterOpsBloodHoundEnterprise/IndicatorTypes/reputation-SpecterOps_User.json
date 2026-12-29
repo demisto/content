@@ -1,0 +1,19 @@
+{
+    "id": "SpecterOps User",
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "regex": "",
+    "details": "SpecterOps User",
+    "system": false,
+    "locked": false,
+    "disabled": false,
+    "file": false,
+    "updateAfter": 0,
+    "mergeContext": false,
+    "expiration": 0,
+    "layout": "SpecterOpsBloodHoundEnterprise Indicator",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
+}

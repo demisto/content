@@ -459,20 +459,19 @@ def test_validate_project(project, expected_valid, expected_value):
         assert result.value == expected_value
 
 
-@pytest.mark.parametrize(
-    "incident_type,expected_valid,expected_value",
-    [
-        (WIZ_DEFEND_INCIDENT_TYPE, True, WIZ_DEFEND_INCIDENT_TYPE),
-        ("Other Type", False, None),
-        (None, False, None),
-    ],
-)
-def test_validate_incident_type(incident_type, expected_valid, expected_value):
-    """Test validate_incident_type with various inputs"""
-    result = validate_incident_type(incident_type)
-    assert result.is_valid == expected_valid
-    if expected_valid:
-        assert result.value == expected_value
+@pytest.mark.parametrize("incident_type", ["WizDefend Detection", "Custom Detection", None])
+def test_check_advanced_params_accepts_any_incident_type(incident_type):
+    params = {
+        "isFetch": True,
+        "first_fetch": "2 days",
+        "incidentFetchInterval": 10,
+        "incidentType": incident_type,
+        "max_fetch": "100",
+    }
+
+    are_valid, error_message = check_advanced_params(params)
+    assert are_valid is True
+    assert error_message == ""
 
 
 @pytest.mark.parametrize(
@@ -1752,7 +1751,6 @@ def test_check_advanced_params_max_fetch(mocker, is_fetch, max_fetch, validation
 
     mocker.patch("Packs.Wiz.Integrations.WizDefend.WizDefend.validate_first_fetch", return_value=validation_response_success)
     mocker.patch("Packs.Wiz.Integrations.WizDefend.WizDefend.validate_fetch_interval", return_value=validation_response_success)
-    mocker.patch("Packs.Wiz.Integrations.WizDefend.WizDefend.validate_incident_type", return_value=validation_response_success)
 
     # For failing cases, don't mock validate_max_fetch - let it run with real validation
     # This way we test against the actual error messages
@@ -1788,7 +1786,6 @@ def test_check_advanced_params(mocker):
 
     mocker.patch("WizDefend.validate_first_fetch", return_value=validation_response_success)
     mocker.patch("WizDefend.validate_fetch_interval", return_value=validation_response_success)
-    mocker.patch("WizDefend.validate_incident_type", return_value=validation_response_success)
 
     # Test with valid params
     params = {"isFetch": True, "first_fetch": "2 days", "incidentFetchInterval": 10, "incidentType": "WizDefend Detection"}
@@ -2934,42 +2931,23 @@ def test_reopen_threat(mock_return_results, reopen_note, get_entries_effect, exp
 
 @patch("Packs.Wiz.Integrations.WizDefend.WizDefend.return_results")
 @patch("Packs.Wiz.Integrations.WizDefend.WizDefend.get_entries", return_value=({"id": "threat-123"}, None))
-def test_reject_or_resolve_issue_posts_comment_after_update(mock_get_entries, mock_return_results):
+def test_reject_or_resolve_issue_sends_resolution_note(mock_get_entries, mock_return_results):
     issue_id = str(uuid.uuid4())
-    reject_or_resolve_issue(issue_id, "ISSUE_FIXED", "Fixed the issue", WizStatus.RESOLVED)
+    reject_or_resolve_issue(issue_id, "ISSUE_FIXED", "x" * (MAX_NOTE_LENGTH + 1), WizStatus.RESOLVED)
 
-    assert mock_get_entries.call_count == 2
-
-    update_query, update_variables, update_type = mock_get_entries.call_args_list[0][0]
-    assert update_query == UPDATE_ISSUE_QUERY
-    assert update_type == WizApiResponse.UPDATE_ISSUE
-    assert update_variables[WizApiVariables.ISSUE_ID] == issue_id
-    assert update_variables[WizApiVariables.PATCH] == {
-        WizApiVariables.STATUS: WizStatus.RESOLVED,
-        WizApiVariables.RESOLUTION_REASON: "ISSUE_FIXED",
-    }
-
-    comment_query, comment_variables, comment_type = mock_get_entries.call_args_list[1][0]
-    assert comment_query == CREATE_COMMENT_QUERY
-    assert comment_type == WizApiResponse.CREATE_COMMENT
-    assert comment_variables == {"input": {"subjectId": issue_id, "subjectType": "ISSUE", "body": "Fixed the issue"}}
-
-    mock_return_results.assert_called_once()
-
-
-@patch("Packs.Wiz.Integrations.WizDefend.WizDefend.return_results")
-@patch(
-    "Packs.Wiz.Integrations.WizDefend.WizDefend.get_entries",
-    side_effect=[({"id": "threat-123"}, None), Exception("access denied: [write:all write:comments]")],
-)
-def test_reject_or_resolve_issue_warns_when_note_fails(mock_get_entries, mock_return_results):
-    reject_or_resolve_issue(str(uuid.uuid4()), "ISSUE_FIXED", "Fixed the issue", WizStatus.RESOLVED)
-
-    assert mock_get_entries.call_args_list[1][1] == {"raise_errors": True}
-    outputs = mock_return_results.call_args[0][0].outputs
-    assert outputs.startswith("Successfully modified the threat status to RESOLVED.")
-    assert "Warning: the note could not be added" in outputs
-    assert "write:comments" in outputs
+    mock_get_entries.assert_called_once_with(
+        UPDATE_ISSUE_QUERY,
+        {
+            WizApiVariables.ISSUE_ID: issue_id,
+            WizApiVariables.PATCH: {
+                WizApiVariables.STATUS: WizStatus.RESOLVED,
+                WizApiVariables.RESOLUTION_REASON: "ISSUE_FIXED",
+                WizApiVariables.RESOLUTION_NOTE: "x" * (MAX_NOTE_LENGTH - 15) + "... [truncated]",
+            },
+        },
+        WizApiResponse.UPDATE_ISSUE,
+    )
+    assert mock_return_results.call_args[0][0].outputs == "Successfully modified the threat status to RESOLVED."
 
 
 @patch.object(demisto, "error")

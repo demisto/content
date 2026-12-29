@@ -6186,6 +6186,29 @@ def test_send_agent_response_adds_user_mention_for_model_type(mocker):
     assert call_args["user_id"] == "U123"
 
 
+def test_slack_assistant_handler_delete_message_returns_response_data(mocker):
+    """
+    Given:
+        A real SlackResponse returned by chat.delete.
+    When:
+        Deleting a message through SlackAssistantHandler.
+    Then:
+        Returns the success flag and the response data without raising.
+    """
+    import SlackV3ApiModule as SlackV3
+
+    response_data = {"ok": True, "channel": "C123", "ts": "1234567890.123456"}
+    slack_response = SlackResponse(
+        client=None, http_verb="POST", api_url="", req_args={}, data=response_data, headers={}, status_code=200
+    )
+    mocker.patch.object(SlackV3, "send_slack_request_sync", return_value=slack_response)
+
+    success, response = SlackV3.slack_assistant_handler.delete_message("C123", "1234567890.123456")
+
+    assert success is True
+    assert response == response_data
+
+
 def test_create_script_notice_ui():
     """
     Given:

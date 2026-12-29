@@ -1,0 +1,36 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmscore",
+    "closeForm": true,
+    "content": true,
+    "description": "Score of the record: the score ASM gives the finding on a vulnerability issue, or the Group-IB attribution score of an asset (how confidently ASM ties it to the company).",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmscore",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Score",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset"
+    ],
+    "threshold": 72,
+    "type": "number",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

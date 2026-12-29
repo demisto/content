@@ -179,7 +179,7 @@ script:
       - 'Modified Time'
     description: Gets indicators from the feed. This command is mainly used for testing and debugging purposes.
     name: threatstream-feed-get-indicators
-  dockerimage: demisto/py3-tools:1.0.0.13712671
+  dockerimage: demisto/py3-tools:1.0.0.14648826
   runonce: false
   feed: true
   script: '-'

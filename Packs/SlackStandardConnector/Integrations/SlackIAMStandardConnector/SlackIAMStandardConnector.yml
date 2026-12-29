@@ -373,7 +373,7 @@ script:
     name: slack-user-session-reset
     compliantpolicies:
     - User Soft Remediation
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   runonce: false
   script: '-'
   subtype: python3

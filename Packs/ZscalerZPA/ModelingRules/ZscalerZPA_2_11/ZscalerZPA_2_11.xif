@@ -2,7 +2,8 @@
 filter
     cat in ("ZPA User Status", "ZPA User Activity")
 | alter
-    proto_int = to_integer(proto)
+    proto_int = to_integer(proto),
+    check_source_location_country = coalesce(if(ClientCountryCode != "", ClientCountryCode), if(CountryCode != "", CountryCode))
 | alter
     xdm.network.rule = policy,
     xdm.source.port = to_integer(0),
@@ -18,7 +19,7 @@ filter
     xdm.event.outcome_reason = InternalReason,
     xdm.event.outcome = ConnectionStatus,
     xdm.network.tls.cipher = to_string(DoubleEncryption),
-    xdm.source.location.country = ClientCountryCode,
+    xdm.source.location.country = check_source_location_country,
     xdm.source.host.hostname = identHostName,
     xdm.source.agent.identifier = ConnectionID,
     xdm.event.type = cat,
