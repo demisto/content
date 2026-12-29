@@ -113,3 +113,6 @@ tests:
 - No tests
 supportedModules:
 - xsiam
+- data_security
+- cloud_runtime_security
+- identity_threat
