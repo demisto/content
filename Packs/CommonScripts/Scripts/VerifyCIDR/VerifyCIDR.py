@@ -7,8 +7,12 @@ from CommonServerPython import *
 
 
 def is_valid_cidr(cidr: str) -> bool:
+    """
+    Checks whether the input is a valid CIDR.
+    Host bits are allowed (e.g. 10.0.0.1/15), since such values are still CIDR notation.
+    """
     try:
-        ipaddress.ip_network(cidr)
+        ipaddress.ip_network(cidr, strict=False)
         return True
     except ValueError:
         return False
