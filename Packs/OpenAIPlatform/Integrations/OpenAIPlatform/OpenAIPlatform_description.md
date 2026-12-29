@@ -2,7 +2,7 @@
 
 This integration is configured automatically by the **OpenAI** standard connector (service **OpenAI API Platform**, capability **Automation and Remediation**). Set it up from the connector page.
 
-This integration offers **Automation and Remediation** only (GPT commands). It uses one credential, the OpenAI API Key. Required role: a project member. A project-scoped key (or a service account key) is recommended. OpenAI Audit log collection (**Log Collection**, Admin API Key) runs in the separate **OpenAI API Platform Event Collector (Standard Connector)** integration.
+This integration offers **Automation and Remediation** only (GPT commands). It uses one credential, the OpenAI API Key. Required role: a project member. A project-scoped key (or a service account key) is recommended. OpenAI Audit log collection (**Log Collection**, Admin API Key) runs in the separate **OpenAI API Platform Event Collector** integration.
 
 ### Automation and Remediation - OpenAI API Key
 

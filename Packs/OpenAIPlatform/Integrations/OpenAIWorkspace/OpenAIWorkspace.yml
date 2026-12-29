@@ -1,5 +1,5 @@
-name: OpenAIWorkspaceStandardConnector
-display: ChatGPT Workspace (Standard Connector)
+name: OpenAIWorkspace
+display: ChatGPT Workspace
 category: Messaging and Conferencing
 provider: OpenAI
 supportlevelheader: xsoar
@@ -8,7 +8,7 @@ sectionorder:
 - Collect
 description: Collect ChatGPT Compliance logs from a ChatGPT workspace. This integration is configured automatically as part of the OpenAI Standard Connector. Do not configure it directly - set it up from the connector page instead.
 commonfields:
-  id: OpenAIWorkspaceStandardConnector
+  id: OpenAIWorkspace
   version: -1
 configuration:
 - display: ChatGPT Server URL

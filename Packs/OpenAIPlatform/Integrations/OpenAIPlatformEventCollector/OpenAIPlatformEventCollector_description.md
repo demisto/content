@@ -2,7 +2,7 @@
 
 This integration is configured automatically by the **OpenAI** standard connector (service **OpenAI API Platform**, capability **Log Collection**). Set it up from the connector page.
 
-This integration offers **Log Collection** only (OpenAI Audit logs). It uses one credential, the Admin API Key. The GPT commands run in the **OpenAI API Platform (Standard Connector)** integration, which uses the OpenAI API Key.
+This integration offers **Log Collection** only (OpenAI Audit logs). It uses one credential, the Admin API Key. The GPT commands run in the **OpenAI API Platform** integration, which uses the OpenAI API Key.
 
 ### Log Collection - Admin API Key (OpenAI Audit logs)
 

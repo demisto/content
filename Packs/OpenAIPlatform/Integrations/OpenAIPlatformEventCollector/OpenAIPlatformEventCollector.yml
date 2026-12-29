@@ -1,5 +1,5 @@
-name: OpenAIPlatformEventCollectorStandardConnector
-display: OpenAI API Platform Event Collector (Standard Connector)
+name: OpenAIPlatformEventCollector
+display: OpenAI API Platform Event Collector
 category: Messaging and Conferencing
 provider: OpenAI
 supportlevelheader: xsoar
@@ -8,7 +8,7 @@ sectionorder:
 - Collect
 description: Collect OpenAI Audit logs from the OpenAI API Platform. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
 commonfields:
-  id: OpenAIPlatformEventCollectorStandardConnector
+  id: OpenAIPlatformEventCollector
   version: -1
 configuration:
 - display: Server URL

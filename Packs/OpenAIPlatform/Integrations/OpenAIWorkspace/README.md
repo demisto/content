@@ -1,6 +1,6 @@
 Collect ChatGPT Compliance logs from a ChatGPT workspace. This integration is configured automatically as part of the OpenAI Standard Connector. Do not configure it directly - set it up from the connector page instead.
 
-## Configure ChatGPT Workspace (Standard Connector) in Cortex
+## Configure ChatGPT Workspace in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |

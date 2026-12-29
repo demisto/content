@@ -1,13 +1,13 @@
-name: OpenAIPlatformStandardConnector
-display: OpenAI API Platform (Standard Connector)
+name: OpenAIPlatform
+display: OpenAI API Platform
 category: Messaging and Conferencing
 provider: OpenAI
 supportlevelheader: xsoar
 sectionorder:
 - Connect
-description: Use the OpenAI API Platform (Standard Connector) integration to work with OpenAI GPT models in security investigations. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
+description: Use the OpenAI API Platform integration to work with OpenAI GPT models in security investigations. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
 commonfields:
-  id: OpenAIPlatformStandardConnector
+  id: OpenAIPlatform
   version: -1
 configuration:
 - display: Server URL

@@ -1,6 +1,6 @@
 Collect OpenAI Audit logs from the OpenAI API Platform. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
 
-## Configure OpenAI API Platform Event Collector (Standard Connector) in Cortex
+## Configure OpenAI API Platform Event Collector in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |

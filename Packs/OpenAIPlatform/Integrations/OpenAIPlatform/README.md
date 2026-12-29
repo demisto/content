@@ -1,6 +1,6 @@
-Use the OpenAI API Platform (Standard Connector) integration to work with OpenAI GPT models in security investigations. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
+Use the OpenAI API Platform integration to work with OpenAI GPT models in security investigations. The OpenAI Standard Connector configures this integration automatically. Do not configure it directly. Set it up from the connector page instead.
 
-## Configure OpenAI API Platform (Standard Connector) in Cortex
+## Configure OpenAI API Platform in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
