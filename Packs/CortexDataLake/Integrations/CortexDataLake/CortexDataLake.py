@@ -185,7 +185,6 @@ class Client(BaseClient):
         super().__init__(base_url=token_retrieval_url, headers=headers, verify=use_ssl, proxy=proxy)
         self.refresh_token = refresh_token
         self.enc_key = enc_key
-        self.use_ssl = use_ssl
         self.use_fr_token_headers = bool(FEDRAMP_HOSTNAME_SUFFIX in token_retrieval_url)
         self.registration_id = registration_id
         self.client_secret = client_secret
@@ -352,26 +351,23 @@ class Client(BaseClient):
         return mapped_url
 
     def _is_url_reachable(self, url: str, access_token: str) -> bool:
-        """Probes the URL with an authenticated query, treating only a non-error HTTP status as reachable.
+        """Probes the URL with an authenticated query, treating only a successful response as reachable.
 
         Starts a query job (create_query_job) against the given candidate URL. A decommissioned host answers the
-        query endpoint with an error status while a live host answers < 400, so status_code is the signal.
-        Any error status or transport failure is treated as not reachable.
+        query endpoint with an error status, while a live host creates the job and returns a JSON body.
+        An error status, a non-JSON body or a transport failure is treated as not reachable.
 
         Args:
             url: The URL to probe.
             access_token: The access token used to authenticate the probe request.
 
         Returns:
-            True if the host responded with status_code < 400, otherwise False.
+            True if the query job was created successfully, otherwise False.
         """
         try:
-            response = self.create_query_job(query=build_connectivity_test_query(), url=url, access_token=access_token)
-            if response.ok:
-                demisto.debug(f"CDL - URL reachable: {url} ({response.status_code=})")
-                return True
-            demisto.info(f"CDL - URL not reachable: {url} responded with error {response.status_code=}.")
-            return False
+            self.create_query_job(query=build_connectivity_test_query(), url=url, access_token=access_token)
+            demisto.debug(f"CDL - URL reachable: {url}")
+            return True
         except Exception as e:
             demisto.info(f"CDL - URL not reachable: {url}. Error: {e}")
             demisto.debug(f"CDL - URL reachability probe traceback for {url}:\n{traceback.format_exc()}")
@@ -519,11 +515,13 @@ class Client(BaseClient):
         """
         sls_query = self.add_instance_id_to_query(query)
         demisto.debug(f"Query being executed in SLS: {sls_query}")
-        response = self.create_query_job(query=sls_query)
-        query_result = self._parse_sls_response(response)
+        query_result = self.create_query_job(query=sls_query)
+        job_id = query_result.get("jobId")
+        if not job_id:
+            raise DemistoException("Strata Logging Service did not return a job ID for the query.")
         page_number_int = arg_to_number(page_number)
         raw_results = self._get_job_result_pages(
-            job_id=query_result["jobId"],
+            job_id=job_id,
             page_number=page_number_int,
             page_size=(arg_to_number(page_size) or 50) if page_number_int is not None else None,
         )
@@ -552,50 +550,52 @@ class Client(BaseClient):
             "Content-Type": "application/json",
         }
 
-    def create_query_job(self, query: str, url: Optional[str] = None, access_token: Optional[str] = None) -> requests.Response:
+    def create_query_job(self, query: str, url: Optional[str] = None, access_token: Optional[str] = None) -> dict:
         """Starts an asynchronous query job in SLS (POST /query/v2/jobs).
 
         The response body holds the new job's "jobId"; the results are fetched separately.
-        Every HTTP status is returned to the caller (no exception on 4xx/5xx), so the caller decides what an error is.
 
         Args:
             query: The CSQL query to run, already containing the instance id.
             url: The SLS API base URL. Defaults to self.api_url.
             access_token: The token to authenticate with. Defaults to self.access_token.
 
+        Raises:
+            DemistoException: When the request fails, see _sls_http_request.
+
         Returns:
-            The raw HTTP response.
+            The JSON body of the response.
         """
         return self._sls_http_request(
             method="POST",
-            full_url=f"{url or self.api_url}{'/query/v2/jobs'}",
+            full_url=f"{url or self.api_url}/query/v2/jobs",
             access_token=access_token,
             json_data={"params": {"query": query, "language": "csql"}},
         )
 
-    def get_job_results(self, job_id: str, params: dict[str, Any]) -> requests.Response:
+    def get_job_results(self, job_id: str, params: dict[str, Any]) -> dict:
         """Fetches one page of a query job's results (GET /query/v2/jobResults/<job_id>).
 
         Sends a single request. Polling until the job is done, and paging, are the caller's responsibility.
-        Every HTTP status is returned to the caller (no exception on 4xx/5xx), so the caller decides what an error is.
 
         Args:
             job_id: The ID of the query job, as returned by create_query_job.
             params: URL query parameters, e.g. maxWait, pageNumber, pageSize, pageCursor, resultFormat.
 
+        Raises:
+            DemistoException: When the request fails, see _sls_http_request.
+
         Returns:
-            The raw HTTP response.
+            The JSON body of the response.
         """
         return self._sls_http_request(
             method="GET",
-            full_url=f"{self.api_url}{'/query/v2/jobResults'}/{job_id}",
+            full_url=f"{self.api_url}/query/v2/jobResults/{job_id}",
             params=params,
         )
 
-    def _sls_http_request(
-        self, method: str, full_url: str, access_token: Optional[str] = None, **kwargs: Any
-    ) -> requests.Response:
-        """Sends one request to the SLS Query API and returns the raw response for every HTTP status.
+    def _sls_http_request(self, method: str, full_url: str, access_token: Optional[str] = None, **kwargs: Any) -> dict:
+        """Sends one request to the SLS Query API and returns the JSON body of a successful response.
 
         Args:
             method: The HTTP method.
@@ -604,13 +604,14 @@ class Client(BaseClient):
             **kwargs: Passed through to _http_request (e.g. json_data, params).
 
         Raises:
-            DemistoException: With SLS_CONNECTIVITY_ERROR_MESSAGE on a transport failure (connection, timeout, TLS, proxy).
+            DemistoException: With SLS_CONNECTIVITY_ERROR_MESSAGE on a transport failure (connection, timeout, TLS, proxy),
+                and as described in _parse_sls_response on a non-JSON body or a status >= 400.
 
         Returns:
-            The raw HTTP response.
+            The parsed JSON body.
         """
         try:
-            return self._http_request(
+            response = self._http_request(
                 method=method,
                 full_url=full_url,
                 headers=self._build_sls_headers(access_token),
@@ -623,6 +624,7 @@ class Client(BaseClient):
         except (DemistoException, requests.exceptions.RequestException) as e:
             demisto.debug(f"CDL - transport error on {method} {full_url}: {e}")
             raise DemistoException(SLS_CONNECTIVITY_ERROR_MESSAGE, e) from e
+        return self._parse_sls_response(response)
 
     @staticmethod
     def _parse_sls_response(response: requests.Response) -> dict:
@@ -669,20 +671,17 @@ class Client(BaseClient):
         poll_number = 0
         while self.max_result_polls is None or poll_number < self.max_result_polls:
             poll_number += 1
-            response = self.get_job_results(job_id, params)
-            body = self._parse_sls_response(response)
+            body = self.get_job_results(job_id, params)
             state = body.get("state")
             if state == "DONE":
                 return body
             if state not in ("RUNNING", "PENDING"):
                 # FAILED, or a state we do not recognize (including a missing one).
                 if state == "FAILED":
-                    error_message = extract_sls_error_message(body)
+                    reason = f"failed: {extract_sls_error_message(body)}"
                 else:
-                    error_message = f"Unexpected job state: {state}"
-                raise DemistoException(
-                    SLS_QUERY_ERROR_MESSAGE_FORMAT.format(status_code=response.status_code, error_message=error_message)
-                )
+                    reason = f"returned an unexpected job state: {state}"
+                raise DemistoException(f"Strata Logging Service query job {job_id} {reason}")
             demisto.debug(f"CDL - job {job_id} is {state} (poll {poll_number}/{self.max_result_polls or 'unlimited'})")
             time.sleep(1)
         raise DemistoException(

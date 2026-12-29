@@ -2,8 +2,10 @@ import base64
 import pytest
 import json
 import re
+import requests
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock
+from urllib.parse import parse_qs, urlsplit
 
 from pytest_mock import MockerFixture
 from CommonServerPython import parse_date_range, DemistoException, urljoin
@@ -828,33 +830,48 @@ def test_is_url_reachable_uses_connectivity_test_query(mocker):
 
     mocker.patch("CortexDataLake.build_connectivity_test_query", return_value="BOUNDED QUERY")
     client = mocker.Mock(spec=Client)
-    client.create_query_job = mocker.Mock(return_value=mocker.Mock(status_code=201, ok=True))
+    client.create_query_job = mocker.Mock(return_value={"jobId": "job-1"})
 
     url = "https://api.us.cdl.paloaltonetworks.com"
     assert Client._is_url_reachable(client, url, "test-token") is True
     client.create_query_job.assert_called_once_with(query="BOUNDED QUERY", url=url, access_token="test-token")
 
 
-@pytest.mark.parametrize("status_code", [200, 201, 204, 301, 399])
-def test_is_url_reachable_returns_true_on_success_status(mocker, status_code):
+@pytest.mark.parametrize("status_code", [200, 201])
+def test_is_url_reachable_returns_true_on_success_status(sls_client, requests_mock, status_code):
     """
     Given:
-        - A candidate URL whose query job creation responds with a non-error HTTP status (< 400).
+        - A candidate URL whose query job creation responds with a success status and a JSON body.
     When:
         - Calling Client._is_url_reachable.
     Then:
         - True is returned.
     """
-    from CortexDataLake import Client
+    url = "https://api.de1.ew3.cdl.paloaltonetworks.com"
+    create_job = requests_mock.post(f"{url}/query/v2/jobs", status_code=status_code, json={"jobId": "job-1"})
 
-    client = mocker.Mock(spec=Client)
-    client.create_query_job = mocker.Mock(return_value=mocker.Mock(status_code=status_code, ok=True))
+    assert sls_client._is_url_reachable(url, "test-token") is True
+    assert create_job.called_once
 
-    assert Client._is_url_reachable(client, "https://api.de1.ew3.cdl.paloaltonetworks.com", "test-token") is True
+
+def test_is_url_reachable_returns_false_on_non_json_success_body(sls_client, requests_mock):
+    """
+    Given:
+        - A candidate URL that answers with a 200 and a body that is not JSON.
+    When:
+        - Calling Client._is_url_reachable.
+    Then:
+        - False is returned.
+    """
+    url = "https://api.de1.ew3.cdl.paloaltonetworks.com"
+    create_job = requests_mock.post(f"{url}/query/v2/jobs", status_code=200, text="<html></html>")
+
+    assert sls_client._is_url_reachable(url, "test-token") is False
+    assert create_job.called_once
 
 
 @pytest.mark.parametrize("status_code", [400, 403, 404, 500, 503])
-def test_is_url_reachable_returns_false_on_error_status(mocker, status_code):
+def test_is_url_reachable_returns_false_on_error_status(sls_client, requests_mock, status_code):
     """
     Given:
         - A candidate URL whose query job creation responds with an error HTTP status (>= 400),
@@ -864,12 +881,11 @@ def test_is_url_reachable_returns_false_on_error_status(mocker, status_code):
     Then:
         - False is returned.
     """
-    from CortexDataLake import Client
+    url = "https://api.de1.ew3.cdl.paloaltonetworks.com"
+    create_job = requests_mock.post(f"{url}/query/v2/jobs", status_code=status_code, json={"errors": [{"message": "error"}]})
 
-    client = mocker.Mock(spec=Client)
-    client.create_query_job = mocker.Mock(return_value=mocker.Mock(status_code=status_code, ok=False))
-
-    assert Client._is_url_reachable(client, "https://api.de1.ew3.cdl.paloaltonetworks.com", "test-token") is False
+    assert sls_client._is_url_reachable(url, "test-token") is False
+    assert create_job.called_once
 
 
 @pytest.mark.parametrize(
@@ -981,12 +997,12 @@ def sls_client(mocker: MockerFixture):
     )
 
 
-class TestQueryLoggingsErrorHandling:
-    """Tests that Client.query_loggings surfaces failures from the SLS Query API as short, human-readable
-    DemistoExceptions (keeping low-level details in the debug log only).
+class TestQueryLoggings:
+    """Tests Client.query_loggings end to end: a successful query sends the expected requests, and failures from the
+    SLS Query API surface as short, human-readable DemistoExceptions (keeping low-level details in the debug log only).
 
     These run the real query_loggings against a mocked HTTP layer, so they cover the whole chain:
-    create_query_job -> _parse_sls_response -> _get_job_result_pages -> _poll_job_results.
+    create_query_job -> _get_job_result_pages -> _poll_job_results.
     """
 
     QUERY = "SELECT * FROM `firewall.traffic` limit 1"
@@ -996,7 +1012,37 @@ class TestQueryLoggingsErrorHandling:
         """query_loggings prefixes table names with the instance id, which is normally set during authentication."""
         sls_client.instance_id = "1234"
 
-    @pytest.mark.parametrize("raised_exception", ["ConnectionError", "ConnectTimeout", "ReadTimeout"])
+    def test_sends_expected_requests_and_returns_records(self, sls_client, requests_mock):
+        """
+        Given:
+            - A query job that is created successfully and is DONE on the first poll.
+        When:
+            - Calling Client.query_loggings.
+        Then:
+            - Both requests carry the expected headers, body and URL parameters, and the records are returned.
+        """
+        create_job = requests_mock.post(f"{SLS_TEST_API_URL}/query/v2/jobs", status_code=201, json={"jobId": "job-1"})
+        get_results = requests_mock.get(
+            f"{SLS_TEST_API_URL}/query/v2/jobResults/job-1",
+            json={"state": "DONE", "page": {"result": {"data": [{"a": 1}]}}},
+        )
+
+        records, _ = sls_client.query_loggings(self.QUERY)
+
+        assert records == [{"a": 1}]
+        assert create_job.last_request.headers["Authorization"] == "Bearer test-token"
+        assert create_job.last_request.json() == {
+            "params": {"query": "SELECT * FROM `1234.firewall.traffic` limit 1", "language": "csql"}
+        }
+        assert get_results.last_request.headers["Authorization"] == "Bearer test-token"
+        # Parsed from the URL because requests_mock's `qs` lower-cases the query string.
+        sent_params = parse_qs(urlsplit(get_results.last_request.url).query)
+        assert sent_params == {"maxWait": ["2000"], "resultFormat": ["valuesDictionary"]}
+
+    @pytest.mark.parametrize(
+        "raised_exception",
+        [requests.exceptions.ConnectionError, requests.exceptions.ConnectTimeout, requests.exceptions.ReadTimeout],
+    )
     def test_raises_readable_error_on_transport_failure(self, sls_client, requests_mock, raised_exception):
         """
         Given:
@@ -1006,9 +1052,7 @@ class TestQueryLoggingsErrorHandling:
         Then:
             - A short, human-readable DemistoException about connectivity is raised (no raw traceback in the message).
         """
-        import requests
-
-        requests_mock.post(f"{SLS_TEST_API_URL}/query/v2/jobs", exc=getattr(requests.exceptions, raised_exception))
+        requests_mock.post(f"{SLS_TEST_API_URL}/query/v2/jobs", exc=raised_exception)
 
         with pytest.raises(DemistoException) as exc_info:
             sls_client.query_loggings(self.QUERY)
@@ -1082,40 +1126,57 @@ def _fake_sls_response(status_code: int, body=None, json_error: bool = False) ->
 
 
 class TestSlsHttpRequest:
-    def test_transport_failures_are_converted_to_connectivity_error(self, sls_client, mocker: MockerFixture):
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            pytest.param(DemistoException("connection broke"), id="DemistoException"),
+            pytest.param(requests.exceptions.ReadTimeout("timed out"), id="ReadTimeout"),
+        ],
+    )
+    def test_transport_failures_are_converted_to_connectivity_error(self, sls_client, mocker: MockerFixture, failure):
         """
         Given:
-            - _http_request fails with a DemistoException, and separately with a requests ReadTimeout (which
-              _http_request does not wrap).
+            - _http_request fails with a DemistoException, or with a requests ReadTimeout (which _http_request does
+              not wrap).
         When:
             - Calling Client._sls_http_request.
         Then:
-            - A DemistoException carrying the short connectivity message is raised in both cases.
+            - A DemistoException carrying the short connectivity message is raised.
         """
-        import requests
+        mocker.patch.object(sls_client, "_http_request", side_effect=failure)
 
-        for failure in (DemistoException("connection broke"), requests.exceptions.ReadTimeout("timed out")):
-            mocker.patch.object(sls_client, "_http_request", side_effect=failure)
+        with pytest.raises(DemistoException) as exc_info:
+            sls_client._sls_http_request(method="GET", full_url=f"{SLS_TEST_API_URL}/x")
 
-            with pytest.raises(DemistoException) as exc_info:
-                sls_client._sls_http_request(method="GET", full_url=f"{SLS_TEST_API_URL}/x")
+        assert "Failed to reach Strata Logging Service" in str(exc_info.value)
 
-            assert "Failed to reach Strata Logging Service" in str(exc_info.value)
-
-    def test_returns_response_for_error_status_without_raising(self, sls_client, requests_mock):
+    def test_returns_json_body_on_success(self, sls_client, requests_mock):
         """
         Given:
-            - The API answers with a 500.
+            - The API answers with a 200 and a JSON body.
         When:
             - Calling Client._sls_http_request.
         Then:
-            - The raw response is returned, and the caller decides what an error is.
+            - The parsed body is returned.
         """
-        requests_mock.get(f"{SLS_TEST_API_URL}/x", status_code=500, json={"a": 1})
+        requests_mock.get(f"{SLS_TEST_API_URL}/x", status_code=200, json={"a": 1})
 
-        response = sls_client._sls_http_request(method="GET", full_url=f"{SLS_TEST_API_URL}/x")
+        assert sls_client._sls_http_request(method="GET", full_url=f"{SLS_TEST_API_URL}/x") == {"a": 1}
 
-        assert response.status_code == 500
+    def test_raises_query_error_on_error_status(self, sls_client, requests_mock):
+        """
+        Given:
+            - The API answers with a 500 and a JSON error body.
+        When:
+            - Calling Client._sls_http_request.
+        Then:
+            - A DemistoException carrying the status code and the server's message is raised, and not the
+              connectivity message.
+        """
+        requests_mock.get(f"{SLS_TEST_API_URL}/x", status_code=500, json={"errors": [{"message": "Internal error"}]})
+
+        with pytest.raises(DemistoException, match=re.escape("[500] - Internal error")):
+            sls_client._sls_http_request(method="GET", full_url=f"{SLS_TEST_API_URL}/x")
 
 
 class TestParseSlsResponse:
@@ -1189,11 +1250,7 @@ class TestPollJobResults:
         get_mock = mocker.patch.object(
             sls_client,
             "get_job_results",
-            side_effect=[
-                _fake_sls_response(200, {"state": "RUNNING"}),
-                _fake_sls_response(200, {"state": "PENDING"}),
-                _fake_sls_response(200, done_body),
-            ],
+            side_effect=[{"state": "RUNNING"}, {"state": "PENDING"}, done_body],
         )
 
         assert sls_client._poll_job_results(self.JOB_ID, self.PARAMS) == done_body
@@ -1206,13 +1263,15 @@ class TestPollJobResults:
         When:
             - Calling Client._poll_job_results.
         Then:
-            - A DemistoException carrying the server's message is raised.
+            - A DemistoException naming the job and carrying the server's message is raised, without the HTTP status.
         """
         body = {"state": "FAILED", "errors": [{"message": "syntax error"}]}
-        mocker.patch.object(sls_client, "get_job_results", return_value=_fake_sls_response(200, body))
+        mocker.patch.object(sls_client, "get_job_results", return_value=body)
 
-        with pytest.raises(DemistoException, match="syntax error"):
+        with pytest.raises(DemistoException) as exc_info:
             sls_client._poll_job_results(self.JOB_ID, self.PARAMS)
+
+        assert str(exc_info.value) == "Strata Logging Service query job job-1 failed: syntax error"
 
     @pytest.mark.parametrize("body", [{"state": "WEIRD"}, {}])
     def test_unknown_or_missing_state_raises(self, sls_client, mocker: MockerFixture, body):
@@ -1224,9 +1283,9 @@ class TestPollJobResults:
         Then:
             - A DemistoException about an unexpected state is raised, and not a KeyError.
         """
-        mocker.patch.object(sls_client, "get_job_results", return_value=_fake_sls_response(200, body))
+        mocker.patch.object(sls_client, "get_job_results", return_value=body)
 
-        with pytest.raises(DemistoException, match="Unexpected job state"):
+        with pytest.raises(DemistoException, match="unexpected job state"):
             sls_client._poll_job_results(self.JOB_ID, self.PARAMS)
 
     def test_raises_when_job_never_finishes(self, sls_client, mocker: MockerFixture):
@@ -1239,14 +1298,14 @@ class TestPollJobResults:
             - A DemistoException is raised after exactly 3 polls.
         """
         sls_client.max_result_polls = 3
-        get_mock = mocker.patch.object(sls_client, "get_job_results", return_value=_fake_sls_response(200, {"state": "RUNNING"}))
+        get_mock = mocker.patch.object(sls_client, "get_job_results", return_value={"state": "RUNNING"})
 
         with pytest.raises(DemistoException, match="did not complete after 3 polls.*Maximum result polls per page"):
             sls_client._poll_job_results(self.JOB_ID, self.PARAMS)
 
         assert get_mock.call_count == 3
 
-    def test_http_error_while_polling_raises(self, sls_client, mocker: MockerFixture):
+    def test_http_error_while_polling_raises(self, sls_client, requests_mock):
         """
         Given:
             - A poll that gets a 500 with a JSON error body.
@@ -1255,16 +1314,16 @@ class TestPollJobResults:
         Then:
             - The error is raised right away, without further polls.
         """
-        get_mock = mocker.patch.object(
-            sls_client,
-            "get_job_results",
-            return_value=_fake_sls_response(500, {"errors": [{"message": "Internal error"}]}),
+        get_results = requests_mock.get(
+            f"{SLS_TEST_API_URL}/query/v2/jobResults/{self.JOB_ID}",
+            status_code=500,
+            json={"errors": [{"message": "Internal error"}]},
         )
 
         with pytest.raises(DemistoException, match=re.escape("[500] - Internal error")):
             sls_client._poll_job_results(self.JOB_ID, self.PARAMS)
 
-        assert get_mock.call_count == 1
+        assert get_results.call_count == 1
 
     def test_has_no_limit_when_unset(self, sls_client, mocker: MockerFixture):
         """
@@ -1276,7 +1335,7 @@ class TestPollJobResults:
             - Polling continues until the job is DONE.
         """
         mocker.patch("CortexDataLake.time.sleep")
-        responses = [_fake_sls_response(200, {"state": "RUNNING"})] * 100 + [_fake_sls_response(200, {"state": "DONE"})]
+        responses = [{"state": "RUNNING"}] * 100 + [{"state": "DONE"}]
         get_mock = mocker.patch.object(sls_client, "get_job_results", side_effect=responses)
 
         assert sls_client.max_result_polls is None
@@ -1342,8 +1401,8 @@ class TestGetJobResultPages:
 
 class TestQueryLoggingsOrchestration:
     """Tests the logic of Client.query_loggings itself. The two steps it orchestrates, creating the job and fetching
-    its result pages, are patched since they have their own tests. The pure helpers (add_instance_id_to_query,
-    _parse_sls_response) run for real."""
+    its result pages, are patched since they have their own tests. The pure helper add_instance_id_to_query runs
+    for real."""
 
     QUERY = "SELECT * FROM `firewall.traffic` limit 1"
 
@@ -1352,9 +1411,7 @@ class TestQueryLoggingsOrchestration:
         """Patches the two orchestrated steps. The job creation answers with a valid response holding jobId job-1,
         and the result pages default to a single page with one record."""
         sls_client.instance_id = "1234"
-        create_job_mock = mocker.patch.object(
-            sls_client, "create_query_job", return_value=_fake_sls_response(201, {"jobId": "job-1"})
-        )
+        create_job_mock = mocker.patch.object(sls_client, "create_query_job", return_value={"jobId": "job-1"})
         pages_mock = mocker.patch.object(
             sls_client,
             "_get_job_result_pages",
@@ -1442,19 +1499,37 @@ class TestQueryLoggingsOrchestration:
 
         assert records == []
 
-    def test_error_response_from_job_creation_stops_before_fetching_results(self, sls_client, mocks):
+    @pytest.mark.parametrize("body", [{}, {"jobId": None}, {"jobId": ""}])
+    def test_missing_job_id_raises_readable_error(self, sls_client, mocks, body):
         """
         Given:
-            - A job creation that answers with a 403 and a JSON error body.
+            - A successful job creation whose response has no jobId, or an empty one.
         When:
             - Calling Client.query_loggings.
         Then:
-            - The server's error is raised, and no results are fetched.
+            - A readable DemistoException is raised, and no results are fetched.
         """
         create_job_mock, pages_mock = mocks
-        create_job_mock.return_value = _fake_sls_response(403, {"errors": [{"message": "forbidden"}]})
+        create_job_mock.return_value = body
 
-        with pytest.raises(DemistoException, match=re.escape("[403] - forbidden")):
+        with pytest.raises(DemistoException, match="did not return a job ID"):
+            sls_client.query_loggings(self.QUERY)
+
+        pages_mock.assert_not_called()
+
+    def test_failed_job_creation_stops_before_fetching_results(self, sls_client, mocks):
+        """
+        Given:
+            - A job creation that raises.
+        When:
+            - Calling Client.query_loggings.
+        Then:
+            - The error is propagated, and no results are fetched.
+        """
+        create_job_mock, pages_mock = mocks
+        create_job_mock.side_effect = DemistoException("job creation failed")
+
+        with pytest.raises(DemistoException, match="job creation failed"):
             sls_client.query_loggings(self.QUERY)
 
         pages_mock.assert_not_called()
@@ -1494,7 +1569,7 @@ class TestExtractSlsErrorMessage:
         Given:
             - Error bodies in the shapes SLS returns, and in shapes it should not, but might.
         When:
-            - Calling extract_sls_error_>message.
+            - Calling extract_sls_error_message.
         Then:
             - The messages are joined when found, and the body is returned as a string otherwise.
         """
