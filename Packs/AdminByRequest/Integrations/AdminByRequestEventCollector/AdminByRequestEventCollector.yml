@@ -239,7 +239,7 @@ script:
   subtype: python3
   isfetchevents: true
   isfetchevents:xsoar: false
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
 fromversion: 6.10.0
 marketplaces:
 - marketplacev2
