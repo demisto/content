@@ -1782,7 +1782,10 @@ def confluence_cloud_content_search_command(client: Client, args: dict[str, str]
         if expansion.startswith("body."):
             body_format = expansion.split(".")[1]
             if body_format not in LEGAL_BODY_FORMAT_V2:
-                raise ValueError(f"Body expansion '{expansion}' is not supported by Confluence REST API v2.")
+                raise ValueError(
+                    f"Body expansion '{expansion}' is not supported by Confluence REST API v2. "
+                    f"Supported formats: {LEGAL_BODY_FORMAT_V2}."
+                )
             if body_format not in body_formats:
                 body_formats.append(body_format)
         elif expansion:
