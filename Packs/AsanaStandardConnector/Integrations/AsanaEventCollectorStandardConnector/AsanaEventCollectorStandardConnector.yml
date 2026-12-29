@@ -1,3 +1,5 @@
+name: AsanaEventCollectorStandardConnector
+display: Asana Event Collector
 category: Analytics & SIEM
 provider: Asana
 sectionorder:
@@ -14,7 +16,7 @@ configuration:
   defaultvalue: https://app.asana.com
   section: Connect
   advanced: true
-  additionalinfo: 'The Asana server URL. Default is https://app.asana.com. Used by Log Collection only: Security Posture and Identity Posture are not affected.'
+  additionalinfo: 'The Asana server URL. Used by Log Collection only: Security Posture and Identity Posture are not affected.'
 - display: Workspace GIDs
   name: workspace_ids
   type: 0
@@ -50,15 +52,13 @@ configuration:
   supportedModules:
   - xsiam
 description: Collects Asana audit log events, including login events, into Cortex. Configured from the Asana connector, using the connector's Service Account token.
-display: Asana Event Collector
-name: AsanaEventCollectorStandardConnector
 script:
   commands:
   - name: asana-get-events
-    description: Gets audit log events from Asana. This command is used for developing and debugging and should be used with caution, as it can create events, leading to event duplication and exceeding the API request limitation.
+    description: Gets audit log events from Asana. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     arguments:
     - name: should_push_events
-      description: Set this argument to true to create events, otherwise the command only displays them.
+      description: Whether to create events. When false, the command only displays them.
       auto: PREDEFINED
       predefined:
       - 'true'
@@ -69,11 +69,11 @@ script:
       description: The maximum number of events to return, across all workspaces.
       defaultValue: '10'
       required: false
-    - name: start_at
+    - name: start_time
       description: Return events created at this time or later. Supports ISO 8601 (for example 2026-12-01T09:00:00Z) or a relative time (for example 1 hour, 2 days).
-      defaultValue: 1 hour
+      defaultValue: '1 hour'
       required: false
-    - name: end_at
+    - name: end_time
       description: Return events created before this time. Supports ISO 8601 (for example 2026-12-01T10:00:00Z) or a relative time (for example 1 hour). Default is no end time.
       required: false
     - name: workspace_ids

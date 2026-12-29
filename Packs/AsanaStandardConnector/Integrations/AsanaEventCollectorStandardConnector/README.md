@@ -2,14 +2,14 @@ Collects Asana audit log events, including login events, into Cortex. Configured
 
 This integration was integrated and tested with version 1.0 of the Asana API.
 
-## Before you start
+## Prerequisites
 
 - The Asana organization must be on **Enterprise+**, **Legacy Enterprise**, or **Enterprise** with the **Compliance Management** add-on. Asana provides the Audit Log API only on these plans.
 - The token must belong to an Asana **Service Account**. In the Asana Admin Console, go to **Apps** > **Service accounts**, add a service account, and copy its token. The Audit Log API does not accept personal access tokens of regular users.
 - Under **Permission scopes**, give the Service Account the **Audit Logs** scope, or **Full Permissions**. To collect from every organization (Workspace GIDs left empty), it needs **Full Permissions**, because listing workspaces is a standard API endpoint. Security Posture and Identity Posture require Full Permissions.
 - Asana keeps audit log events for 90 days. Events older than 90 days cannot be collected.
 
-## Configure Asana Event Collector
+## Configure Asana Event Collector in Cortex
 
 This integration runs only through the **Asana** connector. In the connector, enter the Service Account token in the connection and enable **Log Collection**. The token is shared with Security Posture and Identity Posture.
 
@@ -30,12 +30,10 @@ The fetch interval and the log level are set in the connector's Log Collection c
 
 ## Commands
 
-The `asana-get-events` command is used for developing and debugging, and can create duplicate events when `should_push_events` is true.
-
 ### asana-get-events
 
 ***
-Gets audit log events from Asana.
+Gets audit log events from Asana. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
 
 #### Base Command
 
@@ -45,10 +43,10 @@ Gets audit log events from Asana.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| should_push_events | Set this argument to true to create events, otherwise the command only displays them. Possible values are: true, false. Default is false. | Optional |
+| should_push_events | Whether to create events. When false, the command only displays them. Possible values are: true, false. Default is false. | Optional |
 | limit | The maximum number of events to return, across all workspaces. Default is 10. | Optional |
-| start_at | Return events created at this time or later. Supports ISO 8601 (for example 2026-12-01T09:00:00Z) or a relative time (for example 1 hour, 2 days). Default is 1 hour. | Optional |
-| end_at | Return events created before this time. Supports ISO 8601 (for example 2026-12-01T10:00:00Z) or a relative time (for example 1 hour). Default is no end time. | Optional |
+| start_time | Return events created at this time or later. Supports ISO 8601 (for example 2026-12-01T09:00:00Z) or a relative time (for example 1 hour, 2 days). Default is 1 hour. | Optional |
+| end_time | Return events created before this time. Supports ISO 8601 (for example 2026-12-01T10:00:00Z) or a relative time (for example 1 hour). Default is no end time. | Optional |
 | workspace_ids | A comma-separated list of workspace GIDs to read events from. Default is the Workspace GIDs parameter of the instance. | Optional |
 
 #### Context Output

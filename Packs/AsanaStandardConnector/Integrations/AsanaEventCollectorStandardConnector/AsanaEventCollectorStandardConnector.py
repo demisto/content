@@ -29,6 +29,7 @@ API_PATH = "/api/1.0"
 
 # The documented maximum page size of the audit log and workspaces endpoints.
 PAGE_SIZE = 100
+MAX_WORKSPACE_PAGES = 100  # Upper bound on the GET /workspaces pages read in one run
 DEFAULT_MAX_EVENTS_PER_FETCH = 1000
 MIN_MAX_EVENTS_PER_FETCH = 100
 MAX_MAX_EVENTS_PER_FETCH = 1000
@@ -169,7 +170,7 @@ def resolve_workspaces(client: Client, configured_workspace_gids: list[str]) -> 
 
     workspace_gids: list[str] = []
     offset = None
-    while True:
+    for _ in range(MAX_WORKSPACE_PAGES):
         response = list_workspaces_page(client, offset)
         for workspace in response.get("data") or []:
             if workspace.get("is_organization") is False:
@@ -179,6 +180,8 @@ def resolve_workspaces(client: Client, configured_workspace_gids: list[str]) -> 
         offset = (response.get("next_page") or {}).get("offset")
         if not offset:
             break
+    else:
+        demisto.debug(f"Stopped listing workspaces after {MAX_WORKSPACE_PAGES} pages.")
 
     if not workspace_gids:
         raise DemistoException(NO_WORKSPACES_ERROR)
@@ -417,8 +420,8 @@ def get_events_command(client: Client, configured_workspace_gids: list[str], arg
     """asana-get-events: read audit log events for debugging, without changing the fetch state."""
     workspace_gids = resolve_workspaces(client, argToList(args.get("workspace_ids")) or configured_workspace_gids)
     limit = arg_to_number(args.get("limit")) or DEFAULT_GET_EVENTS_LIMIT
-    start_time = arg_to_datetime(args.get("start_at") or DEFAULT_GET_EVENTS_START_TIME, arg_name="start_at")
-    end_time = arg_to_datetime(args.get("end_at"), arg_name="end_at")
+    start_time = arg_to_datetime(args.get("start_time") or DEFAULT_GET_EVENTS_START_TIME, arg_name="start_time")
+    end_time = arg_to_datetime(args.get("end_time"), arg_name="end_time")
     start_at = to_asana_time(start_time)  # type: ignore[arg-type]
     end_at = to_asana_time(end_time) if end_time else None
     should_push_events = argToBoolean(args.get("should_push_events", False))

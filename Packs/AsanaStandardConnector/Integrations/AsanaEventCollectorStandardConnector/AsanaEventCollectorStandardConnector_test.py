@@ -155,6 +155,15 @@ def test_resolve_workspaces_without_organizations_raises(client, requests_mock):
         resolve_workspaces(client, [])
 
 
+def test_resolve_workspaces_stops_after_max_pages(client, requests_mock, monkeypatch):
+    """A next_page that never ends does not loop forever."""
+    monkeypatch.setattr(AsanaEventCollectorStandardConnector, "MAX_WORKSPACE_PAGES", 3)
+    requests_mock.get(f"{BASE_URL}/workspaces", json=page([{"gid": "1", "is_organization": True}], "more"))
+
+    assert resolve_workspaces(client, []) == ["1", "1", "1"]
+    assert requests_mock.call_count == 3
+
+
 @pytest.mark.parametrize(
     ("status_code", "message"),
     [
@@ -460,7 +469,7 @@ def test_get_events_command_paginates_up_to_limit(client, requests_mock, mock_se
         ],
     )
 
-    result = get_events_command(client, ["1"], {"limit": "150", "end_at": "2026-12-15T09:45:00Z"})
+    result = get_events_command(client, ["1"], {"limit": "150", "end_time": "2026-12-15T09:45:00Z"})
 
     assert len(result.raw_response) == 150
     assert requests_mock.request_history[0].qs == {

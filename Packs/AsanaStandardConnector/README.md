@@ -1,5 +1,7 @@
 # Asana Standard Connector
 
+## What does this pack do?
+
 This pack backs the **Log Collection** capability of the **Asana** unified connector. It contains:
 
 - **Asana Event Collector** - collects Asana audit log events, including the login events `user_login_succeeded`, `user_login_failed` and `user_logged_out`. Events are stored in the `asana_asana_raw` dataset.
