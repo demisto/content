@@ -1718,21 +1718,24 @@ def get_content_v2(
 
 def normalize_content_v2(content: dict[str, Any], content_type: str) -> dict[str, Any]:
     """Map available v2 metadata to legacy paths while retaining native fields.
-
     V2 does not return all v1 expansions, including full ancestor chains and space
-    names. Do not synthesize metadata that was not returned by the service.
-    """
+    names. Do not synthesize metadata that was not returned by the service."""
     result = dict(content)
     result["type"] = content_type
     if content.get("spaceId"):
-        result["space"] = {**content.get("space", {}), "id": content["spaceId"]}
-    history = dict(content.get("history", {}))
+        space = content.get("space")
+        result["space"] = {**(space if isinstance(space, dict) else {}), "id": content["spaceId"]}
+    existing_history = content.get("history")
+    history = dict(existing_history) if isinstance(existing_history, dict) else {}
     if content.get("createdAt"):
         history["createdDate"] = content["createdAt"]
     if content.get("authorId"):
-        history["createdBy"] = {**history.get("createdBy", {}), "accountId": content["authorId"]}
+        created_by = history.get("createdBy")
+        history["createdBy"] = {**(created_by if isinstance(created_by, dict) else {}), "accountId": content["authorId"]}
     if history:
         result["history"] = history
+    elif "history" in result:
+        result["history"] = {}
     return result
 
 
