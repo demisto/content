@@ -1,2 +1,5 @@
+[file:AsanaEventCollectorStandardConnector.yml]
+ignore=IN161
+
 [known_words]
 Asana

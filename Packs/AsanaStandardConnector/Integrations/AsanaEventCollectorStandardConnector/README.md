@@ -25,7 +25,7 @@ The fetch interval and the log level are set in the connector's Log Collection c
 
 - The collector reads `GET /workspaces/{workspace_gid}/audit_log_events` for every workspace in scope and stores the events in the `asana_asana_raw` dataset. The `_time` field is the event's `created_at`.
 - When **Workspace GIDs** is empty, the workspaces in scope are the organizations returned by `GET /workspaces`. Personal workspaces are skipped, because Asana provides audit logs for organizations only.
-- The first fetch collects events created from that moment on. Later fetches continue from the saved Asana offset, so events are not collected twice.
+- The first fetch collects the events of the last hour. Later fetches continue from the saved Asana offset, so events are not collected twice.
 - When Asana rate-limits a request, the fetch stops and continues on the next fetch. When one workspace fails, the other workspaces are still fetched.
 
 ## Commands

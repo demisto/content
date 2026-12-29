@@ -1,4 +1,5 @@
 category: Analytics & SIEM
+provider: Asana
 sectionorder:
 - Connect
 - Collect
@@ -28,6 +29,26 @@ configuration:
   section: Collect
   advanced: true
   additionalinfo: The maximum number of audit log events to collect in each fetch, from 100 to 1000. When several workspaces are in scope, the number is split between them, and every workspace gets at least 100 events. Any remainder is collected on the following fetch.
+- display: Fetch events
+  name: isFetchEvents
+  type: 8
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
+- display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  required: false
+  defaultvalue: '1'
+  section: Collect
+  advanced: true
+  hidden:
+  - xsoar
+  supportedModules:
+  - xsiam
 description: Collects Asana audit log events, including login events, into Cortex. Configured from the Asana connector, using the connector's Service Account token.
 display: Asana Event Collector
 name: AsanaEventCollectorStandardConnector

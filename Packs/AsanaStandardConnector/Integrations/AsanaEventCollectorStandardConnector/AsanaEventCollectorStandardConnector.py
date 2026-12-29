@@ -5,7 +5,7 @@ from CommonServerUserPython import *  # noqa: F401
 import copy
 import traceback
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 # ---------- CONSTANTS ----------
 
@@ -35,6 +35,8 @@ MAX_MAX_EVENTS_PER_FETCH = 1000
 
 DEFAULT_GET_EVENTS_LIMIT = 10
 DEFAULT_GET_EVENTS_START_TIME = "1 hour"
+# The first fetch looks back this far, so a new instance ingests the recent events right away.
+FIRST_FETCH_LOOKBACK = timedelta(hours=1)
 
 STATUS_BAD_REQUEST = 400
 STATUS_UNAUTHORIZED = 401
@@ -246,7 +248,7 @@ def fetch_workspace_events(
     """Fetch the audit log events of one workspace. Every page is sent, then committed to state, then saved.
 
     The workspace state:
-    - start_at: the start time of the current query. Set to the current time on the first fetch.
+    - start_at: the start time of the current query. Set to 1 hour before the current time on the first fetch.
     - offset: the offset token Asana returned for the next page of that query.
     - last_created_at, last_gids: the newest event time ingested and the gids ingested at that time.
 
@@ -259,7 +261,7 @@ def fetch_workspace_events(
     ingested = 0
     for _ in range(max_calls):
         if not state.get("start_at"):
-            state["start_at"] = to_asana_time(datetime.now(UTC))
+            state["start_at"] = to_asana_time(datetime.now(UTC) - FIRST_FETCH_LOOKBACK)
         offset = state.get("offset")
         try:
             response = client.get_audit_log_events(workspace_gid, PAGE_SIZE, offset=offset, start_at=state["start_at"])

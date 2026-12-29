@@ -23,7 +23,7 @@ from CommonServerPython import DemistoException
 
 BASE_URL = "https://app.asana.com/api/1.0"
 FROZEN_NOW = "2026-12-15T10:00:00Z"
-FROZEN_NOW_ASANA = "2026-12-15T10:00:00.000Z"
+FIRST_FETCH_START_ASANA = "2026-12-15T09:00:00.000Z"  # FROZEN_NOW minus the 1-hour first-fetch lookback
 
 
 def audit_url(workspace_gid: str) -> str:
@@ -175,7 +175,7 @@ def test_resolve_workspaces_list_denied(client, requests_mock, status_code, mess
 
 
 @freeze_time(FROZEN_NOW)
-def test_fetch_workspace_events_first_fetch_starts_now(client, requests_mock):
+def test_fetch_workspace_events_first_fetch_starts_one_hour_back(client, requests_mock):
     requests_mock.get(
         audit_url("1"),
         [
@@ -189,13 +189,13 @@ def test_fetch_workspace_events_first_fetch_starts_now(client, requests_mock):
     ingested = fetch_workspace_events(client, "1", state, 10, pages.append, lambda: None)
 
     first_request = requests_mock.request_history[0]
-    assert first_request.qs == {"limit": ["100"], "start_at": [FROZEN_NOW_ASANA.lower()]}
+    assert first_request.qs == {"limit": ["100"], "start_at": [FIRST_FETCH_START_ASANA.lower()]}
     assert requests_mock.request_history[1].qs["offset"] == ["offset-1"]
     assert ingested == 1
     assert [len(events) for events in pages] == [1, 0]
     # The streaming offset of the empty page is kept for the next fetch.
     assert state == {
-        "start_at": FROZEN_NOW_ASANA,
+        "start_at": FIRST_FETCH_START_ASANA,
         "offset": "offset-2",
         "last_created_at": "2026-12-15T10:00:01.000Z",
         "last_gids": ["a"],
@@ -210,7 +210,7 @@ def test_fetch_workspace_events_no_events_keeps_start_time(client, requests_mock
 
     fetch_workspace_events(client, "1", state, 10, lambda _: None, lambda: None)
 
-    assert state == {"start_at": FROZEN_NOW_ASANA}
+    assert state == {"start_at": FIRST_FETCH_START_ASANA}
 
 
 def test_fetch_workspace_events_resumes_from_saved_offset_within_budget(client, requests_mock):
