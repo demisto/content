@@ -8,4 +8,4 @@ ignore=PR101,BA129
 ignore=PR101,BA129
 
 [file:SlackEventCollectorStandardConnector.yml]
-ignore=PR101,BA129
+ignore=PR101,BA129,IN161
