@@ -4,6 +4,8 @@ from CommonServerUserPython import *  # noqa: F401
 
 import copy
 import traceback
+
+import requests
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
@@ -47,6 +49,9 @@ STATUS_NOT_FOUND = 404
 STATUS_TOO_MANY_REQUESTS = 429
 
 SUPPORTED_PLANS = "Enterprise+, Legacy Enterprise, or Enterprise with the Compliance Management add-on"
+INVALID_WORKSPACE_GID_ERROR = (
+    "Invalid workspace GID: {value}. A workspace or organization GID contains digits only, for example 1234567890."
+)
 NO_WORKSPACES_ERROR = (
     "The Service Account token has no access to an Asana organization. "
     f"Make sure the token belongs to a Service Account of an organization on {SUPPORTED_PLANS}."
@@ -129,6 +134,24 @@ def get_status_code(error: Exception) -> int | None:
     """Return the HTTP status code of a failed request, if the error carries a response."""
     response = getattr(error, "res", None)
     return getattr(response, "status_code", None)
+
+
+def parse_workspace_gids(value: Any) -> list[str]:
+    """Parse workspace GIDs from the parameter or the command argument.
+
+    Every value is converted to a string and trimmed, empty values and duplicates are dropped, and
+    a value that is not digits only raises an error. Only digits are accepted, because the GID is
+    part of the request path.
+    """
+    workspace_gids: list[str] = []
+    for item in argToList(value):
+        workspace_gid = str(item).strip()
+        if not workspace_gid or workspace_gid in workspace_gids:
+            continue
+        if not workspace_gid.isdigit():
+            raise DemistoException(INVALID_WORKSPACE_GID_ERROR.format(value=workspace_gid))
+        workspace_gids.append(workspace_gid)
+    return workspace_gids
 
 
 def explain_error(error: Exception, workspace_gid: str) -> str:
@@ -330,7 +353,8 @@ def fetch_events(client: Client, configured_workspace_gids: list[str], max_event
             return
         add_fields_to_events(events)
         try:
-            send_events_to_xsiam(events=events, vendor=VENDOR, product=PRODUCT)
+            # The total of the fetch is reported once at the end, so a page does not overwrite it.
+            send_events_to_xsiam(events=events, vendor=VENDOR, product=PRODUCT, should_update_health_module=False)
         except Exception as error:
             raise EventSendError(f"Failed to send {len(events)} Asana audit log events: {error}") from error
 
@@ -342,21 +366,29 @@ def fetch_events(client: Client, configured_workspace_gids: list[str], max_event
 
     total = 0
     errors: dict[str, str] = {}
-    for workspace_gid in workspace_gids:
-        state = workspaces_state.setdefault(workspace_gid, {})
-        try:
-            total += fetch_workspace_events(client, workspace_gid, state, max_calls, send, save)
-        except DemistoException as error:
-            if get_status_code(error) == STATUS_TOO_MANY_REQUESTS:
-                retry_after = error.res.headers.get("Retry-After") if error.res is not None else None
-                demisto.info(
-                    f"Asana rate limit reached at workspace {workspace_gid} (Retry-After: {retry_after}). "
-                    "The next fetch starts at this workspace."
-                )
-                next_workspace = workspace_gid
-                break
-            errors[workspace_gid] = explain_error(error, workspace_gid)
-            demisto.error(f"Failed to fetch the audit log of workspace {workspace_gid}: {errors[workspace_gid]}")
+    try:
+        for workspace_gid in workspace_gids:
+            state = workspaces_state.setdefault(workspace_gid, {})
+            try:
+                total += fetch_workspace_events(client, workspace_gid, state, max_calls, send, save)
+            except DemistoException as error:
+                if get_status_code(error) == STATUS_TOO_MANY_REQUESTS:
+                    retry_after = error.res.headers.get("Retry-After") if error.res is not None else None
+                    demisto.info(
+                        f"Asana rate limit reached at workspace {workspace_gid} (Retry-After: {retry_after}). "
+                        "The next fetch starts at this workspace."
+                    )
+                    next_workspace = workspace_gid
+                    break
+                errors[workspace_gid] = explain_error(error, workspace_gid)
+                demisto.error(f"Failed to fetch the audit log of workspace {workspace_gid}: {errors[workspace_gid]}")
+            except requests.exceptions.RequestException as error:
+                # BaseClient does not wrap every requests error (a read timeout, for example).
+                errors[workspace_gid] = f"Request to Asana failed: {error}"
+                demisto.error(f"Failed to fetch the audit log of workspace {workspace_gid}: {errors[workspace_gid]}")
+    finally:
+        # One health update per fetch, with the total of all pages, including 0.
+        demisto.updateModuleHealth({"eventsPulled": total})
 
     save()
     demisto.debug(f"Sent {total} events.")
@@ -418,7 +450,7 @@ def events_to_table(events: list[dict]) -> str:
 
 def get_events_command(client: Client, configured_workspace_gids: list[str], args: dict) -> CommandResults:
     """asana-get-events: read audit log events for debugging, without changing the fetch state."""
-    workspace_gids = resolve_workspaces(client, argToList(args.get("workspace_ids")) or configured_workspace_gids)
+    workspace_gids = resolve_workspaces(client, parse_workspace_gids(args.get("workspace_ids")) or configured_workspace_gids)
     limit = arg_to_number(args.get("limit")) or DEFAULT_GET_EVENTS_LIMIT
     start_time = arg_to_datetime(args.get("start_time") or DEFAULT_GET_EVENTS_START_TIME, arg_name="start_time")
     end_time = arg_to_datetime(args.get("end_time"), arg_name="end_time")
@@ -447,7 +479,7 @@ def run_command(command: str, params: dict, args: dict) -> None:  # pragma: no c
     """Run the command. The token is brokered by the platform through the connector's connection profile."""
     if not should_use_ucp_auth():
         raise DemistoException(UCP_REQUIRED_ERROR)
-    configured_workspace_gids = argToList(params.get("workspace_ids"))
+    configured_workspace_gids = parse_workspace_gids(params.get("workspace_ids"))
     client = Client(server_url=normalize_server_url(params.get("url")))
 
     if command == "test-module":

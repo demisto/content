@@ -1,4 +1,5 @@
 import pytest
+import requests
 from freezegun import freeze_time
 
 import AsanaEventCollectorStandardConnector
@@ -13,6 +14,7 @@ from AsanaEventCollectorStandardConnector import (
     get_events_command,
     get_max_events_per_fetch,
     order_workspaces,
+    parse_workspace_gids,
     normalize_server_url,
     remove_ingested_events,
     resolve_workspaces,
@@ -63,6 +65,29 @@ def mock_set_last_run(mocker):
 
 
 # ---------- HELPERS ----------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, []),
+        ("", []),
+        ("123", ["123"]),
+        (" 1 , 2 ", ["1", "2"]),
+        ("[123]", ["123"]),  # argToList parses JSON, which gives an integer
+        ("1,2,", ["1", "2"]),  # an empty value is dropped
+        ("1,1", ["1"]),  # a duplicate is dropped
+        (["1", 2], ["1", "2"]),
+    ],
+)
+def test_parse_workspace_gids(value, expected):
+    assert parse_workspace_gids(value) == expected
+
+
+@pytest.mark.parametrize("value", ["../users?x=", "abc", "12/34", "1,x"])
+def test_parse_workspace_gids_rejects_non_numeric(value):
+    with pytest.raises(DemistoException, match="Invalid workspace GID"):
+        parse_workspace_gids(value)
 
 
 @pytest.mark.parametrize(
@@ -431,7 +456,59 @@ def test_fetch_events_every_workspace_fails(client, requests_mock, mock_send, mo
         fetch_events(client, ["1"], 1000, {})
 
 
+def test_fetch_events_read_timeout_does_not_stop_other_workspaces(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    """BaseClient does not wrap a read timeout. A timeout on one workspace must not skip the others."""
+    mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "error")
+    requests_mock.get(audit_url("1"), exc=requests.exceptions.ReadTimeout("read timed out"))
+    requests_mock.get(audit_url("2"), [{"json": page([make_event("b", "2026-12-15T10:00:01.000Z")], "o1")}, {"json": page([])}])
+    last_run = {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}, "2": {"start_at": "2026-12-15T10:00:00.000Z"}}}
+
+    assert fetch_events(client, ["1", "2"], 1000, last_run) == 1
+    assert any(request.url.startswith(audit_url("2")) for request in requests_mock.request_history)
+
+
+def test_fetch_events_read_timeout_on_every_workspace_raises(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "error")
+    requests_mock.get(audit_url("1"), exc=requests.exceptions.ReadTimeout("read timed out"))
+    with pytest.raises(DemistoException, match="Request to Asana failed"):
+        fetch_events(client, ["1"], 1000, {})
+
+
+def test_fetch_events_reports_total_events_pulled_once(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    """Every page is sent without a health update, and the total is reported once at the end."""
+    health = mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "updateModuleHealth")
+    requests_mock.get(
+        audit_url("1"),
+        [
+            {"json": page([make_event("a", "2026-12-15T10:00:01.000Z")], "o1")},
+            {"json": page([make_event("b", "2026-12-15T10:00:02.000Z")], "o2")},
+            {"json": page([], "o3")},
+        ],
+    )
+
+    fetch_events(client, ["1"], 1000, {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}}})
+
+    assert all(call.kwargs["should_update_health_module"] is False for call in mock_send.call_args_list)
+    health.assert_called_once_with({"eventsPulled": 2})
+
+
+def test_fetch_events_reports_zero_events_pulled(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    health = mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "updateModuleHealth")
+    requests_mock.get(audit_url("1"), json=page([]))
+
+    fetch_events(client, ["1"], 1000, {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}}})
+
+    health.assert_called_once_with({"eventsPulled": 0})
+
+
 # ---------- COMMANDS ----------
+
+
+def test_get_events_command_rejects_path_in_workspace_ids(client, requests_mock):
+    """A workspace_ids value cannot redirect the request to another Asana endpoint."""
+    with pytest.raises(DemistoException, match="Invalid workspace GID"):
+        get_events_command(client, ["1"], {"workspace_ids": "../users?x="})
+    assert requests_mock.call_count == 0
 
 
 def test_test_module(client, requests_mock):
