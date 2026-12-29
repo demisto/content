@@ -180,6 +180,12 @@ script:
       required: false
       isArray: true
     outputs:
+    - contextPath: IBMStorageScale.FileSystemACL.fileSystemName
+      description: The name of the file system.
+      type: String
+    - contextPath: IBMStorageScale.FileSystemACL.path
+      description: The file path relative to the file system mount point, without a leading slash.
+      type: String
     - contextPath: IBMStorageScale.FileSystemACL.acl.type
       description: The type of the ACL (for example, NFSv4).
       type: String

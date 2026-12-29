@@ -852,12 +852,13 @@ async def filesystem_acl_get_command(client: Client, args: dict[str, Any]) -> Co
     Handle the ``ibm-storage-scale-filesystem-acl-get`` command.
 
     Retrieves the ACL for a path inside a filesystem and returns a CommandResults with the
-    ``acl`` object under the ``IBMStorageScale.FileSystemACL`` context key. The ``fields`` argument
-    accepts either a CSV string or a list (the YAML declares ``isArray: true``); when omitted,
-    no ``fields`` query parameter is sent to the API.
+    file system name, the path and the ``acl`` object under the ``IBMStorageScale.FileSystemACL``
+    context key. The ``fields`` argument accepts either a CSV string or a list (the YAML declares
+    ``isArray: true``); when omitted, no ``fields`` query parameter is sent to the API.
     """
     file_system_name = args["file_system_name"]
-    path = args["path"]
+    # Without the leading slash, '/dir1' and 'dir1' get the same context key.
+    path = args["path"].lstrip("/")
     fields_list = argToList(args.get("fields"))
     fields = ",".join(fields_list) if fields_list else None
 
@@ -873,7 +874,8 @@ async def filesystem_acl_get_command(client: Client, args: dict[str, Any]) -> Co
     return CommandResults(
         outputs_prefix="IBMStorageScale.FileSystemACL",
         # Keep only the data; the API's "status" envelope stays in raw_response.
-        outputs={"acl": acl_obj or {}},
+        outputs={"fileSystemName": file_system_name, "path": path, "acl": acl_obj or {}},
+        outputs_key_field=["fileSystemName", "path"],
         raw_response=raw,
         readable_output=tableToMarkdown(
             f"ACL for {file_system_name}:{path}",

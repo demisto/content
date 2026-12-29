@@ -207,6 +207,8 @@ Returns information about the access control list (ACL) for a file or directory 
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
+| IBMStorageScale.FileSystemACL.fileSystemName | String | The name of the file system. |
+| IBMStorageScale.FileSystemACL.path | String | The file path relative to the file system mount point, without a leading slash. |
 | IBMStorageScale.FileSystemACL.acl.type | String | The type of the ACL \(for example, NFSv4\). |
 | IBMStorageScale.FileSystemACL.acl.entries | Unknown | The access control entries for the file or directory. |
 | IBMStorageScale.FileSystemACL.acl.entries.type | String | The entry type. Can be 'allow', 'deny', 'alarm', or 'audit'. |

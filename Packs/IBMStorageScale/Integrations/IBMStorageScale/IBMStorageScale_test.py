@@ -791,14 +791,15 @@ class TestFilesystemAclGet:
         assert session.request.call_args.kwargs["params"] == {"fields": "owner,group"}
 
     async def test_filesystem_acl_get_command_outputs_prefix(self, mocker: MockerFixture):
-        """The command puts the acl object (without the status envelope) under the documented prefix."""
+        """The command puts the file system, path and acl object (without the status envelope) under the prefix."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
         body = {"status": {"code": 200, "message": "ok"}, "acl": {"type": "NFSv4", "entries": []}}
         _build_acl_session(mocker, body)
-        result = await filesystem_acl_get_command(client, {"file_system_name": "gpfs0", "path": "mnt/gpfs0/rest01"})
+        result = await filesystem_acl_get_command(client, {"file_system_name": "gpfs0", "path": "/dir1/file1.txt"})
         assert isinstance(result, CommandResults)
         assert result.outputs_prefix == "IBMStorageScale.FileSystemACL"
-        assert result.outputs == {"acl": body["acl"]}
+        assert result.outputs == {"fileSystemName": "gpfs0", "path": "dir1/file1.txt", "acl": body["acl"]}
+        assert result.outputs_key_field == ["fileSystemName", "path"]
         assert result.raw_response == body
 
     async def test_filesystem_acl_get_hr_iterates_acl_entries(self, mocker: MockerFixture):
