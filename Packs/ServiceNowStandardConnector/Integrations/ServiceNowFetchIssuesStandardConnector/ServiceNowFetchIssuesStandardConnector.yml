@@ -324,16 +324,25 @@ configuration:
   type: 8
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
 - display: Alert type
   name: incidentType
   type: 13
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
 - display: Incidents Fetch Interval
   name: incidentFetchInterval
   type: 19
   required: false
   section: Collect
+  supportedModules:
+  - agentix
+  - xsiam
 description: This integration is configured automatically as part of the ServiceNow connector. Do not configure this integration directly. Set it up from the connector page instead.
 display: ServiceNow Fetch Issues (Standard Connector)
 name: ServiceNowFetchIssuesStandardConnector
