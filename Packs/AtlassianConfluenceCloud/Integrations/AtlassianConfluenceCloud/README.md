@@ -2921,7 +2921,7 @@ Returns the list of content of Confluence.
 | ConfluenceCloud.Content.version.by.isExternalCollaborator | Boolean | Whether the user is an external collaborator. |
 | ConfluenceCloud.Content.version.by._links.self | String | Link to the user who last updated the content. |
 | ConfluenceCloud.Content.version.when | Date | Date and time, in ISO 8601 format, when the content was updated. |
-| ConfluenceCloud.Content.version.friendlyWhen | String | Displays when the content was created. |
+| ConfluenceCloud.Content.version.friendlyWhen | String | Human-readable timestamp indicating when the content version was created. |
 | ConfluenceCloud.Content.version.message | String | Message of the updated content. |
 | ConfluenceCloud.Content.version.number | Number | Version number of the updated content. |
 | ConfluenceCloud.Content.version.minorEdit | Boolean | Whether the edit was minor. |
@@ -3558,7 +3558,7 @@ Note: Updating draft content is currently not supported.
 ### confluence-cloud-content-search
 
 ***
-Retrieves content using v1 Confluence Query Language (CQL) discovery, then retrieves page and blogpost bodies through REST API v2. Confluence has no equivalent v2 CQL endpoint.
+Retrieves content using v1 Confluence Query Language (CQL) discovery, then retrieves page and blogpost bodies through REST API v2. Confluence REST API v2 does not provide an equivalent CQL search endpoint.
 
 Discovery metadata and cursor pagination are preserved. Other content types are returned as provided by discovery, without body hydration. Each page/blogpost adds at least one API call, plus one per additional body format. Permission, rate-limit, and other hydration errors fail the command instead of returning partial results.
 
@@ -3673,6 +3673,67 @@ Legacy fields below depend on the metadata returned by CQL discovery. The v2 bod
 `!confluence-cloud-content-search query="type=page AND space=ABC" expand="body.view"`
 
 Storage bodies are available at `ConfluenceCloud.Content.body.storage.value`. When requested, rendered bodies are available at `ConfluenceCloud.Content.body.view.value`.
+
+#### Context Example
+
+```json
+{
+  "ConfluenceCloud": {
+    "Content": [
+      {
+        "id": "123456",
+        "type": "page",
+        "status": "current",
+        "title": "Getting Started",
+        "spaceId": "98765",
+        "space": {
+          "id": "98765",
+          "key": "ABC",
+          "name": "Example Space"
+        },
+        "authorId": "example-account-id",
+        "createdAt": "2024-01-15T12:34:56Z",
+        "history": {
+          "createdDate": "2024-01-15T12:34:56Z",
+          "createdBy": {
+            "accountId": "example-account-id"
+          }
+        },
+        "version": {
+          "number": 1,
+          "authorId": "example-account-id",
+          "createdAt": "2024-01-15T12:34:56Z"
+        },
+        "body": {
+          "storage": {
+            "value": "<p>Welcome to the documentation.</p>",
+            "representation": "storage"
+          }
+        },
+        "_links": {
+          "webui": "/spaces/ABC/pages/123456"
+        }
+      }
+    ],
+    "PageToken": {
+      "Content": {
+        "name": "confluence-cloud-content-search",
+        "next_page_token": "example-cursor"
+      }
+    }
+  }
+}
+```
+
+#### Human Readable Output
+
+>### Confluence Content Search Results
+>
+>| ID | Type | Title | Status | Space ID | Version |
+>| --- | --- | --- | --- | --- | --- |
+>| 123456 | page | Getting Started | current | 98765 | 1 |
+>
+>**Next Page Token:** `example-cursor`
 
 ### confluence-cloud-user-list
 
