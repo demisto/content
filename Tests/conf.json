@@ -6193,7 +6193,11 @@
         "DisableUser - Test": "AD test server rejects the password used by ad-create-user (unwillingToPerform) and the created Graph user is not found in time",
         "ExpirePassword - Test": "Intermittent, the created Graph user is not always found in time",
         "CertificateManagerSaaS - Test": "No instance",
-        "NextGenTrustSecurity - Test": "No instance"
+        "NextGenTrustSecurity - Test": "No instance",
+        "URL extraction test": "Times out intermittently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949",
+        "FormatURL-Test": "Times out intermittently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949",
+        "VerifyCIDR-Test": "Times out intermittently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949",
+        "Detect & Manage Phishing Campaigns - Test": "Times out consistently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
