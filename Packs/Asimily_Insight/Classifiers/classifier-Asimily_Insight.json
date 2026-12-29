@@ -15,5 +15,9 @@
         }
     },
     "type": "classification",
-    "version": -1
+    "version": -1,
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
 }

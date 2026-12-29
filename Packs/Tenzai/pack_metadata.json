@@ -41,6 +41,14 @@
     ],
     "supportedModules": [
         "agentix",
-        "xsiam"
+        "xsiam",
+        "edr",
+        "cloud",
+        "cloud_posture",
+        "cloud_runtime_security",
+        "asm",
+        "exposure_management",
+        "tim",
+        "xti"
     ]
 }

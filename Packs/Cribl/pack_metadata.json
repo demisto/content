@@ -22,7 +22,6 @@
     "created": "2026-04-15T10:37:20Z",
     "supportedModules": [
         "agentix",
-        "xsiam",
-        "edr"
+        "xsiam"
     ]
 }

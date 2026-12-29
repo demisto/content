@@ -31,6 +31,7 @@
         "nkanon"
     ],
     "supportedModules": [
+        "agentix",
         "xsiam"
     ]
 }

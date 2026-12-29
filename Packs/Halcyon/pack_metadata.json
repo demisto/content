@@ -30,7 +30,6 @@
         "platform"
     ],
     "supportedModules": [
-        "xsiam",
-        "edr"
+        "xsiam"
     ]
 }

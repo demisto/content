@@ -46,6 +46,7 @@
         "ThreatMon"
     ],
     "supportedModules": [
+        "agentix",
         "xsiam",
         "edr"
     ]

@@ -18,8 +18,6 @@
     ],
     "githubUser": [],
     "supportedModules": [
-        "agentix",
-        "xsiam",
-        "edr"
+        "xsiam"
     ]
 }

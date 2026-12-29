@@ -28,6 +28,7 @@
         "platform"
     ],
     "supportedModules": [
+        "agentix",
         "xsiam"
     ]
 }
