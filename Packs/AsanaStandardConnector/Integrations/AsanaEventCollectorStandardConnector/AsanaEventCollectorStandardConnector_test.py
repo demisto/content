@@ -1,0 +1,488 @@
+import pytest
+from freezegun import freeze_time
+
+import AsanaEventCollectorStandardConnector
+from AsanaEventCollectorStandardConnector import (
+    Client,
+    add_fields_to_events,
+    explain_error,
+    fetch_events,
+    EventSendError,
+    fetch_workspace_events,
+    get_calls_per_workspace,
+    get_events_command,
+    get_max_events_per_fetch,
+    order_workspaces,
+    normalize_server_url,
+    remove_ingested_events,
+    resolve_workspaces,
+    test_module as run_test_module,
+    update_checkpoint,
+)
+from CommonServerPython import DemistoException
+
+BASE_URL = "https://app.asana.com/api/1.0"
+FROZEN_NOW = "2026-12-15T10:00:00Z"
+FROZEN_NOW_ASANA = "2026-12-15T10:00:00.000Z"
+
+
+def audit_url(workspace_gid: str) -> str:
+    return f"{BASE_URL}/workspaces/{workspace_gid}/audit_log_events"
+
+
+def make_event(gid: str, created_at: str, event_type: str = "user_login_succeeded") -> dict:
+    return {
+        "gid": gid,
+        "created_at": created_at,
+        "event_type": event_type,
+        "event_category": "logins",
+        "actor": {"actor_type": "user", "gid": "1111", "name": "Jane Doe", "email": "jane@example.com"},
+        "resource": {"resource_type": "user", "gid": "1111", "name": "Jane Doe"},
+        "context": {"context_type": "web", "client_ip_address": "1.1.1.1"},
+    }
+
+
+def page(events: list[dict], offset: str | None = None) -> dict:
+    next_page = {"offset": offset, "path": "/x", "uri": "https://app.asana.com/x"} if offset else None
+    return {"data": events, "next_page": next_page}
+
+
+@pytest.fixture
+def client() -> Client:
+    return Client(server_url="https://app.asana.com")
+
+
+@pytest.fixture
+def mock_send(mocker):
+    return mocker.patch.object(AsanaEventCollectorStandardConnector, "send_events_to_xsiam")
+
+
+@pytest.fixture
+def mock_set_last_run(mocker):
+    return mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "setLastRun")
+
+
+# ---------- HELPERS ----------
+
+
+@pytest.mark.parametrize(
+    ("server_url", "expected"),
+    [
+        (None, "https://app.asana.com"),
+        ("", "https://app.asana.com"),
+        ("https://app.asana.com/", "https://app.asana.com"),
+        ("https://app.asana.com/api/1.0", "https://app.asana.com"),
+        ("https://app.asana.com/api/1.0/", "https://app.asana.com"),
+        (" https://asana.internal.example.com ", "https://asana.internal.example.com"),
+    ],
+)
+def test_normalize_server_url(server_url, expected):
+    assert normalize_server_url(server_url) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, 1000), ("", 1000), ("500", 500), ("50", 100), ("5000", 1000), (1000, 1000)],
+)
+def test_get_max_events_per_fetch(value, expected):
+    assert get_max_events_per_fetch(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("max_events", "workspace_count", "expected"),
+    [(1000, 1, 10), (1000, 2, 5), (1000, 3, 3), (1000, 10, 1), (1000, 25, 1), (100, 1, 1)],
+)
+def test_get_calls_per_workspace(max_events, workspace_count, expected):
+    assert get_calls_per_workspace(max_events, workspace_count) == expected
+
+
+def test_remove_ingested_events_drops_only_events_at_checkpoint():
+    state = {"last_created_at": "2026-12-15T10:00:00.000Z", "last_gids": ["1", "2"]}
+    events = [
+        make_event("1", "2026-12-15T10:00:00.000Z"),
+        make_event("3", "2026-12-15T10:00:00.000Z"),
+        make_event("2", "2026-12-15T10:00:01.000Z"),
+    ]
+    assert [event["gid"] for event in remove_ingested_events(events, state)] == ["3", "2"]
+
+
+def test_update_checkpoint_merges_gids_at_same_time():
+    state = {"last_created_at": "2026-12-15T10:00:00.000Z", "last_gids": ["1"]}
+    update_checkpoint(state, [make_event("2", "2026-12-15T10:00:00.000Z")])
+    assert state == {"last_created_at": "2026-12-15T10:00:00.000Z", "last_gids": ["1", "2"]}
+
+    update_checkpoint(state, [make_event("3", "2026-12-15T10:00:01.000Z"), make_event("4", "2026-12-15T10:00:01.000Z")])
+    assert state == {"last_created_at": "2026-12-15T10:00:01.000Z", "last_gids": ["3", "4"]}
+
+
+def test_update_checkpoint_ignores_empty_page():
+    state = {"last_created_at": "2026-12-15T10:00:00.000Z", "last_gids": ["1"]}
+    update_checkpoint(state, [])
+    assert state == {"last_created_at": "2026-12-15T10:00:00.000Z", "last_gids": ["1"]}
+
+
+def test_add_fields_to_events():
+    events = [make_event("1", "2026-12-15T10:00:00.000Z")]
+    add_fields_to_events(events)
+    assert events[0]["_time"] == "2026-12-15T10:00:00.000Z"
+    assert events[0]["_source_log_type"] == "audit_log"
+
+
+# ---------- WORKSPACES ----------
+
+
+def test_resolve_workspaces_uses_configured_ids(client, requests_mock):
+    assert resolve_workspaces(client, ["111", "222"]) == ["111", "222"]
+    assert not requests_mock.called
+
+
+def test_resolve_workspaces_lists_organizations_and_skips_personal_workspaces(client, requests_mock):
+    requests_mock.get(
+        f"{BASE_URL}/workspaces",
+        [
+            {"json": page([{"gid": "1", "is_organization": True}, {"gid": "2", "is_organization": False}], "next")},
+            {"json": page([{"gid": "3", "is_organization": True}])},
+        ],
+    )
+    assert resolve_workspaces(client, []) == ["1", "3"]
+    assert requests_mock.request_history[0].qs == {"limit": ["100"], "opt_fields": ["name,is_organization"]}
+    assert requests_mock.request_history[1].qs["offset"] == ["next"]
+
+
+def test_resolve_workspaces_without_organizations_raises(client, requests_mock):
+    requests_mock.get(f"{BASE_URL}/workspaces", json=page([{"gid": "2", "is_organization": False}]))
+    with pytest.raises(DemistoException, match="no access to an Asana organization"):
+        resolve_workspaces(client, [])
+
+
+@pytest.mark.parametrize(
+    ("status_code", "message"),
+    [
+        (403, "requires a Service Account with Full Permissions"),
+        (402, "requires a Service Account with Full Permissions"),
+        (401, "Authorization failed"),
+        (500, "Error in API call"),
+    ],
+)
+def test_resolve_workspaces_list_denied(client, requests_mock, status_code, message):
+    """A Service Account limited to the Audit Logs scope cannot list workspaces."""
+    requests_mock.get(f"{BASE_URL}/workspaces", status_code=status_code, json={"errors": [{"message": "error"}]})
+    with pytest.raises(DemistoException, match=message):
+        resolve_workspaces(client, [])
+
+
+# ---------- FETCH ----------
+
+
+@freeze_time(FROZEN_NOW)
+def test_fetch_workspace_events_first_fetch_starts_now(client, requests_mock):
+    requests_mock.get(
+        audit_url("1"),
+        [
+            {"json": page([make_event("a", "2026-12-15T10:00:01.000Z")], "offset-1")},
+            {"json": page([], "offset-2")},
+        ],
+    )
+    state: dict = {}
+    pages: list = []
+
+    ingested = fetch_workspace_events(client, "1", state, 10, pages.append, lambda: None)
+
+    first_request = requests_mock.request_history[0]
+    assert first_request.qs == {"limit": ["100"], "start_at": [FROZEN_NOW_ASANA.lower()]}
+    assert requests_mock.request_history[1].qs["offset"] == ["offset-1"]
+    assert ingested == 1
+    assert [len(events) for events in pages] == [1, 0]
+    # The streaming offset of the empty page is kept for the next fetch.
+    assert state == {
+        "start_at": FROZEN_NOW_ASANA,
+        "offset": "offset-2",
+        "last_created_at": "2026-12-15T10:00:01.000Z",
+        "last_gids": ["a"],
+    }
+
+
+@freeze_time(FROZEN_NOW)
+def test_fetch_workspace_events_no_events_keeps_start_time(client, requests_mock):
+    """Without matching events Asana returns no next_page. The original start time is kept, so no gap opens."""
+    requests_mock.get(audit_url("1"), json=page([]))
+    state: dict = {}
+
+    fetch_workspace_events(client, "1", state, 10, lambda _: None, lambda: None)
+
+    assert state == {"start_at": FROZEN_NOW_ASANA}
+
+
+def test_fetch_workspace_events_resumes_from_saved_offset_within_budget(client, requests_mock):
+    requests_mock.get(
+        audit_url("1"),
+        [
+            {"json": page([make_event("b", "2026-12-15T10:01:00.000Z")], "offset-2")},
+            {"json": page([make_event("c", "2026-12-15T10:02:00.000Z")], "offset-3")},
+            {"json": page([make_event("d", "2026-12-15T10:03:00.000Z")], "offset-4")},
+        ],
+    )
+    state = {
+        "start_at": "2026-12-15T10:00:00.000Z",
+        "offset": "offset-1",
+        "last_created_at": "2026-12-15T10:00:01.000Z",
+        "last_gids": ["a"],
+    }
+
+    ingested = fetch_workspace_events(client, "1", state, 2, lambda _: None, lambda: None)
+
+    assert ingested == 2
+    assert requests_mock.call_count == 2
+    assert requests_mock.request_history[0].qs["offset"] == ["offset-1"]
+    assert state["offset"] == "offset-3"
+    assert state["last_created_at"] == "2026-12-15T10:02:00.000Z"
+    assert state["last_gids"] == ["c"]
+
+
+def test_fetch_workspace_events_expired_offset_restarts_from_checkpoint(client, requests_mock):
+    requests_mock.get(
+        audit_url("1"),
+        [
+            {"status_code": 400, "json": {"errors": [{"message": "offset: Your pagination token has expired."}]}},
+            {
+                "json": page(
+                    [make_event("a", "2026-12-15T10:00:01.000Z"), make_event("b", "2026-12-15T10:00:02.000Z")],
+                    "offset-new",
+                )
+            },
+            {"json": page([], "offset-new-2")},
+        ],
+    )
+    state = {
+        "start_at": "2026-12-15T10:00:00.000Z",
+        "offset": "offset-old",
+        "last_created_at": "2026-12-15T10:00:01.000Z",
+        "last_gids": ["a"],
+    }
+    pages: list = []
+
+    fetch_workspace_events(client, "1", state, 10, pages.append, lambda: None)
+
+    restarted = requests_mock.request_history[1]
+    assert "offset" not in restarted.qs
+    assert restarted.qs["start_at"] == ["2026-12-15t10:00:01.000z"]
+    # Event "a" was already ingested at the checkpoint time.
+    assert [event["gid"] for event in pages[0]] == ["b"]
+    assert state["offset"] == "offset-new-2"
+    assert state["last_gids"] == ["b"]
+
+
+def test_fetch_workspace_events_bad_request_without_offset_raises(client, requests_mock):
+    requests_mock.get(audit_url("1"), status_code=400, json={"errors": [{"message": "start_at: invalid"}]})
+    with pytest.raises(DemistoException):
+        fetch_workspace_events(client, "1", {"start_at": "2026-12-15T10:00:00.000Z"}, 10, lambda _: None, lambda: None)
+
+
+def test_fetch_events_sends_every_page_and_saves_state(client, requests_mock, mock_send, mock_set_last_run):
+    requests_mock.get(
+        audit_url("1"),
+        [
+            {"json": page([make_event("a", "2026-12-15T10:00:01.000Z")], "offset-1")},
+            {"json": page([make_event("b", "2026-12-15T10:00:02.000Z")], "offset-2")},
+            {"json": page([], "offset-3")},
+        ],
+    )
+    last_run = {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}}}
+
+    total = fetch_events(client, ["1"], 1000, last_run)
+
+    assert total == 2
+    assert mock_send.call_count == 2
+    sent = mock_send.call_args_list[0].kwargs
+    assert sent["vendor"] == "asana"
+    assert sent["product"] == "asana"
+    assert sent["events"][0]["_time"] == "2026-12-15T10:00:01.000Z"
+    assert sent["events"][0]["_source_log_type"] == "audit_log"
+    saved = mock_set_last_run.call_args.args[0]
+    assert saved["workspaces"]["1"]["offset"] == "offset-3"
+    assert saved["workspaces"]["1"]["last_gids"] == ["b"]
+    # The last run passed in is not changed.
+    assert last_run == {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}}}
+
+
+def test_fetch_events_splits_budget_between_workspaces(client, requests_mock, mock_send, mock_set_last_run):
+    for workspace_gid in ("1", "2"):
+        requests_mock.get(
+            audit_url(workspace_gid),
+            json=page([make_event(f"{workspace_gid}-x", "2026-12-15T10:00:01.000Z")], "more"),
+        )
+    last_run = {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}, "2": {"start_at": "2026-12-15T10:00:00.000Z"}}}
+
+    fetch_events(client, ["1", "2"], 200, last_run)
+
+    calls = [request.path for request in requests_mock.request_history]
+    assert calls == ["/api/1.0/workspaces/1/audit_log_events", "/api/1.0/workspaces/2/audit_log_events"]
+
+
+def test_fetch_events_rate_limit_ends_cycle(client, requests_mock, mock_send, mock_set_last_run):
+    requests_mock.get(audit_url("1"), status_code=429, headers={"Retry-After": "30"}, json={})
+    requests_mock.get(audit_url("2"), json=page([]))
+    last_run = {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}}}
+
+    total = fetch_events(client, ["1", "2"], 1000, last_run)
+
+    assert total == 0
+    assert not requests_mock.request_history[-1].path.endswith("/2/audit_log_events")
+    assert mock_set_last_run.call_args.args[0] == {
+        "workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}},
+        "next_workspace": "1",
+    }
+
+
+def test_fetch_events_send_failure_keeps_state(client, requests_mock, mock_send, mock_set_last_run):
+    """A page that fails to send must not move the saved state, so the next fetch gets it again."""
+    requests_mock.get(
+        audit_url("1"),
+        [
+            {"json": page([make_event("a", "2026-12-15T10:00:01.000Z")], "offset-1")},
+            {"json": page([make_event("b", "2026-12-15T10:00:02.000Z")], "offset-2")},
+        ],
+    )
+    mock_send.side_effect = [None, DemistoException("XSIAM is unavailable")]
+    last_run = {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}}}
+
+    with pytest.raises(EventSendError, match="XSIAM is unavailable"):
+        fetch_events(client, ["1"], 1000, last_run)
+
+    # The last save is the one after page "a". Page "b" is fetched again from offset-1.
+    saved = mock_set_last_run.call_args.args[0]
+    assert saved["workspaces"]["1"]["offset"] == "offset-1"
+    assert saved["workspaces"]["1"]["last_gids"] == ["a"]
+    assert mock_set_last_run.call_count == 1
+
+
+def test_fetch_workspace_events_send_failure_leaves_state(client, requests_mock):
+    requests_mock.get(audit_url("1"), json=page([make_event("a", "2026-12-15T10:00:01.000Z")], "offset-1"))
+    state = {"start_at": "2026-12-15T10:00:00.000Z"}
+    save_calls: list = []
+
+    def failing_send(_events: list) -> None:
+        raise EventSendError("failed")
+
+    with pytest.raises(EventSendError):
+        fetch_workspace_events(client, "1", state, 10, failing_send, lambda: save_calls.append(1))
+
+    assert state == {"start_at": "2026-12-15T10:00:00.000Z"}
+    assert save_calls == []
+
+
+def test_fetch_events_rate_limit_starts_next_cycle_at_limited_workspace(client, requests_mock, mock_send, mock_set_last_run):
+    requests_mock.get(audit_url("1"), json=page([]))
+    requests_mock.get(audit_url("2"), status_code=429, headers={"Retry-After": "30"}, json={})
+    requests_mock.get(audit_url("3"), json=page([]))
+
+    fetch_events(client, ["1", "2", "3"], 1000, {})
+
+    saved = mock_set_last_run.call_args.args[0]
+    assert saved["next_workspace"] == "2"
+
+    requests_mock.reset_mock()
+    requests_mock.get(audit_url("2"), json=page([]))
+    fetch_events(client, ["1", "2", "3"], 1000, saved)
+
+    calls = [request.path.split("/")[4] for request in requests_mock.request_history]
+    assert calls == ["2", "3", "1"]
+    # A cycle without a rate limit clears the rotation.
+    assert "next_workspace" not in mock_set_last_run.call_args.args[0]
+
+
+@pytest.mark.parametrize(
+    ("first_gid", "expected"),
+    [
+        (None, ["1", "2", "3"]),
+        ("2", ["2", "3", "1"]),
+        ("9", ["1", "2", "3"]),
+    ],
+)
+def test_order_workspaces(first_gid, expected):
+    assert order_workspaces(["1", "2", "3"], first_gid) == expected
+
+
+def test_fetch_events_one_workspace_fails(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    mock_error = mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "error")
+    requests_mock.get(audit_url("1"), status_code=403, json={"errors": [{"message": "Forbidden"}]})
+    requests_mock.get(audit_url("2"), json=page([make_event("a", "2026-12-15T10:00:01.000Z")], "more"))
+    last_run = {"workspaces": {"2": {"start_at": "2026-12-15T10:00:00.000Z"}}}
+
+    total = fetch_events(client, ["1", "2"], 100, last_run)
+
+    assert total == 1
+    assert "Access to the audit log of workspace 1 was denied" in mock_error.call_args.args[0]
+
+
+def test_fetch_events_every_workspace_fails(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "error")
+    requests_mock.get(audit_url("1"), status_code=402, json={"errors": [{"message": "Payment Required"}]})
+    with pytest.raises(DemistoException, match="Enterprise"):
+        fetch_events(client, ["1"], 1000, {})
+
+
+# ---------- COMMANDS ----------
+
+
+def test_test_module(client, requests_mock):
+    requests_mock.get(audit_url("1"), json=page([make_event("a", "2026-12-15T10:00:01.000Z")], "x"))
+    assert run_test_module(client, ["1"]) == "ok"
+    assert requests_mock.last_request.qs == {"limit": ["1"]}
+
+
+@pytest.mark.parametrize(
+    ("status_code", "message"),
+    [
+        (401, "Authorization failed"),
+        (402, "Enterprise"),
+        (403, "Enterprise"),
+        (404, "Workspace 1 was not found"),
+    ],
+)
+def test_test_module_errors(client, requests_mock, status_code, message):
+    requests_mock.get(audit_url("1"), status_code=status_code, json={"errors": [{"message": "error"}]})
+    with pytest.raises(DemistoException, match=message):
+        run_test_module(client, ["1"])
+
+
+def test_explain_error_without_response():
+    assert explain_error(DemistoException("boom"), "1") == "boom"
+
+
+@freeze_time(FROZEN_NOW)
+def test_get_events_command_paginates_up_to_limit(client, requests_mock, mock_send):
+    requests_mock.get(
+        audit_url("1"),
+        [
+            {"json": page([make_event(str(i), "2026-12-15T09:30:00.000Z") for i in range(100)], "offset-1")},
+            {"json": page([make_event(str(i), "2026-12-15T09:31:00.000Z") for i in range(100, 150)], "offset-2")},
+        ],
+    )
+
+    result = get_events_command(client, ["1"], {"limit": "150", "end_at": "2026-12-15T09:45:00Z"})
+
+    assert len(result.raw_response) == 150
+    assert requests_mock.request_history[0].qs == {
+        "limit": ["100"],
+        "start_at": ["2026-12-15t09:00:00.000z"],
+        "end_at": ["2026-12-15t09:45:00.000z"],
+    }
+    assert requests_mock.request_history[1].qs["limit"] == ["50"]
+    assert requests_mock.request_history[1].qs["offset"] == ["offset-1"]
+    assert "Asana Audit Log Events" in result.readable_output
+    mock_send.assert_not_called()
+
+
+def test_get_events_command_pushes_events(client, requests_mock, mock_send):
+    requests_mock.get(audit_url("2"), json=page([make_event("a", "2026-12-15T09:30:00.000Z")], "offset-1"))
+
+    get_events_command(client, ["1"], {"workspace_ids": "2", "limit": "1", "should_push_events": "true"})
+
+    assert requests_mock.last_request.path == "/api/1.0/workspaces/2/audit_log_events"
+    sent = mock_send.call_args.kwargs["events"]
+    assert sent[0]["_time"] == "2026-12-15T09:30:00.000Z"
+
+
+def test_client_selects_log_collection_capability(client):
+    assert client._resolve_ucp_capability() == ("log-collection", None)
