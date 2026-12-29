@@ -1874,6 +1874,7 @@ class AssistantMessagingHandler:
         )
 
         # Delete thinking indicator if it exists (before sending first response)
+        thinking_indicator_cleared = False
         if assistant_id_key in assistant_context:
             thinking_ts = assistant_context[assistant_id_key].get(THINKING_MESSAGE_ID_KEY)
             if thinking_ts:
@@ -1885,6 +1886,7 @@ class AssistantMessagingHandler:
                 except Exception as e:
                     demisto.error(f"{error_prefix}: {e}")
                 assistant_context[assistant_id_key].pop(THINKING_MESSAGE_ID_KEY, None)
+                thinking_indicator_cleared = True
 
         # Group messages by type category
         grouped = self._group_messages_by_type(messages)
@@ -1947,7 +1949,7 @@ class AssistantMessagingHandler:
                         message_id=msg_id,
                         agent_name=agent_name,
                         user_id=user_id,
-                        completed=msg_is_final,
+                        completed=msg_is_final or show_feedback,
                         metadata=msg_metadata,
                         show_feedback=show_feedback,
                     )
@@ -1975,9 +1977,10 @@ class AssistantMessagingHandler:
             if should_release_lock:
                 del assistant_context[assistant_id_key]
                 self.update_context({self.CONTEXT_KEY: assistant_context})
-            elif new_status:
-                assistant_context[assistant_id_key]["status"] = new_status
-                assistant_context[assistant_id_key]["last_updated"] = datetime.now(UTC).timestamp()
+            elif new_status or thinking_indicator_cleared:
+                if new_status:
+                    assistant_context[assistant_id_key]["status"] = new_status
+                    assistant_context[assistant_id_key]["last_updated"] = datetime.now(UTC).timestamp()
                 self.update_context({self.CONTEXT_KEY: assistant_context})
 
         demisto.results("Agent response sent successfully.")

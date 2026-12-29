@@ -1904,7 +1904,7 @@ script:
     deprecated: true
     description: Runs an advanced indicator search.
     name: threatq-advanced-search
-  dockerimage: demisto/python3:3.12.13.10325753
+  dockerimage: demisto/python3:3.12.16.14990175
   script: ''
   subtype: python3
   type: python

@@ -1,5 +1,7 @@
 category: IT Services
 provider: IBM
+sectionorder:
+- Connect
 commonfields:
   id: AnsibleHCloud
   version: -1
@@ -11,12 +13,14 @@ configuration:
   name: creds
   required: true
   type: 9
+  section: Connect
 - additionalinfo: This is the API Endpoint for the Hetzner Cloud.
   defaultvalue: https://api.hetzner.cloud/v1
   display: Endpoint
   name: endpoint
   required: true
   type: 0
+  section: Connect
 description: Manage your Hetzner Cloud environment.
 display: Ansible HCloud
 fromversion: 6.0.0
@@ -385,7 +389,7 @@ script:
     - contextPath: HCloud.HcloudVolumeInfo.hcloud_volume_info
       description: The volume infos as list.
       type: unknown
-  dockerimage: demisto/ansible-runner:1.0.0.14691907
+  dockerimage: demisto/ansible-runner:1.0.0.16131418
   script: ''
   subtype: python3
   type: python

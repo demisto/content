@@ -1,10 +1,13 @@
+import demistomock as demisto
 import pytest
 from CommonServerPython import CommandResults, DemistoException
 from pytest import raises  # noqa: PT013
 from SingleConnect import (
+    DEPRECATED_COMMANDS,
     Client,
     get_sapm_user_info_command,
     list_all_sapm_accounts_command,
+    main,
     search_sapm_with_secret_name_command,
     show_password_command,
 )
@@ -18,13 +21,13 @@ from test_data.http_responses import (
 
 UNEXPECTED_RESPONSE_FORMAT = "Unexpected response format"
 
-ERROR_SINGLE_CONNECT = "Error in Single Connect API call"
+ERROR_KRON_PAM = "Error in Kron PAM API call"
 
 ARGS_SEARCH_SAPM_WITH_SECRET_NAME = {"secret_name": "account7"}
 
 ARGS_GET_SAPM_USER_INFO = {"device_ip": "123141"}
 
-ARGS_SHOW_PASSWORD = {"password_expiration_in_minute": 30, "sapm_db_id": 642365, "comment": "reason for password request"}
+ARGS_SHOW_PASSWORD = {"password_expiration_in_minute": 30, "vault_db_id": 642365, "comment": "reason for password request"}
 
 EMPTY_DICT = {}
 
@@ -35,6 +38,8 @@ AUTHENTICATION_ERROR_RESPONSE = "Error in API call [401]"
 AUTHENTICATION_ERROR_MESSAGE = "Authentication Error: Make sure username and password are correctly set"
 
 HEADER_XSRF_TOKEN = {"XSRF-TOKEN": "4b6794ebc982f8aa3786d745555d8dc3"}
+
+PARAMS = {"url": "https://localhost", "credentials": {"identifier": "admin", "password": "admin"}}
 
 
 @pytest.mark.parametrize(
@@ -70,7 +75,7 @@ def test_search_sapm_account_commands(search_command, args, invalid_response_typ
 
     with raises(Exception, match=UNEXPECTED_RESPONSE_FORMAT):
         search_command(client, **args)
-    with raises(Exception, match=ERROR_SINGLE_CONNECT):
+    with raises(Exception, match=ERROR_KRON_PAM):
         search_command(client, **args)
 
 
@@ -94,7 +99,7 @@ def test_single_connect_commands(command, args, http_response, invalid_response_
 
     with raises(Exception, match=UNEXPECTED_RESPONSE_FORMAT):
         command(client, **args)
-    with raises(Exception, match=ERROR_SINGLE_CONNECT):
+    with raises(Exception, match=ERROR_KRON_PAM):
         command(client, **args)
 
 
@@ -109,3 +114,20 @@ def test_generate_token_success(requests_mock):
     requests_mock.post("https://localhost/aioc-rest-web/rest/login", headers=HEADER_XSRF_TOKEN)
     client = Client(base_url="https://localhost", username="admin", password="admin", use_ssl=False, proxy=False)
     assert HEADER_XSRF_TOKEN.get("XSRF-TOKEN") == client._token
+
+
+@pytest.mark.parametrize("deprecated_command, replacement_command", list(DEPRECATED_COMMANDS.items()))
+def test_deprecated_commands_return_error(deprecated_command, replacement_command, mocker):
+    mocker.patch.object(demisto, "command", return_value=deprecated_command)
+    mocker.patch.object(demisto, "params", return_value=PARAMS)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(Client, "_generate_token")
+    mocker.patch.object(Client, "logout")
+    return_error_mock = mocker.patch("SingleConnect.return_error")
+
+    main()
+
+    assert return_error_mock.call_args[0][0] == (
+        f"Failed to execute {deprecated_command} command. "
+        f"Error: {deprecated_command} command is deprecated. Use {replacement_command} instead."
+    )

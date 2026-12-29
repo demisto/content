@@ -150,7 +150,7 @@ script:
       name: since_datetime
     description: Gets events from Cisco Webex.
     name: cisco-webex-get-compliance-officer-events
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetchevents: true
   runonce: false
   script: ''

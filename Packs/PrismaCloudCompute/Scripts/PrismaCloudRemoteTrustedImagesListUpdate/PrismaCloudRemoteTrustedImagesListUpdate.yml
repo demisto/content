@@ -22,7 +22,7 @@ dependson:
   must:
   - '|||prisma-cloud-compute-trusted-images-update'
 runonce: false
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175
 runas: DBotWeakRole
 engineinfo: {}
 fromversion: 6.9.0
