@@ -360,7 +360,7 @@ Retrieves the AWS account password policy. Required IAM permission: iam:GetAccou
 ### aws-iam-account-password-policy-update
 
 ***
-Creates or updates AWS account password policy. Required IAM permission: iam:UpdateAccountPasswordPolicy.
+Creates or updates AWS account password policy. Required IAM permission: iam:UpdateAccountPasswordPolicy, iam:GetAccountPasswordPolicy.
 
 #### Base Command
 

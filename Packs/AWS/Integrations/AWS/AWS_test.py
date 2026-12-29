@@ -23027,6 +23027,7 @@ def test_cspm_remediation_health_check_success(mocker):
     When: cspm_remediation_health_check is called.
     Then: None is returned, and only an STS client is created to call get_caller_identity with the credentials.
     """
+    mocker.patch("AWS.is_gov_account", return_value=False)
     from AWS import AWSServices, cspm_remediation_health_check
 
     mock_sts_client = mocker.Mock()
@@ -23048,6 +23049,7 @@ def test_cspm_remediation_health_check_failure(mocker):
     When: cspm_remediation_health_check is called.
     Then: A connectivity error (ERROR) with the AUTOMATION-format fields and the failure reason is returned.
     """
+    mocker.patch("AWS.is_gov_account", return_value=False)
     from AWS import cspm_remediation_health_check
     from COOCApiModule import ErrorType, HealthStatus
 
@@ -23074,6 +23076,7 @@ def test_health_check_success_calls_get_caller_identity(mocker):
     When: health_check is called.
     Then: None is returned, and get_caller_identity is called once, using the credentials, after all service clients.
     """
+    mocker.patch("AWS.is_gov_account", return_value=False)
     from AWS import AWSServices, health_check
 
     mock_client = mocker.Mock()
@@ -23095,6 +23098,7 @@ def test_health_check_invalid_credentials(mocker):
     When: health_check is called.
     Then: A connectivity error with the failure reason is returned.
     """
+    mocker.patch("AWS.is_gov_account", return_value=False)
     from AWS import health_check
     from COOCApiModule import ErrorType
 
@@ -23107,3 +23111,24 @@ def test_health_check_invalid_credentials(mocker):
     assert result is not None
     assert result.to_dict()["error"] == ErrorType.CONNECTIVITY_ERROR
     assert result.to_dict()["message"] == "Failed to connect to AWS: Invalid token"
+
+
+@pytest.mark.parametrize("health_check_name", ["health_check", "cspm_remediation_health_check"])
+def test_health_check_gov_account_skips_sts(mocker, health_check_name):
+    """
+    Given: A GovCloud account.
+    When: A health check is run.
+    Then: No error is returned, the STS client is created, and get_caller_identity is not called.
+    """
+    import AWS
+
+    mock_is_gov_account = mocker.patch("AWS.is_gov_account", return_value=True)
+    mock_client = mocker.Mock()
+    mock_get_service_client = mocker.patch("AWS.get_service_client", return_value=(mock_client, None))
+
+    result = getattr(AWS, health_check_name)({"key": "key"}, "123456789012", "connector-1")
+
+    assert result is None
+    mock_is_gov_account.assert_called_once_with("connector-1", "123456789012")
+    assert mock_get_service_client.call_args.kwargs["service_name"] == AWS.AWSServices.STS
+    mock_client.get_caller_identity.assert_not_called()

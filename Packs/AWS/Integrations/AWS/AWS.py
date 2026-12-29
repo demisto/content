@@ -11985,11 +11985,11 @@ COMMAND_REQUIREMENTS: dict[str, tuple[AWSServices, list[str]]] = {
             "iam:CreateServiceLinkedRole",
             "s3:GetBucketPolicy",
             "s3:PutBucketPolicy",
-            "logs: CreateLogDelivery",
-            "DeleteLogDelivery",
-            "GetLogDelivery",
-            "ListLogDeliveries",
-            "UpdateLogDelivery",
+            "logs:CreateLogDelivery",
+            "logs:DeleteLogDelivery",
+            "logs:GetLogDelivery",
+            "logs:ListLogDeliveries",
+            "logs:UpdateLogDelivery",
         ],
     ),
 }
@@ -12257,7 +12257,7 @@ def print_debug_logs(client: BotoClient, message: str):
     demisto.debug(f"[{service_name}] {demisto.command()}: {message}")
 
 
-def _validate_caller_identity(timeout: int, credentials: dict = {}, params: dict = {}) -> None:
+def _validate_caller_identity(timeout: int, credentials: dict = {}, params: dict = {}, call_sts: bool = True) -> None:
     """
     Create an STS client and call ``sts:GetCallerIdentity``, which requires no IAM permissions.
 
@@ -12265,6 +12265,7 @@ def _validate_caller_identity(timeout: int, credentials: dict = {}, params: dict
         timeout (int): Connect and read timeout in seconds.
         credentials (dict): Platform-supplied credentials. Empty on the marketplace path.
         params (dict): Integration configuration parameters.
+        call_sts (bool): Whether to call ``sts:GetCallerIdentity``. When False, only the STS client is created.
 
     Raises:
         Exception: If the client cannot be created or the credentials are rejected.
@@ -12275,6 +12276,9 @@ def _validate_caller_identity(timeout: int, credentials: dict = {}, params: dict
         service_name=AWSServices.STS,
         config=Config(connect_timeout=timeout, read_timeout=timeout, retries={"max_attempts": 1}),
     )
+    if not call_sts:
+        demisto.debug("[COOC_HEALTHCHECK] [AWS] STS client created, skipping sts.GetCallerIdentity")
+        return
     demisto.debug("[COOC_HEALTHCHECK] [AWS] calling sts.GetCallerIdentity")
     sts_client.get_caller_identity()
     demisto.debug("[COOC_HEALTHCHECK] [AWS] sts.GetCallerIdentity succeeded")
@@ -12284,6 +12288,9 @@ def _check_credentials(credentials: dict, account_id: str, connector_id: str) ->
     """
     Validate the credentials of an account as part of a health check.
 
+    For GovCloud accounts only the STS client is created: their credentials are rejected outside the
+    ``aws-us-gov`` partition, and the relevant GovCloud region of the account is unknown.
+
     Args:
         credentials (dict): AWS credentials
         account_id (str): AWS account ID
@@ -12292,8 +12299,9 @@ def _check_credentials(credentials: dict, account_id: str, connector_id: str) ->
     Returns:
         HealthCheckError | None: A connectivity error (ERROR) if the credentials could not be validated, None otherwise.
     """
+    is_gov = is_gov_account(connector_id, account_id)
     try:
-        _validate_caller_identity(timeout=3, credentials=credentials)
+        _validate_caller_identity(timeout=3, credentials=credentials, call_sts=not is_gov)
     except Exception as err:
         demisto.debug(f"[AWS Health Check] Failed to validate the credentials of {account_id=}: {type(err).__name__}: {err}")
         return HealthCheckError(

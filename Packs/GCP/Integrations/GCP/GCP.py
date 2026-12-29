@@ -683,6 +683,7 @@ COMMAND_REQUIREMENTS: dict[str, tuple[GCPServices, list[str]]] = {
         GCPServices.COMPUTE,
         ["compute.subnetworks.setPrivateIpGoogleAccess"],
     ),
+    "gcp-compute-instance-metadata-set": (GCPServices.COMPUTE, ["compute.instances.setMetadata"]),
     "gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action": (
         GCPServices.CONTAINER,
         ["container.clusters.update"],

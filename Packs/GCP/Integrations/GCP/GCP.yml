@@ -39,7 +39,7 @@ description: "Manage and secure Google Cloud Platform resources. On Cortex Platf
 script:
   commands:
   - name: gcp-compute-firewall-patch
-    description: "Updates a specific firewall rule with the data included in the request. Required permissions: compute.firewalls.update, compute.firewalls.get, compute.firewalls.list, compute.networks.updatePolicy, compute.networks.list."
+    description: "Updates a specific firewall rule with the data included in the request. Required permissions: compute.firewalls.update, compute.firewalls.get, compute.networks.updatePolicy."
     arguments:
     - name: project_id
       required: false
@@ -2160,7 +2160,7 @@ script:
 
 
   - name: gcp-compute-subnet-update
-    description: "Enables flow logs or Private Google Access on a subnet. Required permissions: compute.subnetworks.setPrivateIpGoogleAccess, compute.subnetworks.update, compute.subnetworks.get, compute.subnetworks.list."
+    description: "Enables flow logs or Private Google Access on a subnet. Required permissions: compute.subnetworks.setPrivateIpGoogleAccess, compute.subnetworks.update, compute.subnetworks.get."
     arguments:
     - name: project_id
       required: false

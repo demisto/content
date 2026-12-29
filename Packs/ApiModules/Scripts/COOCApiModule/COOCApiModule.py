@@ -244,7 +244,7 @@ def get_accounts_by_connector_id(connector_id: str, max_results: int | None = 1)
     """
     all_accounts = []
     next_token = ""
-    demisto.debug(f"[COOC_HEALTHCHECK] [COOC API] Fetching accounts for connector: {connector_id=}, {max_results=}")
+    demisto.debug(f"[COOC API] Fetching accounts for connector: {connector_id=}, {max_results=}")
     try:
         while True:
             params = {"entity_type": "connector", "entity_id": connector_id}
@@ -256,10 +256,6 @@ def get_accounts_by_connector_id(connector_id: str, max_results: int | None = 1)
             accounts = res_json.get("values", [])
             all_accounts.extend([a for a in accounts if a.get("account_type") == "ACCOUNT" and a.get("account_id")])
             next_token = res_json.get("next_token", "")
-            demisto.debug(
-                f"[COOC_HEALTHCHECK] [COOC API] Accounts page received: page_size={len(accounts)}, "
-                f"valid_accounts_so_far={len(all_accounts)}, has_next_token={bool(next_token)}"
-            )
             if not next_token or (max_results and len(all_accounts) >= max_results):
                 break
     except Exception as e:
@@ -269,7 +265,7 @@ def get_accounts_by_connector_id(connector_id: str, max_results: int | None = 1)
         )
         raise DemistoException(f"Failed to fetch accounts for connector: {str(e)}")
 
-    demisto.debug(f"[COOC_HEALTHCHECK] [COOC API] Found {len(all_accounts)} valid accounts for connector {connector_id}")
+    demisto.debug(f"[COOC API] Found {len(all_accounts)} valid accounts for connector {connector_id}")
 
     if max_results:
         return all_accounts[:max_results]
@@ -422,12 +418,7 @@ def get_proxydome_token() -> str:
     headers = {"Metadata-Flavor": "Google"}
     proxies = {"http": "", "https": ""}
 
-    demisto.debug(f"[COOC_HEALTHCHECK] [COOC API] Requesting ProxyDome token, audience_set={bool(params['audience'])}")
     response = requests.get(url, headers=headers, params=params, proxies=proxies)
-    demisto.debug(
-        f"[COOC_HEALTHCHECK] [COOC API] ProxyDome token response: status_code={response.status_code}, "
-        f"token_length={len(response.text or '')}"
-    )
     return response.text
 
 
@@ -557,8 +548,7 @@ def validate_command_is_allowed(
 
     Users with full permissions may run every command. Users with the CSPM Remediation permission set
     may only run commands whose required permissions are all in ``allowed_permissions``.
-    Commands with no known required permissions, and the commands in ``blocked_commands``, are not allowed
-    with the CSPM Remediation permission set.
+    Commands with no known required permissions are not allowed with the CSPM Remediation permission set.
     The ``test-module`` command and the commands in ``always_allowed_commands`` are always allowed.
 
     Args:
@@ -570,8 +560,6 @@ def validate_command_is_allowed(
             False if the user is granted only the CSPM Remediation permission set.
         always_allowed_commands (set[str] | frozenset[str]): Commands that require no cloud resource permissions
             and are allowed with the CSPM Remediation permission set (e.g. authentication commands).
-        blocked_commands (set[str] | frozenset[str]): Commands that are not allowed with the CSPM Remediation
-            permission set even if all their required permissions are allowed (e.g. deprecated commands).
 
     Raises:
         DemistoException: If the command is not allowed with the CSPM Remediation permission set.
