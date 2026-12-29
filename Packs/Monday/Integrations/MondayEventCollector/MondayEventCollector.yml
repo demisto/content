@@ -104,7 +104,7 @@ script:
   - name: monday-auth-test
     description: Run this command to test the connectivity to Monday.
     arguments: []
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetchevents: true
   runonce: false
   script: '-'
