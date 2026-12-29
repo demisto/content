@@ -1,8 +1,7 @@
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa
-import base64
-import hashlib
+from datetime import UTC
 
 from dateutil import parser
 
@@ -64,12 +63,17 @@ ORG_ID_REQUIRED_MESSAGE = "Organization ID is required for Admin Audit Events an
 """ HELPER FUNCTIONS """
 
 
+def utc_now() -> datetime:
+    """Returns the current UTC time as a naive datetime (the API expects a trailing Z, not an offset)."""
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
 def date_time_to_iso_format(date_time: datetime) -> str:
     """Returns the datetime as an ISO 8601 string with milliseconds and a trailing Z."""
     return f"{date_time.isoformat(timespec='milliseconds')}Z"
 
 
-def add_fields_to_events(events: list[dict], event_type: str):
+def add_fields_to_events(events: list[dict], event_type: str) -> None:
     """Adds the `_time` and `source_log_type` fields to every event."""
     for event in events:
         event["_time"] = event.get("created")
@@ -113,57 +117,24 @@ def webex_message(error: Exception) -> str:
         body = error.res.json()  # type: ignore[attr-defined]
     except Exception:
         return ""
+    if not isinstance(body, dict):
+        return ""
     message = body.get("message") or "; ".join(e.get("description", "") for e in body.get("errors", []) if isinstance(e, dict))
     tracking_id = body.get("trackingId")
     details = ", ".join(part for part in (message, f"tracking ID {tracking_id}" if tracking_id else "") if part)
     return f" (Webex: {details})" if details else ""
 
 
-def fingerprint(secret: str) -> str:
-    """Returns a short, non-reversible fingerprint of a secret, so logs can show which token was used."""
-    return hashlib.sha256(secret.encode()).hexdigest()[:12] if secret else "none"
-
-
-def decode_org_id(org_id: str) -> str:
-    """Returns the decoded Webex org ID (for example ciscospark://us/ORGANIZATION/<uuid>), or the input as-is."""
-    try:
-        return base64.b64decode(org_id + "=" * (-len(org_id) % 4)).decode()
-    except Exception:
-        return org_id
-
-
-def ucp_token_summary() -> str:
-    """Describes the Log Collection token the platform returns, without exposing any secret value."""
-    try:
-        method_id = get_ucp_method_unique_id(UCP_CAPABILITY)
-        credentials = get_ucp_credentials(method_id)
-    except Exception as e:
-        return f"unavailable ({type(e).__name__}: {e})"
-    data = credentials.get("oauth2", credentials)
-    metadata = {
-        key: value
-        for key, value in data.items()
-        if not any(word in key.lower() for word in ("token", "secret", "password", "key", "code"))
-    }
-    access_token = data.get("access_token", "")
-    return (
-        f"method={method_id} credential_keys={sorted(credentials)} token_sha256={fingerprint(access_token)} "
-        f"token_length={len(access_token)} token_type={data.get('token_type')} metadata={metadata}"
-    )
-
-
 def log_api_diagnostics(event_type: str, error: Exception) -> None:
-    """Logs the exact request sent and the response received for a failed call, with the token fingerprinted."""
+    """Logs the request and Webex tracking ID of a failed call, without any token, headers or body."""
     response = getattr(error, "res", None)
-    if response is None:
-        demisto.info(f"[CiscoWebexDiag] {event_type}: no HTTP response ({type(error).__name__}: {error})")
+    request = getattr(response, "request", None)
+    if response is None or request is None:
+        demisto.debug(f"[CiscoWebex] {event_type}: no HTTP response ({type(error).__name__}: {error})")
         return
-    request = response.request
-    sent_token = (request.headers.get("Authorization") or "").partition(" ")[2]
-    demisto.info(
-        f"[CiscoWebexDiag] {event_type}: {request.method} {request.url} -> {response.status_code} "
-        f"sent_token_sha256={fingerprint(sent_token)} trackingid={response.headers.get('trackingid')} "
-        f"response_headers={dict(response.headers)} body={response.text[:1000]}"
+    demisto.debug(
+        f"[CiscoWebex] {event_type}: {request.method} {request.url} -> {response.status_code} "
+        f"trackingid={response.headers.get('trackingid')}"
     )
 
 
@@ -188,7 +159,7 @@ class Client(BaseClient):
         config = EVENT_TYPES[event_type]
         params = {
             config["from_param"]: from_date,
-            config["to_param"]: date_time_to_iso_format(datetime.utcnow()),
+            config["to_param"]: date_time_to_iso_format(utc_now()),
             "max": min(limit, config["page_size"]),
         }
         if config["needs_org_id"]:
@@ -208,7 +179,11 @@ def get_events_with_pagination(
 
     while (next_url := demisto.get(response.links, "next.url", "")) and len(events) < limit:
         response = client.get_events(event_type, from_date, limit, next_url)
-        events.extend(response.json().get("items", []))
+        page = response.json().get("items", [])
+        if not page:  # an empty page ends the run, so a looping "next" link cannot spin forever
+            next_url = ""
+            break
+        events.extend(page)
 
     add_fields_to_events(events, event_type)
     return events, next_url
@@ -222,7 +197,7 @@ def test_module(client: Client, event_types: list[str]) -> str:
     event_types = collectable_event_types(event_types, client.org_id)
     if not event_types:
         raise DemistoException(ORG_ID_REQUIRED_MESSAGE)
-    from_date = date_time_to_iso_format(datetime.utcnow() - timedelta(hours=1))
+    from_date = date_time_to_iso_format(utc_now() - timedelta(hours=1))
     errors = []
     for event_type in event_types:
         try:
@@ -231,7 +206,6 @@ def test_module(client: Client, event_types: list[str]) -> str:
             log_api_diagnostics(event_type, e)
             errors.append(f"{event_type}: {describe_error(event_type, e)}")
     if errors:
-        demisto.info(f"[CiscoWebexDiag] org_id={decode_org_id(client.org_id)} base_url={client._base_url} {ucp_token_summary()}")
         raise DemistoException("\n".join(errors))
     return "ok"
 
@@ -240,7 +214,7 @@ def get_events_command(client: Client, event_type: str, args: dict) -> tuple[Com
     """Returns the events of one event type for manual review."""
     if EVENT_TYPES[event_type]["needs_org_id"] and not client.org_id:
         raise DemistoException(ORG_ID_REQUIRED_MESSAGE)
-    from_date = args.get("since_datetime") or date_time_to_iso_format(datetime.utcnow() - timedelta(hours=3))
+    from_date = args.get("since_datetime") or date_time_to_iso_format(utc_now() - timedelta(hours=3))
     limit = arg_to_number(args.get("limit")) or 5
     events, _ = get_events_with_pagination(client, event_type, from_date, limit)
     return CommandResults(readable_output=tableToMarkdown(event_type, events)), events
@@ -252,7 +226,7 @@ def fetch_events(client: Client, last_run: dict, max_fetch: int, event_types: li
     leaves that type's checkpoint unchanged, without blocking the other types.
     """
     all_events: list[dict] = []
-    first_fetch = date_time_to_iso_format(datetime.utcnow() - timedelta(weeks=1))
+    first_fetch = date_time_to_iso_format(utc_now() - timedelta(weeks=1))
     demisto.debug(f"Starting fetch with last_run: {last_run}")
 
     for event_type in collectable_event_types(event_types, client.org_id):
@@ -308,7 +282,7 @@ def main() -> None:  # pragma: no cover
 
         elif command in command_to_event_type:
             command_results, events = get_events_command(client, command_to_event_type[command], args)
-            if argToBoolean(args.get("should_push_events", False)):
+            if resolve_should_push_events(args):
                 send_events_to_xsiam(events, vendor=VENDOR, product=PRODUCT)
             return_results(command_results)
 
@@ -321,7 +295,7 @@ def main() -> None:  # pragma: no cover
             raise NotImplementedError(f'Command "{command}" was not implemented.')
 
     except Exception as e:
-        return_error(f"Failed to execute {command} command.\nError:\n{str(e)}")
+        return_error(f"Failed to execute {command} command.\nError:\n{str(e)}", error=e)
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

@@ -14,6 +14,7 @@ from CiscoWebexEventCollectorV2 import (
     date_time_to_iso_format,
     fetch_events,
     get_events_command,
+    get_events_with_pagination,
     increase_datetime_for_next_fetch,
     test_module as run_test_module,
 )
@@ -39,6 +40,12 @@ def util_load_text(path: str) -> str:
 
 def util_load_json(path: str) -> dict:
     return json.loads(util_load_text(path))
+
+
+@pytest.fixture(autouse=True)
+def quiet_ucp_lookup(mocker):
+    """On a 401/403, CommonServerPython looks up the UCP profile and logs to stdout when no connector metadata exists."""
+    mocker.patch.object(demisto, "error")
 
 
 @pytest.fixture
@@ -290,14 +297,37 @@ def test_test_module_includes_webex_message(client):
 
 def test_test_module_logs_diagnostics(client, mocker):
     """
-    Given a 403, when running test-module, then the request URL and a token fingerprint (not the token) are logged.
+    Given a 403, when running test-module, then the request URL and tracking ID are logged, but no token, headers or body.
     """
-    info = mocker.patch.object(demisto, "info")
+    debug = mocker.patch.object(demisto, "debug")
     with requests_mock.Mocker() as m:
-        m.get(f"{BASE_URL}adminAudit/events", status_code=403, json={"message": "Forbidden"})
+        m.get(
+            f"{BASE_URL}adminAudit/events",
+            status_code=403,
+            json={"message": "Forbidden"},
+            headers={"trackingid": "T1"},
+        )
         with pytest.raises(Exception):
             run_test_module(client, [ADMIN_AUDIT_EVENTS])
-    logged = " ".join(str(call.args[0]) for call in info.call_args_list)
-    assert "[CiscoWebexDiag] Admin Audit Events: GET" in logged
+    logged = " ".join(str(call.args[0]) for call in debug.call_args_list)
+    assert "[CiscoWebex] Admin Audit Events: GET" in logged
     assert "adminAudit/events" in logged
-    assert "sent_token_sha256=" in logged
+    assert "trackingid=T1" in logged
+    assert "Forbidden" not in logged
+
+
+def test_pagination_stops_on_empty_page(client):
+    """
+    Given a "next" link that keeps returning empty pages, when paginating, then it stops and clears the next URL.
+    """
+    next_url = f"{BASE_URL}events?page=2"
+    with requests_mock.Mocker() as m:
+        m.get(
+            f"{BASE_URL}events",
+            json={"items": [{"created": "2023-12-20T13:40:00.000Z"}]},
+            headers={"Link": f'<{next_url}>; rel="next"'},
+        )
+        m.get(next_url, json={"items": []}, headers={"Link": f'<{next_url}>; rel="next"'})
+        events, returned_next_url = get_events_with_pagination(client, COMPLIANCE_EVENTS, "2023-12-20T00:00:00.000Z", 10)
+    assert len(events) == 1
+    assert returned_next_url == ""

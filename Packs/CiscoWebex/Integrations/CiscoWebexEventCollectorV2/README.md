@@ -104,22 +104,22 @@ This integration replaces **Cisco Webex Event Collector** (CiscoWebexEventCollec
 
 ### Authentication
 
-* A single Webex OAuth 2.0 integration app replaces the separate Admin and Compliance Officer apps. The connector runs the authorization and refreshes the token.
-* The *cisco-webex-oauth-start*, *cisco-webex-oauth-complete* and *cisco-webex-oauth-test* commands were removed. Use **Authorize** / **Re-authorize** on the connector instead.
+- A single Webex OAuth 2.0 integration app replaces the separate Admin and Compliance Officer apps. The connector runs the authorization and refreshes the token.
+- The *cisco-webex-oauth-start*, *cisco-webex-oauth-complete* and *cisco-webex-oauth-test* commands were removed. Use **Authorize** / **Re-authorize** on the connector instead.
 
 ### Parameters
 
-* *Fetch security audit events* was replaced by the *Event types to fetch* multi-select.
-* The Admin and Compliance Officer client ID, secret and redirect URI parameters were removed.
+- *Fetch security audit events* was replaced by the *Event types to fetch* multi-select.
+- The Admin and Compliance Officer client ID, secret and redirect URI parameters were removed.
 
 ### Commands
 
-* *cisco-webex-get-admin-audit-events* was replaced by *cisco-webex-v2-get-admin-audit-events*.
-* *cisco-webex-get-security-audit-events* was replaced by *cisco-webex-v2-get-security-audit-events*.
-* *cisco-webex-get-compliance-officer-events* was replaced by *cisco-webex-v2-get-compliance-officer-events*.
+- *cisco-webex-get-admin-audit-events* was replaced by *cisco-webex-v2-get-admin-audit-events*.
+- *cisco-webex-get-security-audit-events* was replaced by *cisco-webex-v2-get-security-audit-events*.
+- *cisco-webex-get-compliance-officer-events* was replaced by *cisco-webex-v2-get-compliance-officer-events*.
 
 ## Additional Considerations for this version
 
-* Events are stored in the `cisco_webex_v2_raw` dataset (previously `cisco_webex_raw`).
-* A failure in one event type no longer stops the other event types from being fetched.
-* Test connection checks each selected event type and reports missing scopes or a missing Pro Pack license per event type.
+- Events are stored in the `cisco_webex_v2_raw` dataset (previously `cisco_webex_raw`).
+- A failure in one event type no longer stops the other event types from being fetched.
+- Test connection checks each selected event type and reports missing scopes or a missing Pro Pack license per event type.

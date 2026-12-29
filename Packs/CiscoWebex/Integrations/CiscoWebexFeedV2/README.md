@@ -48,8 +48,8 @@ This integration replaces **Cisco Webex Feed** (Cisco WebEx Feed) for the Cisco 
 
 ### Commands
 
-* *webex-get-indicators* was replaced by *cisco-webex-feed-v2-get-indicators*.
+- *webex-get-indicators* was replaced by *cisco-webex-feed-v2-get-indicators*.
 
 ## Additional Considerations for this version
 
-* The *Tags* parameter is now split on commas, so each value becomes a separate tag.
+- The *Tags* parameter is now split on commas, so each value becomes a separate tag.
