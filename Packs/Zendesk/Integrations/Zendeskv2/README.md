@@ -401,6 +401,7 @@ Required permissions: Agents.
 | assignee_email | The email address of the agent to assign the ticket to. | Optional |
 | comment | A comment to add to the ticket. | Optional |
 | html_comment | An HTML comment to add to the ticket. | Optional |
+| comment_author_id | The user ID displayed as the author of the comment. Applies only when a comment is provided; otherwise, it is ignored. Does not change the requester; the authenticated account remains the API request actor. | Optional |
 | public | true if a public comment; false if an internal note. The initial value set on ticket creation persists for any additional comment unless you change it. Possible values are: true, false. Default is true. | Optional |
 | file_id | A comma-separated list of entry IDs of attachments. | Optional |
 | filename | A comma-separated list of filenames to upload if you provide file_id. Default is the original filename. | Optional |
@@ -487,6 +488,7 @@ Required permissions: Agents.
 | collaborators | Users to add as CCs when creating a ticket. | Optional |
 | comment | A comment to add to the ticket. | Optional |
 | html_comment | An HTML comment to add to the ticket. | Optional |
+| comment_author_id | The user ID displayed as the author of the comment. Applies only when a comment is provided; otherwise, it is ignored. Does not change the requester; the authenticated account remains the API request actor. | Optional |
 | public | true if a public comment; false if an internal note. The initial value set on ticket creation persists for any additional comment unless you change it. Possible values are: true, false. Default is true. | Optional |
 | file_id | A comma-separated list of entry IDs of attachments. | Optional |
 | filename | A comma-separated list of filenames to upload if you provide file_id. Default is the original filename. | Optional |

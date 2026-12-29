@@ -535,9 +535,10 @@ def build_dict_list(documentsArr):
 
 
 def get_current_matter_from_context(matter_id):
-    context_matter = demisto.dt(demisto.context(), f'GoogleVault.Matter(val.MatterID === "{matter_id}")')
-
-    context_matter = context_matter[0] if type(context_matter) is list else context_matter
+    context_matters = argToList(demisto.get(demisto.context(), "GoogleVault.Matter"))
+    context_matter: dict = next(
+        (matter for matter in context_matters if isinstance(matter, dict) and matter.get("MatterID") == matter_id), {}
+    )
 
     if not context_matter:
         context_matter = {"MatterID": matter_id, "Export": []}

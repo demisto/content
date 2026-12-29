@@ -14,6 +14,7 @@ MODULE = "github_workflow_scripts.check_if_connectus_approved_label_exists"
 
 XSOAR_METADATA = json.dumps({"name": "MyPack", "support": "xsoar"})
 PARTNER_METADATA = json.dumps({"name": "MyPack", "support": "partner"})
+PREVIEW_METADATA = json.dumps({"name": "MyPack", "support": "preview"})
 
 INTEGRATION_YML = "Packs/MyPack/Integrations/MyIntegration/MyIntegration.yml"
 OLD_INTEGRATION_YML = "Packs/MyPack/Integrations/OldIntegration/OldIntegration.yml"
@@ -357,6 +358,27 @@ def test_non_xsoar_pack_is_ignored():
     )
 
     assert check_pr_contains_connectus_changes(pr) == []
+
+
+def test_preview_pack_is_gated():
+    """
+    Given:
+        - A PR adding a new integration to a preview-supported pack.
+
+    When:
+        - Running check_pr_contains_connectus_changes.
+
+    Then:
+        - The integration is flagged, as preview packs are reviewed at the XSOAR level.
+    """
+    from github_workflow_scripts.check_if_connectus_approved_label_exists import check_pr_contains_connectus_changes
+
+    pr = _MockPullRequest(
+        files=[_MockFile(INTEGRATION_YML, status="added")],
+        contents=_contents(head_yml=integration_yml(ONE_PARAM), metadata=PREVIEW_METADATA),
+    )
+
+    assert len(check_pr_contains_connectus_changes(pr)) == 1
 
 
 def test_unchanged_configuration_is_ignored():

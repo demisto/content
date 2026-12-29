@@ -23,7 +23,7 @@ comment: "Assigns analysts who are not out of the office to the shift handover i
 commonfields:
   id: AssignAnalystToIncidentOOO
   version: -1
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175
 enabled: true
 name: AssignAnalystToIncidentOOO
 script: '-'
