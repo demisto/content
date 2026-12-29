@@ -827,7 +827,7 @@ async def acl_list_command(client: Client, args: dict[str, Any]) -> CommandResul
     Handle the ``ibm-storage-scale-acl-list`` command.
 
     Lists access ACLs (optionally scoped to ``user_group``) and returns a CommandResults with
-    the ``acls`` list under the ``IBMStorageScale.ACL`` context key.
+    the ACL objects under the ``IBMStorageScale.ACL`` context key, keyed by ``userGroup``.
     """
     user_group = args.get("user_group")
     raw = await client.list_acls(user_group=user_group)
@@ -838,7 +838,8 @@ async def acl_list_command(client: Client, args: dict[str, Any]) -> CommandResul
     return CommandResults(
         outputs_prefix="IBMStorageScale.ACL",
         # Keep only the data; the API's "status" envelope stays in raw_response.
-        outputs={"acls": acls_for_table},
+        outputs=acls_for_table,
+        outputs_key_field="userGroup",
         raw_response=raw,
         readable_output=tableToMarkdown(
             title,

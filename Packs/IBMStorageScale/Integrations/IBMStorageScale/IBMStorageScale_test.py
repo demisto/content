@@ -682,14 +682,15 @@ class TestAclList:
         assert "/group" not in called_url.split(ACCESS_ACLS_ENDPOINT, 1)[1].lstrip("/")
 
     async def test_acl_list_command_returns_command_results(self, mocker: MockerFixture):
-        """`acl_list_command` puts the acls (without the status envelope) under the documented prefix."""
+        """`acl_list_command` puts the ACL objects (without the status envelope) under the prefix, keyed by userGroup."""
         client = mock_client(mocker, DEFAULT_ACL_PARAMS)
         body = {"acls": [{"userGroup": "ProtocolAdmin", "entries": []}], "status": {"code": 200, "message": "ok"}}
         _build_acl_session(mocker, body)
         result = await acl_list_command(client, {})
         assert isinstance(result, CommandResults)
         assert result.outputs_prefix == "IBMStorageScale.ACL"
-        assert result.outputs == {"acls": body["acls"]}
+        assert result.outputs == body["acls"]
+        assert result.outputs_key_field == "userGroup"
         assert result.raw_response == body
 
     async def test_acl_list_hr_has_one_row_per_entry(self, mocker: MockerFixture):

@@ -151,25 +151,22 @@ script:
       required: false
       isArray: false
     outputs:
-    - contextPath: IBMStorageScale.ACL.acls
-      description: The list of ACL objects returned by the API.
-      type: Unknown
-    - contextPath: IBMStorageScale.ACL.acls.userGroup
+    - contextPath: IBMStorageScale.ACL.userGroup
       description: The user group for which the access control list is defined.
       type: String
-    - contextPath: IBMStorageScale.ACL.acls.entries
+    - contextPath: IBMStorageScale.ACL.entries
       description: The access control entries for the user group.
       type: Unknown
-    - contextPath: IBMStorageScale.ACL.acls.entries.entryId
+    - contextPath: IBMStorageScale.ACL.entries.entryId
       description: The ID of the REST API access control list entry.
       type: Number
-    - contextPath: IBMStorageScale.ACL.acls.entries.type
+    - contextPath: IBMStorageScale.ACL.entries.type
       description: The type of access provided (ALLOW or DENY).
       type: String
-    - contextPath: IBMStorageScale.ACL.acls.entries.method
+    - contextPath: IBMStorageScale.ACL.entries.method
       description: The REST API request method (GET, PUT, POST, or DELETE).
       type: String
-    - contextPath: IBMStorageScale.ACL.acls.entries.uri
+    - contextPath: IBMStorageScale.ACL.entries.uri
       description: The resource URL the access control entry applies to.
       type: String
   - name: ibm-storage-scale-filesystem-acl-get

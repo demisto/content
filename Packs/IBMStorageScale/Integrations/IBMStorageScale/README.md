@@ -235,13 +235,12 @@ Returns a list of all REST API access control lists (ACLs). If a user group is p
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| IBMStorageScale.ACL.acls | Unknown | The list of ACL objects returned by the API. |
-| IBMStorageScale.ACL.acls.userGroup | String | The user group for which the access control list is defined. |
-| IBMStorageScale.ACL.acls.entries | Unknown | The access control entries for the user group. |
-| IBMStorageScale.ACL.acls.entries.entryId | Number | The ID of the REST API access control list entry. |
-| IBMStorageScale.ACL.acls.entries.type | String | The type of access provided \(ALLOW or DENY\). |
-| IBMStorageScale.ACL.acls.entries.method | String | The REST API request method \(GET, PUT, POST, or DELETE\). |
-| IBMStorageScale.ACL.acls.entries.uri | String | The resource URL the access control entry applies to. |
+| IBMStorageScale.ACL.userGroup | String | The user group for which the access control list is defined. |
+| IBMStorageScale.ACL.entries | Unknown | The access control entries for the user group. |
+| IBMStorageScale.ACL.entries.entryId | Number | The ID of the REST API access control list entry. |
+| IBMStorageScale.ACL.entries.type | String | The type of access provided \(ALLOW or DENY\). |
+| IBMStorageScale.ACL.entries.method | String | The REST API request method \(GET, PUT, POST, or DELETE\). |
+| IBMStorageScale.ACL.entries.uri | String | The resource URL the access control entry applies to. |
 
 ### ibm-storage-scale-acl-entry-delete
 
