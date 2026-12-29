@@ -4582,18 +4582,18 @@ class TestFetchedAlertIdsRetention:
     @pytest.mark.parametrize(
         "raw_query, time_field, expected_ids",
         [
-            pytest.param("", "@timestamp", {"new", "recent"}, id="cursor-bound query keeps 3 days"),
+            pytest.param("", "@timestamp", {"new", "recent"}, id="cursor-bound query keeps 1 day"),
             pytest.param("*", "@timestamp", {"new", "recent", "older"}, id="raw query keeps 30 days"),
             pytest.param("", "event.ingested", {"new", "recent", "older"}, id="other time field keeps 30 days"),
         ],
     )
     def test_retention_window(self, mocker, raw_query, time_field, expected_ids):
         """
-        Given: Remembered IDs from 2, 5 and 40 days ago.
+        Given: Remembered IDs from 12 hours, 2 days and 40 days ago.
         When:  fetch_security_alerts runs with each kind of query.
         Then:  Only a query bound to the @timestamp cursor uses the short window.
         """
-        fetched_ids = {"recent": self._days_ago(2), "older": self._days_ago(5), "expired": self._days_ago(40)}
+        fetched_ids = {"recent": self._days_ago(0.5), "older": self._days_ago(2), "expired": self._days_ago(40)}
         ingested, remembered = self._run_fetch(mocker, ["new"], fetched_ids, raw_query, time_field)
 
         assert ingested == ["new"]
@@ -4603,13 +4603,14 @@ class TestFetchedAlertIdsRetention:
     def test_alert_still_returned_is_never_forgotten(self, mocker, raw_query):
         """
         Given: An alert ingested longer ago than any retention window (for example, after downtime).
-        When:  Elasticsearch still returns it in two consecutive fetches.
+        When:  Elasticsearch still returns it in two fetches that run 40 days apart.
         Then:  It is not ingested again, and its ID stays remembered.
         """
         ingested, remembered = self._run_fetch(mocker, ["a1"], {"a1": self._days_ago(40)}, raw_query)
         assert ingested == []
         assert "a1" in remembered
 
-        ingested, remembered = self._run_fetch(mocker, ["a1"], remembered, raw_query)
+        with freeze_time("2026-11-07T12:00:00Z"):  # 40 days later
+            ingested, remembered = self._run_fetch(mocker, ["a1"], remembered, raw_query)
         assert ingested == []
         assert "a1" in remembered

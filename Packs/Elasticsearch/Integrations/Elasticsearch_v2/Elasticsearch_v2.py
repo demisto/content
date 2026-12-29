@@ -3509,7 +3509,7 @@ def es_kibana_value_list_item_import_command(args: Dict[str, Any], proxies) -> C
 # avoid re-creating incidents. IDs are pruned after this window to bound the lastRun object.
 FETCHED_IDS_RETENTION_DAYS = 30
 # Used when the query itself starts at the fetch cursor, so only alerts at the cursor can be returned again.
-CURSOR_BOUND_RETENTION_DAYS = 3
+CURSOR_BOUND_RETENTION_DAYS = 1
 
 
 def parse_fetched_at(fetched_at: Any) -> Optional[datetime]:
