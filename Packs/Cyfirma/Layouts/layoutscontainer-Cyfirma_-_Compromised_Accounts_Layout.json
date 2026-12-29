@@ -2633,5 +2633,6 @@
             }
         ]
     },
-    "description": ""
+    "description": "",
+    "marketplaces": ["xsoar"]
 }

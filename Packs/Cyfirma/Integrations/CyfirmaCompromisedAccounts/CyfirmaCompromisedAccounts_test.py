@@ -95,7 +95,7 @@ def test_populate_custom_fields(client):
     labels = [r["fields"] for r in rows]
     assert "Uid" in labels
     assert "Domain" in labels
-    assert "Password" in labels
+    assert "Password" not in labels
     assert "Ip" in labels
     assert "Hasactive" not in labels
     assert "User" not in labels

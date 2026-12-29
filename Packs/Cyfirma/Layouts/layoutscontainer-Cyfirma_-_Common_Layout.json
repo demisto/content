@@ -2624,5 +2624,6 @@
             }
         ]
     },
-    "description": ""
+    "description": "",
+    "marketplaces": ["xsoar"]
 }

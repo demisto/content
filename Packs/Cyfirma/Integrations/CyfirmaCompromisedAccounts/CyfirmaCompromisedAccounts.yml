@@ -46,6 +46,7 @@ configuration:
   required: false
   type: 8
   section: Collect
+  additionalinfo: Also fetch compromised accounts that belong to third parties, such as your vendors and suppliers, in addition to accounts of your own organization.
 - display: Incidents Fetch Interval
   name: incidentFetchInterval
   defaultvalue: '5'
@@ -90,5 +91,6 @@ fromversion: 6.10.0
 marketplaces:
 - xsoar
 - marketplacev2
+- platform
 tests:
 - No tests (auto formatted)

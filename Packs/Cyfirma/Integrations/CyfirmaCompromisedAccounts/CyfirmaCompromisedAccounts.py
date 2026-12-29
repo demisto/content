@@ -45,6 +45,7 @@ _SKIP_FIELDS = frozenset(
         "user",
         "password",
         "passwd",
+        "passHash",
         "pwd",
         "secret",
         "token",
@@ -105,7 +106,7 @@ class Client(ContentClient):
             ]
             + kv_fields(data, _SKIP_FIELDS)
             # "or {}" protects against an explicit null in the API response
-            + kv_fields(data.get("compromisedDetails") or {})
+            + kv_fields(data.get("compromisedDetails") or {}, _SKIP_FIELDS)
         )
         return {"cyfirmacompromisedaccountdetails": rows}
 

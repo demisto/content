@@ -70,6 +70,7 @@ configuration:
   required: false
   type: 8
   section: Collect
+  additionalinfo: Also fetch alerts about third parties, such as your vendors and suppliers, in addition to alerts about your own organization.
 - display: Incidents Fetch Interval
   name: incidentFetchInterval
   required: false
@@ -207,5 +208,6 @@ fromversion: 6.10.0
 marketplaces:
 - xsoar
 - marketplacev2
+- platform
 tests:
 - No tests (auto formatted)
