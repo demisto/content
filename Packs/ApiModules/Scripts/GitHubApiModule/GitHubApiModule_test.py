@@ -1,36 +1,18 @@
 import pytest
 from CommonServerPython import DemistoException
 import GitHubApiModule
-from GitHubApiModule import GITHUB_API_VERSION, GitHubClient
 import json
 import demistomock as demisto
 import GitHubApiModule as GitHub
 import requests_mock
 from CommonServerPython import CommandResults
-from GitHubApiModule import (
-    add_issue_to_project_board_command,
-    get_branch_command,
-    get_path_data,
-    github_releases_list_command,
-    github_list_organization_repositories_command,
-    github_list_actions_caches_command,
-    github_delete_actions_cache_command,
-    github_list_actions_artifacts_command,
-    github_delete_actions_artifact_command,
-    list_all_projects_command,
-    list_branch_pull_requests,
-    list_issue_comments,
-    run_github,
-)
 import GitHubApiModule as GitHubIAMUCP
-from GitHubApiModule import GitHubIAMClient, IAMUserProfile, create_user_command, get_user_command, update_user_command
 from IAMApiModule import *
 from requests import Session
 from requests.models import Response
 import base64
 from freezegun import freeze_time
 from pytest_mock import MockerFixture
-from GitHubApiModule import run_github_mcp
 from unittest.mock import AsyncMock
 import datetime
 import GitHubApiModule as GitHubEventCollectorUCP
@@ -46,10 +28,10 @@ def test_client_legacy_auth_headers(mocker):
     Then: the Bearer token, Accept and API version headers are set
     """
     mocker.patch.object(GitHubApiModule, "should_use_ucp_auth", return_value=False)
-    client = GitHubClient(BASE_URL, token="token")
+    client = GitHubApiModule.GitHubClient(BASE_URL, token="token")
     assert client._headers == {
         "Accept": "application/vnd.github.v3+json",
-        "X-GitHub-Api-Version": GITHUB_API_VERSION,
+        "X-GitHub-Api-Version": GitHubApiModule.GITHUB_API_VERSION,
         "Authorization": "Bearer token",
     }
 
@@ -62,7 +44,7 @@ def test_client_legacy_auth_requires_token(mocker):
     """
     mocker.patch.object(GitHubApiModule, "should_use_ucp_auth", return_value=False)
     with pytest.raises(DemistoException, match="API Token is required"):
-        GitHubClient(BASE_URL)
+        GitHubApiModule.GitHubClient(BASE_URL)
 
 
 def test_client_ucp_auth_skips_legacy_header(mocker):
@@ -72,9 +54,9 @@ def test_client_ucp_auth_skips_legacy_header(mocker):
     Then: no Authorization header is set, so the one BaseClient injects is not overwritten
     """
     mocker.patch.object(GitHubApiModule, "should_use_ucp_auth", return_value=True)
-    client = GitHubClient(BASE_URL)
+    client = GitHubApiModule.GitHubClient(BASE_URL)
     assert "Authorization" not in client._headers
-    assert client._headers["X-GitHub-Api-Version"] == GITHUB_API_VERSION
+    assert client._headers["X-GitHub-Api-Version"] == GitHubApiModule.GITHUB_API_VERSION
 
 
 @pytest.mark.parametrize(
@@ -89,11 +71,11 @@ def test_get_page(mocker, requests_mock, link, expected_next):
     mocker.patch.object(GitHubApiModule, "should_use_ucp_auth", return_value=False)
     url = f"{BASE_URL}/orgs/my-org/dependabot/alerts"
     requests_mock.get(url, json=[{"number": 1}], headers={"link": link} if link else {})
-    page, next_url = GitHubClient(BASE_URL, token="token").get_page(url, params={"per_page": 100})
+    page, next_url = GitHubApiModule.GitHubClient(BASE_URL, token="token").get_page(url, params={"per_page": 100})
     assert page == [{"number": 1}]
     assert next_url == expected_next
     assert requests_mock.last_request.qs == {"per_page": ["100"]}
-    assert requests_mock.last_request.headers["X-GitHub-Api-Version"] == GITHUB_API_VERSION
+    assert requests_mock.last_request.headers["X-GitHub-Api-Version"] == GitHubApiModule.GITHUB_API_VERSION
 
 
 @pytest.mark.parametrize("credentials", [{"type": "api_key", "api_key": {"key": "pat"}}, {"type": "api_key", "key": "pat"}])
@@ -143,7 +125,7 @@ def test_search_code(requests_mock, mocker):
     mocker.patch.object(demisto, "command", return_value="GitHub-search-code")
     mocker.patch.object(demisto, "results")
 
-    run_github()
+    GitHubApiModule.run_github()
 
     results = demisto.results.call_args[0][0]
     assert results["Contents"] == raw_response
@@ -157,7 +139,7 @@ def test_list_branch_pull_requests_command(requests_mock):
         "https://api.github.com/repos/demisto/content/pulls?head=demisto:Update-Docker-Image",
         json=test_list_branch_pull_requests_command_response["response"],
     )
-    formatted_outputs = list_branch_pull_requests(
+    formatted_outputs = GitHubApiModule.list_branch_pull_requests(
         github_client(), branch_name="Update-Docker-Image", repository="content", organization="demisto"
     )
     assert formatted_outputs == test_list_branch_pull_requests_command_response["expected"]
@@ -194,7 +176,7 @@ def test_missing_params(mocker, params, expected_result):
 
     mocker.patch.object(demisto, "params", return_value=params)
     return_error_mock = mocker.patch(RETURN_ERROR_TARGET)
-    run_github()
+    GitHubApiModule.run_github()
     assert return_error_mock.call_count == 1
     # call_args last call with a tuple of args list and kwargs
     err_msg = return_error_mock.call_args[0][0]
@@ -295,7 +277,7 @@ def test_list_all_projects_command(mocker, requests_mock):
     client = github_client()
     client.project_suffix = "/projects"
 
-    list_all_projects_command(client)
+    GitHubApiModule.list_all_projects_command(client)
     result: CommandResults = mocker_output.call_args[0][0]
 
     assert len(result.outputs) == 2
@@ -317,7 +299,7 @@ def test_add_issue_to_project_board_command(mocker, requests_mock):
     mock_req = requests_mock.post(f"{REGULAR_BASE_URL}/projects/columns/column_id/cards", json={})
     mocker_results = mocker.patch("GitHubApiModule.return_results")
 
-    add_issue_to_project_board_command(github_client())
+    GitHubApiModule.add_issue_to_project_board_command(github_client())
 
     assert mocker_results.call_args[0][0] == "The issue was successfully added to column ID column_id."
     assert mock_req.last_request.json() == {"content_id": 11111, "content_type": "Issue"}
@@ -342,7 +324,7 @@ def test_add_issue_to_project_board_command_error(mocker, requests_mock):
     with pytest.raises(
         DemistoException, match="Failed to add the issue with ID 11111 to column with ID column_id: .*Column not found."
     ):
-        add_issue_to_project_board_command(github_client())
+        GitHubApiModule.add_issue_to_project_board_command(github_client())
 
 
 def test_get_path_data_command(requests_mock, mocker):
@@ -373,7 +355,7 @@ def test_get_path_data_command(requests_mock, mocker):
         json=test_get_file_data_command_response["response"],
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    get_path_data(github_client())
+    GitHubApiModule.get_path_data(github_client())
 
     # per-call headers are added to the client's headers, so the token is still sent
     assert mock_req.last_request.headers["Accept"] == "application/vnd.github.VERSION.object"
@@ -405,7 +387,7 @@ def test_releases_list_command(requests_mock, mocker):
         json=test_releases_list_command_data["response"],
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_releases_list_command(github_client())
+    GitHubApiModule.github_releases_list_command(github_client())
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.Release"
@@ -427,7 +409,7 @@ def test_get_branch(requests_mock, mocker):
     requests_mock.get(f"{REGULAR_BASE_URL}/repos/user/repo/branches/my-branch", json=raw_response)
     mocker_results = mocker.patch("GitHubApiModule.return_outputs")
 
-    get_branch_command(github_client(user="user", repository="repo"))
+    GitHubApiModule.get_branch_command(github_client(user="user", repository="repo"))
     return_outputs_res: CommandResults = mocker_results.call_args.kwargs.get("outputs")
     assert return_outputs_res == {
         "GitHub.Branch(val.Name === obj.Name && val.CommitSHA === obj.CommitSHA)": {
@@ -455,7 +437,7 @@ def test_url_parameter_value(mocker, mock_params, expected_url):
     command = mocker.MagicMock()
     mocker.patch.dict(GitHub.COMMANDS, {"test-module": command})
 
-    run_github()
+    GitHubApiModule.run_github()
 
     assert command.call_args[0][0]._base_url == expected_url
 
@@ -474,7 +456,7 @@ def test_list_issue_comments_no_since(mocker):
     client.issue_suffix = "test"
     issue_number = 1234
     since_date = None
-    list_issue_comments(client, issue_number, since_date)
+    GitHubApiModule.list_issue_comments(client, issue_number, since_date)
     request_args = patched_request.call_args
     assert "since" not in request_args.kwargs["url_suffix"]
 
@@ -493,7 +475,7 @@ def test_list_issue_comments_since(mocker):
     client.issue_suffix = "test"
     issue_number = 1234
     since_date = "2022-10-01"
-    list_issue_comments(client, issue_number, since_date)
+    GitHubApiModule.list_issue_comments(client, issue_number, since_date)
     request_args = patched_request.call_args
     assert "since" in request_args.kwargs["params"]
 
@@ -903,7 +885,7 @@ def test_list_organization_repositories_command(requests_mock, mocker):
         json=test_data,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_list_organization_repositories_command(github_client(user="test", repository="hello-world"))
+    GitHubApiModule.github_list_organization_repositories_command(github_client(user="test", repository="hello-world"))
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.Repository"
@@ -928,7 +910,7 @@ def test_list_actions_caches_command(requests_mock, mocker):
         json=test_data,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_list_actions_caches_command(github_client(user="test", repository="hello-world"))
+    GitHubApiModule.github_list_actions_caches_command(github_client(user="test", repository="hello-world"))
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.ActionsCache"
@@ -952,7 +934,7 @@ def test_delete_actions_cache_command(requests_mock, mocker):
         status_code=204,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_delete_actions_cache_command(github_client(user="test", repository="hello-world"))
+    GitHubApiModule.github_delete_actions_cache_command(github_client(user="test", repository="hello-world"))
 
     result = mocker_results.call_args[0][0]
     assert "501" in result
@@ -975,7 +957,7 @@ def test_list_actions_artifacts_command(requests_mock, mocker):
         json=test_data,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_list_actions_artifacts_command(github_client(user="test", repository="hello-world"))
+    GitHubApiModule.github_list_actions_artifacts_command(github_client(user="test", repository="hello-world"))
 
     command_results: CommandResults = mocker_results.call_args[0][0]
     assert command_results.outputs_prefix == "GitHub.ActionsArtifact"
@@ -999,7 +981,7 @@ def test_delete_actions_artifact_command(requests_mock, mocker):
         status_code=204,
     )
     mocker_results = mocker.patch("GitHubApiModule.return_results")
-    github_delete_actions_artifact_command(github_client(user="test", repository="hello-world"))
+    GitHubApiModule.github_delete_actions_artifact_command(github_client(user="test", repository="hello-world"))
 
     result = mocker_results.call_args[0][0]
     assert "801" in result
@@ -1132,7 +1114,7 @@ MOCK_ORG = "test123"
 
 
 def mock_client():
-    client = GitHubIAMClient(base_url=BASE_MOCK_URL, org=MOCK_ORG, token="token", verify=False)
+    client = GitHubApiModule.GitHubIAMClient(base_url=BASE_MOCK_URL, org=MOCK_ORG, token="token", verify=False)
     return client
 
 
@@ -1195,7 +1177,7 @@ def test_create_user_command(mocker):
     mocker.patch.object(client, "create_user", return_value=GITHUB_CREATE_USER_OUTPUT)
     mocker.patch.object(client, "get_user", return_value={"totalResults": 0})
 
-    iam_user_profile = create_user_command(client, args, "mapper_out", True, True)
+    iam_user_profile = GitHubApiModule.create_user_command(client, args, "mapper_out", True, True)
     outputs = get_outputs_from_user_profile(iam_user_profile)
 
     assert outputs.get("action") == IAMActions.CREATE_USER
@@ -1210,9 +1192,9 @@ def test_get_user_command__existing_user(mocker):
     args = {"user-profile": {"emails": "mock@mock.com"}}
 
     mocker.patch.object(client, "get_user", return_value=GITHUB_UPDATE_USER_OUTPUT)
-    mocker.patch.object(IAMUserProfile, "update_with_app_data", return_value={})
+    mocker.patch.object(GitHubApiModule.IAMUserProfile, "update_with_app_data", return_value={})
 
-    iam_user_profile = get_user_command(client, args, "mapper_in", "mapper_out")
+    iam_user_profile = GitHubApiModule.get_user_command(client, args, "mapper_in", "mapper_out")
     outputs = get_outputs_from_user_profile(iam_user_profile)
 
     assert outputs.get("action") == IAMActions.GET_USER
@@ -1256,9 +1238,9 @@ def test_get_user_command_by_order(mocker, args, mock_url, requests_mock):
     """
     client = mock_client()
     requests_mock.get(mock_url, json=GITHUB_UPDATE_USER_OUTPUT)
-    mocker.patch.object(IAMUserProfile, "update_with_app_data", return_value={})
+    mocker.patch.object(GitHubApiModule.IAMUserProfile, "update_with_app_data", return_value={})
 
-    iam_user_profile = get_user_command(client, args, "mapper_in", "mapper_out")
+    iam_user_profile = GitHubApiModule.get_user_command(client, args, "mapper_in", "mapper_out")
     outputs = get_outputs_from_user_profile(iam_user_profile)
 
     assert outputs.get("action") == IAMActions.GET_USER
@@ -1274,7 +1256,7 @@ def test_get_user_command__non_existing_user(mocker):
 
     mocker.patch.object(client, "get_user", return_value={})
 
-    iam_user_profile = get_user_command(client, args, "mapper_in", "mapper_out")
+    iam_user_profile = GitHubApiModule.get_user_command(client, args, "mapper_in", "mapper_out")
     outputs = get_outputs_from_user_profile(iam_user_profile)
 
     assert outputs.get("action") == IAMActions.GET_USER
@@ -1293,7 +1275,7 @@ def test_get_user_command__bad_response(mocker):
 
     mocker.patch.object(Session, "request", return_value=bad_response)
 
-    iam_user_profile = get_user_command(client, args, "mapper_in", "mapper_out")
+    iam_user_profile = GitHubApiModule.get_user_command(client, args, "mapper_in", "mapper_out")
     outputs = get_outputs_from_user_profile(iam_user_profile)
 
     assert outputs.get("action") == IAMActions.GET_USER
@@ -1309,7 +1291,7 @@ def test_create_user_command__user_already_exists(mocker):
     mocker.patch.object(client, "get_user", return_value=GITHUB_UPDATE_USER_OUTPUT)
     mocker.patch.object(client, "update_user", return_value=GITHUB_UPDATE_USER_OUTPUT)
 
-    iam_user_profile = create_user_command(client, args, "mapper_out", True, True)
+    iam_user_profile = GitHubApiModule.create_user_command(client, args, "mapper_out", True, True)
     outputs = get_outputs_from_user_profile(iam_user_profile)
 
     assert outputs.get("action") == IAMActions.UPDATE_USER
@@ -1323,7 +1305,7 @@ def test_update_user_command__non_existing_user(mocker):
     mocker.patch.object(client, "get_user", return_value={"totalResults": 0})
     mocker.patch.object(client, "create_user", return_value=GITHUB_CREATE_USER_OUTPUT)
 
-    iam_user_profile = update_user_command(
+    iam_user_profile = GitHubApiModule.update_user_command(
         client, args, "mapper_out", is_update_enabled=True, is_create_enabled=True, create_if_not_exists=True
     )
     outputs = get_outputs_from_user_profile(iam_user_profile)
@@ -1342,7 +1324,7 @@ def test_update_user_command__command_is_disabled(mocker):
     mocker.patch.object(client, "get_user", return_value={"totalResults": 0})
     mocker.patch.object(client, "update_user", return_value=GITHUB_UPDATE_USER_OUTPUT)
 
-    user_profile = update_user_command(
+    user_profile = GitHubApiModule.update_user_command(
         client, args, "mapper_out", is_update_enabled=False, is_create_enabled=False, create_if_not_exists=False
     )
     outputs = get_outputs_from_user_profile(user_profile)
@@ -2213,7 +2195,7 @@ class TestGitHubMCPMain:
         mock_arg_to_boolean.return_value = True
 
         # Execute
-        await run_github_mcp()
+        await GitHubApiModule.run_github_mcp()
 
         # Verify
         mock_client_class.assert_called_once()
@@ -2251,7 +2233,7 @@ class TestGitHubMCPMain:
         mock_arg_to_boolean.return_value = False
 
         # Execute
-        await run_github_mcp()
+        await GitHubApiModule.run_github_mcp()
 
         # Verify
         mock_client_instance.list_tools.assert_called_once()
@@ -2288,7 +2270,7 @@ class TestGitHubMCPMain:
         mock_arg_to_boolean.return_value = False
 
         # Execute
-        await run_github_mcp()
+        await GitHubApiModule.run_github_mcp()
 
         # Verify
         mock_client_instance.call_tool.assert_called_once_with("test-tool", '{"param1": "value1"}')
@@ -2325,7 +2307,7 @@ class TestGitHubMCPMain:
         mock_arg_to_boolean.return_value = False
 
         # Execute
-        await run_github_mcp()
+        await GitHubApiModule.run_github_mcp()
 
         # Verify
         mock_client_instance.call_tool.assert_called_once_with("test-tool", "")
@@ -2364,7 +2346,7 @@ class TestGitHubMCPMain:
         mock_arg_to_boolean.return_value = False
 
         # Execute
-        await run_github_mcp()
+        await GitHubApiModule.run_github_mcp()
 
         # Verify
         mock_return_error.assert_called_once_with(
@@ -2406,7 +2388,7 @@ class TestGitHubMCPMain:
         mock_arg_to_boolean.return_value = False
 
         # Execute
-        await run_github_mcp()
+        await GitHubApiModule.run_github_mcp()
 
         # Verify
         mock_return_error.assert_called_once_with("Failed to execute test-module command.\nError:\nConnection failed")
@@ -2428,7 +2410,7 @@ class TestGitHubMCPMain:
         mock_client_class = mocker.patch("GitHubApiModule.Client")
         mock_client_class.return_value = AsyncMock()
 
-        await run_github_mcp()
+        await GitHubApiModule.run_github_mcp()
 
         assert mock_client_class.call_args.kwargs["token"] == "ucp-token"
 
@@ -2546,8 +2528,7 @@ def test_to_alert_event(updated_at, expected_status, expected_time):
 def test_fetch_audit_logs_pages_by_last_timestamp():
     """Given: two audit-log pages followed by an empty page
     When: fetching audit logs with a limit of 3
-    Then: each next request filters after the last @timestamp, rows get _source_log_type 'audit' and _time from created_at
-          (or @timestamp when it is missing), and the limit applies
+    Then: each next request filters after the last @timestamp, the limit applies, and the rows are returned as received
     """
     client = FakeClient(
         [
@@ -2556,9 +2537,11 @@ def test_fetch_audit_logs_pages_by_last_timestamp():
         ]
     )
     events = GitHubEventCollectorUCP.fetch_audit_logs(client, ORG_AUDIT_LOG_URL, "all", 1636934400000, 3)
-    assert [event["@timestamp"] for event in events] == [1636934400000, 1636934460000, 1636934520000]
-    assert {event["_source_log_type"] for event in events} == {"audit"}
-    assert [event["_time"] for event in events] == ["2021-11-14T23:59:59Z", "2021-11-15T00:01:00Z", "2021-11-15T00:02:00Z"]
+    assert events == [
+        {"@timestamp": 1636934400000, "created_at": 1636934399000},
+        {"@timestamp": 1636934460000},
+        {"@timestamp": 1636934520000},
+    ]
     assert client.calls[0] == (
         ORG_AUDIT_LOG_URL,
         {"include": "all", "order": "asc", "per_page": 100, "phrase": "created:>2021-11-15T00:00:00Z"},
@@ -2665,11 +2648,12 @@ def test_fetch_alerts_budget_used_then_resumes():
 def test_collect_events_audit_and_alerts():
     """Given: audit logs and Dependabot alerts selected, with saved alert state
     When: collecting events
-    Then: the audit checkpoint is taken from audit rows only and the alert state is updated
+    Then: the audit checkpoint is taken from audit rows only, the audit rows get _source_log_type and _time (from
+          created_at, or @timestamp when it is missing), and the alert state is updated
     """
     client = FakeClient(
         [
-            ([{"@timestamp": 1619510200000}, {"@timestamp": 1619510300000}], None),
+            ([{"@timestamp": 1619510200000, "created_at": 1619510199000}, {"@timestamp": 1619510300000}], None),
             ([], None),
             ([make_alert(1, "2026-01-03T00:00:00Z")], None),
         ]
@@ -2679,7 +2663,10 @@ def test_collect_events_audit_and_alerts():
 
     audit, alerts, new_last_run = GitHubEventCollectorUCP.collect_events(client, params, last_run)
 
-    assert len(audit) == 2
+    assert [(event["_source_log_type"], event["_time"]) for event in audit] == [
+        ("audit", "2021-04-27T07:56:39Z"),
+        ("audit", "2021-04-27T07:58:20Z"),
+    ]
     assert [event["_source_log_type"] for event in alerts] == ["dependabot_alert"]
     assert new_last_run["after"] == 1619510300000
     assert new_last_run["alerts_state"]["Dependabot alerts"]["checkpoint"] == "2026-01-03T00:00:00Z"
@@ -2753,3 +2740,70 @@ def test_build_client_verify_is_not_insecure(mocker, insecure, expected_verify):
     mocker.patch.object(GitHubEventCollectorUCP.GitHubClient, "__init__", return_value=None)
     GitHubEventCollectorUCP.build_client({"url": ORG_URL, "auth_credendtials": {"password": "token"}, "insecure": insecure})
     assert GitHubEventCollectorUCP.GitHubClient.__init__.call_args.kwargs["verify"] is expected_verify
+
+
+LEGACY_PARAMS = {
+    "url": "https://api.github.com/orgs/my-org/audit-log",
+    "auth_credendtials": {"password": "token"},
+    "limit": "2",
+    "include": "web",
+}
+
+
+def run_legacy_collector(mocker, requests_mock, command, pages, params=None, args=None, last_run=None):
+    """Runs the original GitHub Event Collector's entry point and returns its server calls and the API mock."""
+    mocker.patch.object(GitHubApiModule, "should_use_ucp_auth", return_value=False)
+    mocker.patch.object(demisto, "command", return_value=command)
+    mocker.patch.object(demisto, "params", return_value=LEGACY_PARAMS | (params or {}))
+    mocker.patch.object(demisto, "args", return_value=args or {})
+    mocker.patch.object(demisto, "getLastRun", return_value=last_run or {})
+    api = requests_mock.get(LEGACY_PARAMS["url"], [{"json": page} for page in pages])
+    return {
+        "api": api,
+        "send": mocker.patch.object(GitHubApiModule, "send_events_to_xsiam"),
+        "set_last_run": mocker.patch.object(demisto, "setLastRun"),
+        "results": mocker.patch.object(GitHubApiModule, "return_results"),
+        "run": GitHubApiModule.run_github_audit_log_collector(),
+    }
+
+
+def test_legacy_collector_fetch_keeps_dataset_and_rows(mocker, requests_mock):
+    """Given: an instance of the original event collector with a limit of 2 and three available events
+    When: fetch-events runs
+    Then: the unchanged rows go to the github-audit product, the checkpoint is the last sent row,
+          and no X-GitHub-Api-Version header is sent
+    """
+    page = [{"@timestamp": ts, "action": "a"} for ts in (1619510200000, 1619510300000, 1619510400000)]
+    mocks = run_legacy_collector(mocker, requests_mock, "fetch-events", [page], last_run={"after": 1619510100000})
+    mocks["send"].assert_called_once_with(page[:2], vendor="github", product="github-audit")
+    mocks["set_last_run"].assert_called_once_with({"after": 1619510300000})
+    request = mocks["api"].request_history[0]
+    assert request.qs == {"include": ["web"], "order": ["asc"], "per_page": ["100"], "phrase": ["created:>2021-04-27t07:55:00z"]}
+    assert request.headers["Authorization"] == "Bearer token"
+    assert "X-GitHub-Api-Version" not in request.headers
+
+
+def test_legacy_collector_no_events_keeps_last_run(mocker, requests_mock):
+    """Given: no new events
+    When: fetch-events runs
+    Then: the last run is not changed
+    """
+    mocks = run_legacy_collector(mocker, requests_mock, "fetch-events", [[]], last_run={"after": 1619510100000})
+    mocks["set_last_run"].assert_not_called()
+
+
+@pytest.mark.parametrize("should_push", ["True", "False"])
+def test_legacy_collector_get_events_keeps_outputs(mocker, requests_mock, should_push):
+    """Given: github-get-events of the original event collector
+    When: it runs with an empty limit and should_push_events true or false
+    Then: all pages are returned under Github.Logs, and are sent only when should_push_events is true
+    """
+    pages = [[{"@timestamp": 1619510200000}], [{"@timestamp": 1619510300000}], []]
+    mocks = run_legacy_collector(
+        mocker, requests_mock, "github-get-events", pages, params={"limit": None}, args={"should_push_events": should_push}
+    )
+    result = mocks["results"].call_args[0][0]
+    assert (result.outputs_prefix, result.outputs_key_field) == ("Github.Logs", "@timestamp")
+    assert result.outputs == pages[0] + pages[1]
+    assert mocks["send"].called is (should_push == "True")
+    mocks["set_last_run"].assert_not_called()

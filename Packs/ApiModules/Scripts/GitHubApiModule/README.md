@@ -11,4 +11,4 @@ def main():
 
 `GitHubClient` sends the `Accept` and `X-GitHub-Api-Version` headers on every request. Under the Unified Connector Platform the token comes from the `api_key` connection profile; otherwise the configured token is sent as a Bearer token. `get_page` returns the response list and the `rel="next"` URL from the Link header.
 
-The consumers are the five integrations of the GitHubUCP pack in content-private.
+The consumers are the integrations of the GitHub, GitHub Feed and GitHub MCP packs, and their GitHubUCP counterparts used by the GitHub standard connector. A fix made here reaches both.

@@ -7,6 +7,7 @@ from MCPApiModule import *
 import codecs
 import copy
 import json
+import sys
 from typing import Any
 import requests
 import urllib3
@@ -3718,6 +3719,7 @@ async def run_github_mcp() -> None:  # pragma: no cover
 
 VENDOR = "github"
 PRODUCT = "github"
+LEGACY_PRODUCT = "github-audit"  # dataset of the original GitHub Event Collector (GitHub pack)
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 MAX_CALLS_PER_FETCH = 10
 DEFAULT_LIMIT = 1000
@@ -3817,12 +3819,7 @@ def fetch_audit_logs(client: GitHubClient, url: str, include: str, after: Any, l
             break
         events.extend(page)
         phrase = get_github_timestamp_format(page[-1]["@timestamp"])
-    events = events[:limit]
-    for event in events:
-        event["_source_log_type"] = AUDIT_SOURCE_LOG_TYPE
-        # The parsing rule that sets _time from created_at covers only the github_github_audit_raw dataset.
-        event["_time"] = timestamp_to_datestring(event.get("created_at") or event["@timestamp"], DATETIME_FORMAT, is_utc=True)
-    return events
+    return events[:limit]
 
 
 def fetch_alerts(
@@ -3922,6 +3919,10 @@ def collect_events(
     if AUDIT_LOGS in event_types:
         after = last_run.get("after") or DEFAULT_FIRST_FETCH
         audit_events = fetch_audit_logs(client, f"{url}/audit-log", params.get("include") or "all", after, limit)
+        for event in audit_events:
+            event["_source_log_type"] = AUDIT_SOURCE_LOG_TYPE
+            # The parsing rule that sets _time from created_at covers only the github_github_audit_raw dataset.
+            event["_time"] = timestamp_to_datestring(event.get("created_at") or event["@timestamp"], DATETIME_FORMAT, is_utc=True)
         if audit_events:
             # The audit-log checkpoint is taken from audit rows only.
             new_last_run["after"] = audit_events[-1]["@timestamp"]
@@ -4005,6 +4006,53 @@ def run_github_event_collector() -> None:  # pragma: no cover
             return_results(get_events_command(client, params, demisto.args()))
         elif command == "fetch-events":
             fetch_events_command(client, params)
+    except Exception as e:
+        return_error(f"Failed to execute {command} command.\nError:\n{e}")
+
+
+def run_github_audit_log_collector() -> None:
+    """Main entry point of the original GitHub Event Collector (GitHub pack), which collects audit logs only.
+
+    It shares the client and the audit-log fetch with the standard connector's collector. The dataset, the rows, the
+    command outputs and the parameters stay as they shipped, so existing instances and content are not affected.
+    """
+    params = demisto.params()
+    command = demisto.command()
+    demisto.debug(f"Command being called is {command}")
+    try:
+        url = params.get("url") or ""  # the full audit-log URL
+        include = params.get("include") or "all"
+        client = GitHubClient(
+            base_url=url,
+            token=(params.get("auth_credendtials") or {}).get("password"),
+            verify=argToBoolean(params.get("verify") or False),  # passed as is: this parameter was never inverted
+            proxy=argToBoolean(params.get("proxy") or False),
+            api_version=None,
+        )
+        if command == "test-module":
+            client.get_page(url, params={"include": include, "per_page": 1})
+            return_results("ok")
+        elif command in ("github-get-events", "fetch-events"):
+            after = demisto.getLastRun().get("after") or DEFAULT_FIRST_FETCH
+            limit = arg_to_number(params.get("limit")) or sys.maxsize  # an empty limit collects everything available
+            events = fetch_audit_logs(client, url, include, after, limit)
+            demisto.debug(f"{len(events)=}")
+            if command == "fetch-events":
+                send_events_to_xsiam(events, vendor=VENDOR, product=LEGACY_PRODUCT)
+                if events:
+                    demisto.setLastRun({"after": events[-1]["@timestamp"]})
+            else:
+                return_results(
+                    CommandResults(
+                        readable_output=tableToMarkdown("Github Logs", events, headerTransform=pascalToSpace),
+                        outputs_prefix="Github.Logs",
+                        outputs_key_field="@timestamp",
+                        outputs=events,
+                        raw_response=events,
+                    )
+                )
+                if argToBoolean(demisto.args().get("should_push_events", False)):
+                    send_events_to_xsiam(events, vendor=VENDOR, product=LEGACY_PRODUCT)
     except Exception as e:
         return_error(f"Failed to execute {command} command.\nError:\n{e}")
 
