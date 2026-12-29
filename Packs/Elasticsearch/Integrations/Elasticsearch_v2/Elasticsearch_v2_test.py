@@ -9,6 +9,7 @@ import demistomock as demisto
 import Elasticsearch_v2
 import json
 import pytest
+from freezegun import freeze_time
 import requests
 
 """MOCKED RESPONSES"""
@@ -4539,6 +4540,7 @@ class TestFetchSecurityAlertsSubSecondCursor:
         assert incidents[0]["occurred"] == "2026-09-28T12:00:00Z"
 
 
+@freeze_time("2026-09-28T12:00:00Z")
 class TestFetchedAlertIdsRetention:
     """Remembered alert IDs must stay bounded without re-creating incidents."""
 
