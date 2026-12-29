@@ -12184,20 +12184,19 @@ def execute_aws_command(command: str, args: dict, params: dict) -> CommandResult
 
 def verify_issue_execution():
     """
-    Verify that the AWS CLI command is allowed to run in the current investigation.
+    Verify that the AWS CLI command is not being run manually from within an investigation.
 
-    The check is based on the `type` field of `demisto.investigation()`. Execution is blocked
-    for incident, restricted incident and playground investigation types. If no investigation
-    info or type is available, execution is allowed.
+    The check is based only on whether `demisto.investigation()` returns any investigation info.
+    If it does, execution is blocked regardless of the investigation type. If it returns nothing
+    (None or an empty dict), execution is allowed.
 
     Raises:
-        DemistoException: If the current investigation type is one of the blocked types.
+        DemistoException: If the command is run in the context of an investigation.
     """
-    BLOCKED_TYPES = {0, 1, 9, 10, 11}  # incident, restricted incident, playground, playbook debugger, job run.
     inv = demisto.investigation() or {}
-    demisto.debug(f"[AWS CLI] investigation info {inv}")
-    executed_from_incident = inv.get("type") in BLOCKED_TYPES
-    if executed_from_incident:
+    demisto.debug(f"[AWS CLI] investigation info exists {bool(inv)}")
+    if inv:
+        demisto.debug(f"[AWS CLI] investigation info details {inv.get('name')=} {inv.get('type')=}")
         raise DemistoException(f"The {AWS_CLI_COMMAND} command isn't supported in a manual run.")
 
 
