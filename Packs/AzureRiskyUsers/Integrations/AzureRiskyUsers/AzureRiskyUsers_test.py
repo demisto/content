@@ -515,3 +515,21 @@ def test_risky_users_confirm_safe_command(mocker):
     )
     assert result[0].outputs[0]["Success"] is True
     assert result[0].outputs[1]["Success"] is True
+
+
+def test_risky_users_list_request_rejects_next_token_on_other_host(mocker) -> None:
+    """
+    Given:
+     - A next_token pointing at a host other than the configured Graph host.
+    When:
+     - risky_users_list_request is called.
+    Then:
+     - A DemistoException is raised and no request is sent.
+    """
+    from CommonServerPython import DemistoException
+
+    client = mock_client()
+    http_request = mocker.patch.object(client.ms_client, "http_request")
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        client.risky_users_list_request(skip_token="https://other.example/x")
+    http_request.assert_not_called()

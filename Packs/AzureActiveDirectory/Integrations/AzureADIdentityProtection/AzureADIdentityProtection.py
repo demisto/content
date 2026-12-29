@@ -116,7 +116,7 @@ class AADClient(MicrosoftClient):
         """
         if next_link:
             next_link = next_link.replace('%20', ' ')  # OData syntax can't handle '%' character
-            return self.http_request(method='GET', full_url=next_link)
+            return self.http_request(method='GET', full_url=self.validate_next_link(next_link))
 
         else:
             params: Dict[str, Optional[Any]] = {'$top': limit}
