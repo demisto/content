@@ -1,20 +1,29 @@
-"""Shared implementation of the Anthropic Claude integration.
+"""Shared implementation of the Anthropic Claude integrations.
 
 This module owns **everything** — the LLM (Messages API) client, the Compliance API
 client, all prompts, every command handler, the event collector, param parsing, and
-the full dispatch (``run_anthropic_claude_integration``). Both integrations in the
-content repository are reduced to a MicrosoftGraphFilesStandardConnector-style shim:
+the full dispatch (``run_anthropic_claude_integration``). The integrations in the
+content repository are thin shims that call the dispatcher with an ``IntegrationScope``:
 
-- ``AnthropicClaude`` (parent pack) — full integration, exposes every command and
-  both API-key params.
-- ``AnthropicClaudeStandardConnector`` (satellite pack) — narrow integration wired
-  to the Anthropic Claude connector, YAML surfaces only the two delete commands and
-  the Compliance Access Key param.
+- ``AnthropicClaude`` (legacy pack) — ``IntegrationScope.ALL``. Classic XSOAR
+  integration; credentials come from ``demisto.params()``.
+- ``AnthropicClaudeStandardConnector`` (standard pack) — ``IntegrationScope.COMPLIANCE``.
+  Compliance actions, behind the ``claude`` ConnectUs connector.
+- ``AnthropicClaudeMessagesStandardConnector`` (standard pack) — ``IntegrationScope.MODEL``.
+  Claude model commands, behind the same connector.
+- ``AnthropicClaudeEventCollectorStandardConnector`` (standard pack) —
+  ``IntegrationScope.LOG_COLLECTION``. Activity Feed event collection, behind the same connector.
 
-The two integration ``.py`` files are byte-for-byte identical shims that just call
-``run_anthropic_claude_integration()``. The YAML files (params + commands surface)
-are the only difference between the two integrations — the YAML is the enforcement
-boundary.
+The standard integrations get their credentials per request from UCP. Each one lists
+only its own family's commands, so an instance never shows commands it cannot run.
+
+Each standard integration has its own handler in the ``claude`` connector, bound to one
+capability or sub-capability and one ``api_key`` profile. UCP creates an instance only
+when that capability is selected, and the instance's ``connectionProfiles`` carry only
+its handler's profile, so the default ``BaseClient`` profile resolution picks the right key.
+
+Both clients override only ``_apply_ucp_api_key``, because Anthropic requires the
+``x-api-key`` header rather than ``Authorization: Bearer``.
 """
 
 import demistomock as demisto  # noqa: F401
@@ -59,7 +68,23 @@ class Config:
 
     # Documentation links surfaced in user-facing error messages.
     COMPLIANCE_KEY_DOCS = "https://platform.claude.com/docs/en/manage-claude/compliance-api-access"
-    API_KEY_DOCS = "https://console.anthropic.com/keys"
+    API_KEY_DOCS = "https://platform.claude.com/settings/keys"
+
+
+class IntegrationScope:
+    """Which command family an integration shim dispatches.
+
+    The Standard Connector pack ships one integration per Automation and Remediation
+    sub-capability plus one for Log Collection, so each instance lists only the commands
+    its capability enables. ``ALL`` keeps the legacy single-integration behaviour.
+    """
+
+    ALL = "all"
+    COMPLIANCE = "compliance"  # Compliance API commands (Compliance Access Key).
+    MODEL = "model"  # Claude model commands (Messages API Key).
+    LOG_COLLECTION = "log_collection"  # Activity Feed event collection (Compliance Access Key).
+
+    VALUES = (ALL, COMPLIANCE, MODEL, LOG_COLLECTION)
 
 
 class ApiPaths:
@@ -180,17 +205,39 @@ Please ensure the tone is appropriate for communication within a cybersecurity c
 """ CLIENT CLASSES """
 
 
+def apply_x_api_key(credentials: dict, ctx: "UcpRequestContext") -> None:
+    """Writes the UCP-brokered key to the ``x-api-key`` header Anthropic requires.
+
+    The profiles use ``type: api_key`` with ``metadata.auth.parameter: api_key``, which the CSP
+    aliases to the envelope key ``key`` (flat or nested under ``api_key``). Raises
+    :class:`UcpException` on an empty key so the dispatcher surfaces the generic UCP auth error.
+    """
+    api_key_data = credentials.get("api_key", credentials)
+    key = api_key_data.get("key", "") if isinstance(api_key_data, dict) else ""
+    if not key:
+        demisto.error("[UCP][AnthropicClaudeApiModule.py] API key is empty in UCP credentials")
+        raise UcpException
+    ctx.headers["x-api-key"] = key
+
+
 class AnthropicClient(BaseClient):
-    """Client for the Anthropic LLM Messages API — authenticates with the LLM API Key."""
+    """Client for the Anthropic LLM Messages API — authenticates with the Messages API Key."""
 
     MESSAGES_ENDPOINT = "v1/messages"
 
-    def __init__(self, url: str, api_key: str, model: str, proxy: bool, verify: bool):
+    def __init__(self, url: str, api_key: str | None, model: str | None, proxy: bool, verify: bool):
         super().__init__(base_url=url, proxy=proxy, verify=verify)
 
         self.api_key = api_key
         self.model = model
-        self.headers = {"x-api-key": self.api_key, "anthropic-version": ANTHROPIC_VERSION, "Content-Type": "application/json"}
+        self.headers = {"anthropic-version": ANTHROPIC_VERSION, "Content-Type": "application/json"}
+        # Legacy XSOAR path only; on the UCP path _apply_ucp_api_key writes the header per request.
+        if not should_use_ucp_auth():
+            self.headers["x-api-key"] = self.api_key  # type: ignore[assignment]
+
+    def _apply_ucp_api_key(self, credentials: dict, ctx: "UcpRequestContext") -> None:
+        """Anthropic rejects Bearer auth; write ``x-api-key`` instead."""
+        apply_x_api_key(credentials, ctx)
 
     def get_messages(self, chat_context: List[dict[str, str]], completion_params: dict[str, str | None]) -> dict[str, Any]:
         """Gets the response to a messages request using the Anthropic API."""
@@ -252,31 +299,17 @@ class ComplianceClient(BaseClient):
     ``headers=`` argument on ``_http_request``.
     """
 
-    def __init__(self, url: str, api_key: str, proxy: bool, verify: bool):
+    def __init__(self, url: str, api_key: str | None, proxy: bool, verify: bool):
         super().__init__(base_url=url, proxy=proxy, verify=verify)
         self.api_key = api_key
-        # Legacy XSOAR path: header is set here and forwarded on every request.
-        # On the UCP path api_key will be None (the profile supplies the credential via
-        # _apply_ucp_api_key below); the header written here is superseded by the UCP context.
-        self.headers = {"accept": "application/json", "x-api-key": self.api_key}
+        self.headers = {"accept": "application/json"}
+        # Legacy XSOAR path only; on the UCP path _apply_ucp_api_key writes the header per request.
+        if not should_use_ucp_auth():
+            self.headers["x-api-key"] = self.api_key  # type: ignore[assignment]
 
     def _apply_ucp_api_key(self, credentials: dict, ctx: "UcpRequestContext") -> None:
-        """Override the default ``Authorization: Bearer …`` placement.
-
-        The Anthropic Compliance API rejects Bearer auth; it requires ``x-api-key: {key}``. The
-        ConnectUs profile has ``type: api_key`` and ``metadata.auth.parameter: api_key``, which the
-        CSP aliases to the envelope key ``key``. This override reads that key and writes the correct
-        header, matching the flat-form pattern documented on :class:`BaseClient` in CommonServerPython.
-
-        Raises :class:`UcpException` if the key is missing so the dispatcher surfaces the generic UCP
-        authentication error rather than sending a request with an empty header.
-        """
-        api_key_data = credentials.get("api_key", credentials)
-        key = api_key_data.get("key", "")
-        if not key:
-            demisto.error("[UCP][AnthropicClaudeApiModule.py] API key is empty in UCP credentials")
-            raise UcpException
-        ctx.headers["x-api-key"] = key
+        """Anthropic rejects Bearer auth; write ``x-api-key`` (plus a JSON ``accept``) instead."""
+        apply_x_api_key(credentials, ctx)
         # accept header is always safe to add; harmless if the caller already set it.
         ctx.headers.setdefault("accept", "application/json")
 
@@ -577,7 +610,7 @@ def module_test_llm(client: AnthropicClient, params: dict) -> str:
     try:
         chat_message = {"role": "user", "content": "test"}
         completion_params = {
-            ArgAndParamNames.MAX_TOKENS: int(params.get(ArgAndParamNames.MAX_TOKENS, "").replace(",", "") or 1024),
+            ArgAndParamNames.MAX_TOKENS: int(str(params.get(ArgAndParamNames.MAX_TOKENS) or "").replace(",", "") or 1024),
             ArgAndParamNames.TEMPERATURE: params.get(ArgAndParamNames.TEMPERATURE, None),
             ArgAndParamNames.TOP_P: params.get(ArgAndParamNames.TOP_P, None),
         }
@@ -718,7 +751,7 @@ def fetch_events_with_pagination(
         created_at_gt: str | None = previous_newest
         created_at_gte: str | None = None
     else:
-        # No stored state: default to a one-minute lookback and let next_run advance the cursor.
+        # No stored state: look back the default one-minute window; next_run advances the cursor afterwards.
         lookback_dt = arg_to_datetime(Config.DEFAULT_FETCH_LOOKBACK)
         created_at_gte = lookback_dt.strftime(DATE_FORMAT) if lookback_dt else None
         created_at_gt = None
@@ -1178,27 +1211,49 @@ def module_test_compliance(client: ComplianceClient) -> str:
 """ MAIN FUNCTION """
 
 
-def run_anthropic_claude_integration() -> None:
-    """Full integration entry point — parses params and dispatches every command.
+_LEGACY_NO_CREDENTIALS_MESSAGES = {
+    IntegrationScope.ALL: (
+        "No credentials configured. Set the 'API Key' for LLM commands and/or the "
+        "'Compliance Access Key' for event collection and compliance commands."
+    ),
+    IntegrationScope.COMPLIANCE: "No credentials configured. Set the 'Compliance Access Key'.",
+    IntegrationScope.MODEL: "No credentials configured. Set the 'Messages API Key'.",
+    IntegrationScope.LOG_COLLECTION: "No credentials configured. Set the 'Compliance Access Key'.",
+}
 
-    This function is called verbatim by both integration shims (``AnthropicClaude`` and
-    ``AnthropicClaudeStandardConnector``). The YAML files are the enforcement boundary: the
-    satellite YAML only surfaces the two delete commands and the ``compliance_apikey`` param,
-    so the LLM branches of this dispatcher are unreachable there even though the code exists.
+
+def run_anthropic_claude_integration(scope: str = IntegrationScope.ALL) -> None:
+    """Full integration entry point — parses params and dispatches the commands in *scope*.
+
+    Called by every integration shim. ``AnthropicClaude`` (legacy pack) uses the default
+    ``IntegrationScope.ALL``; the Standard Connector integrations pass ``COMPLIANCE``, ``MODEL`` or
+    ``LOG_COLLECTION`` so each one dispatches, and tests, only its own command family. A command
+    outside the scope is reported as not implemented, exactly like an unknown command. On the legacy path the keys
+    come from ``demisto.params()``; on the UCP path (``should_use_ucp_auth()``) they are brokered
+    per request and every legacy key check below is skipped.
     """
+    if scope not in IntegrationScope.VALUES:
+        # A typo in a shim must fail loudly, not silently disable every command.
+        raise ValueError(f"Unknown integration scope {scope!r}. Expected one of {IntegrationScope.VALUES}.")
+    compliance_scope = scope in (IntegrationScope.ALL, IntegrationScope.COMPLIANCE)
+    model_scope = scope in (IntegrationScope.ALL, IntegrationScope.MODEL)
+    log_collection_scope = scope in (IntegrationScope.ALL, IntegrationScope.LOG_COLLECTION)
+
     params = demisto.params()
     args = demisto.args()
     command = demisto.command()
+    use_ucp = should_use_ucp_auth()
 
-    api_key = params.get("apikey", {}).get("password")
+    # Under ConnectUs unfilled fields arrive as None, not "" / {} — read every param None-safely.
+    api_key = (params.get("apikey") or {}).get("password")
     # If a model name was provided within the free text box, it will override the selected one from the model selection box.
     # The provided model will be tested for compatability within the test module.
-    model = params.get("model-freetext") if params.get("model-freetext") else params.get("model-select")
-    compliance_api_key = params.get("compliance_apikey", {}).get("password")
+    model = params.get("model-freetext") or params.get("model-select")
+    compliance_api_key = (params.get("compliance_apikey") or {}).get("password")
 
-    url = params.get("url", "https://api.anthropic.com/")
+    url = params.get("url") or "https://api.anthropic.com/"
     verify = not params.get("insecure", False)
-    proxy = params.get("proxy", False)
+    proxy = bool(params.get("proxy", False))
 
     # Compliance commands whose org_uuid argument falls back to the instance Organization UUID parameter.
     org_scoped_commands = {
@@ -1230,39 +1285,39 @@ def run_anthropic_claude_integration() -> None:
     demisto.debug(f"anthropic-claude Command being called is {command}")
     try:
         if command == "test-module":
-            # Validate whichever credentials are configured (a customer may configure either or both).
-            # Each test is labeled so a failure clearly indicates which key is invalid.
-            # On the satellite integration only compliance_apikey is exposed in the YAML, so only the
-            # compliance branch runs; the LLM branch is unreachable there.
+            # Validate the in-scope credentials. Under UCP each standard integration's instance exists only
+            # when its capability is selected and carries only its own profile, so its scope's key is always
+            # tested. On the legacy path, test whichever keys are configured. Each test is labeled so a
+            # failure clearly indicates which key is invalid. Both checks are read-only.
             results: list[str] = []
-            if api_key:
+            if model_scope and (use_ucp or api_key):
                 try:
                     llm_client = AnthropicClient(url=url, api_key=api_key, model=model, verify=verify, proxy=proxy)
                     results.append(module_test_llm(client=llm_client, params=params))
                 except Exception as e:
                     raise DemistoException(f"API Key (LLM) validation failed: {e}") from e
-            if compliance_api_key or should_use_ucp_auth():
+            # The Compliance Access Key backs both compliance actions and log collection; test it once.
+            if (compliance_scope or log_collection_scope) and (use_ucp or compliance_api_key):
                 try:
                     compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
                     results.append(module_test_compliance(client=compliance_client))
                 except Exception as e:
                     raise DemistoException(f"Compliance Access Key validation failed: {e}") from e
             if not results:
-                raise DemistoException(
-                    "No credentials configured. Set the 'API Key' for LLM commands and/or the "
-                    "'Compliance Access Key' for event collection and compliance commands."
-                )
+                raise DemistoException(_LEGACY_NO_CREDENTIALS_MESSAGES[scope])
             # Surface the first failing credential's message; only report "ok" when every check passed.
             failure = next((result for result in results if result != "ok"), None)
             return_results(failure or "ok")
 
-        elif command == "fetch-events":
-            ensure_compliance_key(compliance_api_key)
+        elif command == "fetch-events" and log_collection_scope:
+            if not use_ucp:
+                ensure_compliance_key(compliance_api_key)
             compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             fetch_events_command(client=compliance_client, params=params)
 
-        elif command == "claude-get-events":
-            ensure_compliance_key(compliance_api_key)
+        elif command == "claude-get-events" and log_collection_scope:
+            if not use_ucp:
+                ensure_compliance_key(compliance_api_key)
             compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             events, results_obj = get_events_command(client=compliance_client, args=args)
             # get_events_command already set _time on each event, so just push when requested.
@@ -1270,22 +1325,22 @@ def run_anthropic_claude_integration() -> None:
                 send_events_to_xsiam(events, vendor=Config.VENDOR, product=Config.PRODUCT)
             return_results(results_obj)
 
-        elif command in org_scoped_commands:
-            ensure_compliance_key(compliance_api_key)
+        elif command in org_scoped_commands and compliance_scope:
+            if not use_ucp:
+                ensure_compliance_key(compliance_api_key)
             compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             return_results(org_scoped_commands[command](compliance_client, args, params))
 
-        elif command in compliance_commands:
-            # UCP path: credential is supplied by the connector profile via _apply_ucp_api_key(),
-            # not by demisto.params(). Only the two delete commands are exposed on the satellite
-            # YAML — the rest of compliance_commands are only reachable on the legacy XSOAR path.
-            if not should_use_ucp_auth():
+        elif command in compliance_commands and compliance_scope:
+            # UCP path: the credential is supplied by the connector profile via _apply_ucp_api_key().
+            if not use_ucp:
                 ensure_compliance_key(compliance_api_key)
             compliance_client = ComplianceClient(url=url, api_key=compliance_api_key, verify=verify, proxy=proxy)
             return_results(compliance_commands[command](compliance_client, args))
 
-        elif command in llm_commands:
-            ensure_api_key(api_key)
+        elif command in llm_commands and model_scope:
+            if not use_ucp:
+                ensure_api_key(api_key)
             llm_args = dict(args)
             llm_args.update({key: value for key, value in params.items() if key not in llm_args and value is not None})
             llm_client = AnthropicClient(url=url, api_key=api_key, model=model, verify=verify, proxy=proxy)

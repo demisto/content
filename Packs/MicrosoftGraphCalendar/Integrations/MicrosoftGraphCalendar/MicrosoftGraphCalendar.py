@@ -436,13 +436,14 @@ def delete_event_command(client: MsGraphClient, args: dict) -> tuple[str, dict, 
     client.delete_event(**args)
 
     # get the event data from the context
-    event_data = demisto.dt(demisto.context(), f'{INTEGRATION_CONTEXT_NAME}.Event(val.ID === "{event_id}")')
-    if isinstance(event_data, list):
-        event_data = event_data[0]
+    context_events = argToList(demisto.get(demisto.context(), f"{INTEGRATION_CONTEXT_NAME}.Event"))
+    event_data: dict = next((event for event in context_events if isinstance(event, dict) and event.get("ID") == event_id), {})
 
     # add a field that indicates that the event was deleted
-    event_data["Deleted"] = True  # add a field with the members to the event
-    entry_context = {f"{INTEGRATION_CONTEXT_NAME}.Event(val.ID === obj.ID)": event_data}
+    entry_context: dict = {}
+    if event_data:
+        event_data["Deleted"] = True  # add a field with the members to the event
+        entry_context = {f"{INTEGRATION_CONTEXT_NAME}.Event(val.ID === obj.ID)": event_data}
 
     human_readable = "Event was deleted successfully."
     return human_readable, entry_context, NO_OUTPUTS
@@ -503,7 +504,8 @@ def main():
     params: dict = demisto.params()
     url = params.get("url", "").rstrip("/") + "/v1.0/"
     tenant = params.get("credentials_tenant_id", {}).get("password") or params.get("tenant_id")
-    auth_and_token_url = params.get("credentials_auth_id", {}).get("password") or params.get("auth_id", "")
+    auth_id_creds = params.get("credentials_auth_id") or {}
+    auth_and_token_url = auth_id_creds.get("identifier") or auth_id_creds.get("password") or params.get("auth_id", "")
     enc_key = params.get("credentials_enc_key", {}).get("password") or params.get("enc_key")
     verify = not params.get("insecure", False)
     proxy = params.get("proxy", False)

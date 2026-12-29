@@ -1563,3 +1563,40 @@ def test_get_upload_session_retried_on_notfound(mocker):
     )
 
     assert attempts["n"] == 2
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_auth_id",
+    [
+        ({"creds_auth_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"creds_auth_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"creds_auth_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        ({"creds_auth_id": {"password": "masked-id"}, "auth_id": "legacy-id"}, "masked-id"),
+        ({"auth_id": "legacy-id"}, "legacy-id"),
+    ],
+)
+def test_main_auth_id_precedence(mocker, id_params, expected_auth_id):
+    """
+    Given:
+        - Different combinations of the 'creds_auth_id' credentials param (identifier and/or password)
+          and the legacy param(s).
+    When:
+        - main() is called with the test-module command.
+    Then:
+        - MsGraphListenerClient is instantiated with auth_id by precedence:
+          'creds_auth_id.identifier' > 'creds_auth_id.password' > 'auth_id'.
+    """
+    from MicrosoftGraphListener import main
+
+    params = {"enc_key": "enc-key", **id_params}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mocker.patch("MicrosoftGraphListener.get_integration_context", return_value={})
+    mock_client_cls = mocker.patch("MicrosoftGraphListener.MsGraphListenerClient")
+    mocker.patch("MicrosoftGraphListener.return_results")
+    mocker.patch("MicrosoftGraphListener.return_error")
+
+    main()
+
+    assert mock_client_cls.call_args[1]["auth_id"] == expected_auth_id
