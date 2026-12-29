@@ -97,7 +97,7 @@ script:
       default: true
       description: OPSWAT scan id.
     description: Get OPSWAT sanitization result (Requires CDR feature).
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   subtype: python3
 tests:
 - No tests - no instance
