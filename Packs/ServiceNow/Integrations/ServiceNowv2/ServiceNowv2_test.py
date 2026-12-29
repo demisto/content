@@ -4774,6 +4774,7 @@ def test_update_remote_system_with_entries_uses_basename(mocker):
         ({"id": "sys_id_1", "get_attachments": "false"}, False),
         ({"id": "sys_id_1"}, False),
     ],
+    ids=["bool-true", "bool-false", "str-true", "str-false", "omitted"],
 )
 def test_get_ticket_command_get_attachments(args, expect_attachments):
     """
@@ -4804,3 +4805,44 @@ def test_get_ticket_command_get_attachments(args, expect_attachments):
     else:
         mock_client.get_ticket_attachment_entries.assert_not_called()
         assert len(entries) == 1
+
+
+@pytest.mark.parametrize(
+    "command, client_method, args, expected_key",
+    [
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com", "post-as-comment": True}, "comments"),
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com", "post-as-comment": False}, "work_notes"),
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com", "post-as-comment": "true"}, "comments"),
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com"}, "work_notes"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi", "post-as-comment": True}, "comments"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi", "post-as-comment": False}, "work_notes"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi", "post-as-comment": "false"}, "work_notes"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi"}, "work_notes"),
+    ],
+    ids=[
+        "link-bool-true",
+        "link-bool-false",
+        "link-str-true",
+        "link-omitted",
+        "comment-bool-true",
+        "comment-bool-false",
+        "comment-str-false",
+        "comment-omitted",
+    ],
+)
+def test_post_as_comment_argument(command, client_method, args, expected_key):
+    """
+    Given:
+        - A servicenow-add-link or servicenow-add-comment call with post-as-comment as a boolean, string, or omitted.
+    When:
+        - Calling the command.
+    Then:
+        - Verify the entry is posted to comments or work_notes without crashing on bool inputs.
+    """
+    mock_client = MagicMock()
+    mock_client.get_table_name.return_value = "incident"
+    getattr(mock_client, client_method).return_value = {"result": {"sys_id": "1234"}}
+
+    command(mock_client, args)
+
+    assert getattr(mock_client, client_method).call_args[0][2] == expected_key
