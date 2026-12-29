@@ -6,7 +6,15 @@ from pytest_mock import MockerFixture
 
 import demistomock as demisto
 from CommonServerPython import CommandResults
-from GleanMCP import DEFAULT_AUTH_TYPE, GLEAN_REDIRECT_URI, build_glean_mcp_url, drop_underscore_input_properties, main
+from GleanMCP import (
+    DEFAULT_AUTH_TYPE,
+    GLEAN_REDIRECT_URI,
+    UCP_SUB_CAPABILITY,
+    build_glean_mcp_url,
+    drop_underscore_input_properties,
+    get_connection_settings,
+    main,
+)
 
 INSTANCE_ID = "example"
 BEARER_AUTH_TYPE = "Bearer"
@@ -40,6 +48,87 @@ def set_command(mocker: MockerFixture, command: str, params: dict, args: dict | 
     mocker.patch.object(demisto, "params", return_value=params)
     mocker.patch.object(demisto, "args", return_value=args or {})
     mocker.patch.object(demisto, "command", return_value=command)
+
+
+def patch_ucp(mocker: MockerFixture, credentials: dict):
+    """Runs the integration as if under the connector, with the given UCP credential envelope. Returns the method ID mock."""
+    mocker.patch("GleanMCP.is_ucp_enabled", return_value=True)
+    mocker.patch("GleanMCP.get_ucp_credentials", return_value=credentials)
+    return mocker.patch("GleanMCP.get_ucp_method_unique_id", return_value="method-id")
+
+
+class TestGetConnectionSettings:
+    def test_ucp_plain_profile_uses_bearer(self, mocker: MockerFixture):
+        """
+        Given: The integration runs under the connector with the Token (plain) profile.
+        When: get_connection_settings is called.
+        Then: The Instance ID comes from 'username', the token from 'password', and the auth type is Bearer
+              with the default server and certificate verification on. The MCP sub-capability selects the profile.
+        """
+        method_id_mock = patch_ucp(mocker, {"type": "plain", "plain": {"username": INSTANCE_ID, "password": "ucp-token"}})
+
+        settings = get_connection_settings({"auth_type": DEFAULT_AUTH_TYPE, "insecure": True, "server_name": "other"})
+
+        assert settings == {
+            "instance_id": INSTANCE_ID,
+            "auth_type": BEARER_AUTH_TYPE,
+            "token": "ucp-token",
+            "auth_code": "",
+            "server_name": "default",
+            "verify": True,
+        }
+        method_id_mock.assert_called_once_with(sub_capability=UCP_SUB_CAPABILITY)
+
+    def test_ucp_plain_profile_without_token_raises(self, mocker: MockerFixture):
+        """
+        Given: The integration runs under the connector with an empty API token.
+        When: get_connection_settings is called.
+        Then: An error says the API token is required.
+        """
+        patch_ucp(mocker, {"type": "plain", "plain": {"username": INSTANCE_ID, "password": None}})
+
+        with pytest.raises(Exception, match="API Token is required for Bearer authentication."):
+            get_connection_settings({})
+
+    def test_ucp_unsupported_profile_type_raises(self, mocker: MockerFixture):
+        """
+        Given: The integration runs under the connector with a non-plain credential envelope.
+        When: get_connection_settings is called.
+        Then: An error names the unsupported type.
+        """
+        patch_ucp(mocker, {"type": "passthrough", "passthrough": {"parameters": {}}})
+
+        with pytest.raises(Exception, match="Unsupported connector credential type: passthrough"):
+            get_connection_settings({})
+
+    def test_legacy_params_used_outside_ucp(self, mocker: MockerFixture):
+        """
+        Given: The integration does not run under the connector.
+        When: get_connection_settings is called with Bearer params.
+        Then: The instance params are used as before and no UCP credentials are fetched.
+        """
+        mocker.patch("GleanMCP.is_ucp_enabled", return_value=False)
+        ucp_mock = mocker.patch("GleanMCP.get_ucp_credentials")
+
+        settings = get_connection_settings(
+            {
+                "instance_id": INSTANCE_ID,
+                "auth_type": BEARER_AUTH_TYPE,
+                "token": {"password": "param-token"},
+                "server_name": "finance",
+                "insecure": True,
+            }
+        )
+
+        assert settings == {
+            "instance_id": INSTANCE_ID,
+            "auth_type": BEARER_AUTH_TYPE,
+            "token": "param-token",
+            "auth_code": "",
+            "server_name": "finance",
+            "verify": False,
+        }
+        ucp_mock.assert_not_called()
 
 
 class TestBuildGleanMcpUrl:
@@ -320,6 +409,27 @@ class TestMain:
         await main()
 
         assert client_cls.call_args.kwargs["auth_code"] == callback_url
+
+    @pytest.mark.asyncio
+    async def test_test_module_under_ucp_uses_bearer_token(self, mocker: MockerFixture):
+        """
+        Given: The integration runs under the connector with the Token profile, and no auth params are set.
+        When: The test-module command is run.
+        Then: The client is built with Bearer and the UCP token, and test_connection is awaited.
+        """
+        patch_ucp(mocker, {"type": "plain", "plain": {"username": INSTANCE_ID, "password": "ucp-token"}})
+        client_cls = patch_client(mocker)
+        client_cls.return_value.test_connection = AsyncMock(return_value="ok")
+        set_command(mocker, "test-module", {})
+        mock_results = mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        kwargs = client_cls.call_args.kwargs
+        assert kwargs["auth_type"] == BEARER_AUTH_TYPE
+        assert kwargs["token"] == "ucp-token"
+        assert kwargs["base_url"] == "https://example-be.glean.com/mcp/default"
+        mock_results.assert_called_once_with("ok")
 
     @pytest.mark.asyncio
     async def test_unknown_command_reports_error(self, mocker: MockerFixture):

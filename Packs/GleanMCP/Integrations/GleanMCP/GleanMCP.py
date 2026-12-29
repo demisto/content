@@ -11,6 +11,47 @@ SERVER_NAME = "Glean MCP"
 GLEAN_REDIRECT_URI = "http://127.0.0.1:8000/callback"
 DEFAULT_SERVER_NAME = "default"
 DEFAULT_AUTH_TYPE = AuthMethods.DYNAMIC_CLIENT_REGISTRATION.value
+# The connector sub-capability whose Token profile (plain.glean) authorizes the MCP server.
+UCP_SUB_CAPABILITY = "automation-and-remediation_glean-mcp"
+
+
+def get_connection_settings(params: dict) -> dict[str, Any]:
+    """Returns the instance ID, auth type, token, callback URL, server name and verify flag.
+
+    Under the connector (UCP), the Token profile is read from the credential envelope:
+    'username' is the Instance ID and 'password' is the API token, sent as Bearer.
+    The connector supports Bearer only. Otherwise the instance params are used as before.
+    """
+    if is_ucp_enabled():
+        credentials = get_ucp_credentials(get_ucp_method_unique_id(sub_capability=UCP_SUB_CAPABILITY))
+        cred_type = credentials.get("type")
+        if cred_type != "plain":
+            raise DemistoException(f"Unsupported connector credential type: {cred_type}. Use the API Token profile.")
+        plain = credentials.get("plain") or credentials
+        token = plain.get("password") or ""
+        if not token:
+            raise DemistoException("API Token is required for Bearer authentication.")
+        return {
+            "instance_id": plain.get("username") or params.get("instance_id") or "",
+            "auth_type": AuthMethods.BEARER.value,
+            "token": token,
+            "auth_code": "",
+            "server_name": DEFAULT_SERVER_NAME,
+            "verify": True,
+        }
+
+    auth_type = params.get("auth_type") or DEFAULT_AUTH_TYPE
+    token = (params.get("token") or {}).get("password") or ""
+    if auth_type == AuthMethods.BEARER and not token:
+        raise DemistoException("API Token is required for Bearer authentication.")
+    return {
+        "instance_id": params.get("instance_id") or "",
+        "auth_type": auth_type,
+        "token": token,
+        "auth_code": (params.get("callback_url") or {}).get("password") or "",
+        "server_name": params.get("server_name") or "",
+        "verify": not argToBoolean(params.get("insecure", False)),
+    }
 
 
 def build_glean_mcp_url(instance_id: str, server_name: str) -> str:
@@ -63,18 +104,16 @@ async def main() -> None:
 
     client = None
     try:
-        auth_type = params.get("auth_type") or DEFAULT_AUTH_TYPE
-        token = params.get("token", {}).get("password") or ""
-        if auth_type == AuthMethods.BEARER and not token:
-            raise DemistoException("API Token is required for Bearer authentication.")
+        settings = get_connection_settings(params)
+        auth_type = settings["auth_type"]
         client = Client(
-            base_url=build_glean_mcp_url(params.get("instance_id", ""), params.get("server_name", "")),
+            base_url=build_glean_mcp_url(settings["instance_id"], settings["server_name"]),
             command_prefix=COMMAND_PREFIX,
             auth_type=auth_type,
-            token=token,
-            auth_code=params.get("callback_url", {}).get("password") or "",
+            token=settings["token"],
+            auth_code=settings["auth_code"],
             redirect_uri=GLEAN_REDIRECT_URI,
-            verify=not argToBoolean(params.get("insecure", False)),
+            verify=settings["verify"],
         )
         demisto.debug(f"Command being called is {command}")
 
