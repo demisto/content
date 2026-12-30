@@ -208,7 +208,6 @@ script:
 fromversion: 6.8.0
 description: Fetches indicators from files in a GitHub repository.
 marketplaces:
-- marketplacev2
 - platform
 supportedModules:
 - agentix

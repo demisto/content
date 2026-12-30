@@ -85,7 +85,6 @@ script:
   isfetchevents: true
   subtype: python3
 marketplaces:
-- marketplacev2
 - platform
 supportedModules:
 - xsiam

@@ -24,9 +24,10 @@
         }
     },
     "marketplaces": [
-        "marketplacev2",
         "platform"
     ],
+    "managed": true,
+    "source": "connectus",
     "supportedModules": [
         "agentix",
         "cloud",
