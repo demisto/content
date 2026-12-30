@@ -958,7 +958,7 @@ class Client:
             tuple: The connected client and the server name reported by it.
         """
         headers = await self._resolve_headers()
-        timeout_kwargs = {"timeout": self.timeout} if self.timeout is not None else {}
+        timeout_kwargs: dict[str, Any] = {"timeout": self.timeout} if self.timeout is not None else {}
         async with (
             httpx2.AsyncClient(headers=headers, verify=self.verify, **timeout_kwargs) as custom_httpx_client,
             MCPClient(
