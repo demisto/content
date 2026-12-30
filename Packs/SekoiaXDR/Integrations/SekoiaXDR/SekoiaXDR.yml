@@ -137,6 +137,14 @@ configuration:
   - Fetch With All Events
   additionalinfo: If there's no max_fetch it will fetch 10 incidents by default.
 - section: Collect
+  advanced: true
+  display: Maximum SOL result rows per incident.
+  name: sol_results_limit
+  defaultvalue: "100"
+  type: 0
+  required: false
+  additionalinfo: 'Applies to alerts raised by a SOL rule, when "Fetch With All Events" or the mirroring of events is enabled. The most recent results are kept. Minimum: 1, maximum: 1000. Default: 100.'
+- section: Collect
   display: Replace "dots" in event field names with another character.
   name: replace_dots_event
   defaultvalue: _
@@ -1331,6 +1339,34 @@ script:
     - name: query_run_uuid
       description: The query run UUID to retrieve query results.
       hidden: true
+  - name: sekoia-xdr-get-alert-sol-results
+    description: Retrieves the results of the SOL query that raised an alert, most recent rule executions first.
+    arguments:
+    - name: id
+      required: true
+      description: 'The short_id of the alert. i.e: "ALUnyZCYZ9Ga".'
+    - name: limit
+      description: Maximum number of rows to return (1 to 1000).
+      defaultValue: "100"
+    - name: offset
+      description: Number of rows to skip, used for pagination.
+      defaultValue: "0"
+    outputs:
+    - contextPath: SekoiaXDR.SOLResults.alert_short_id
+      description: Short ID of the alert.
+      type: string
+    - contextPath: SekoiaXDR.SOLResults.total
+      description: Total number of result rows of the alert.
+      type: number
+    - contextPath: SekoiaXDR.SOLResults.fields
+      description: Names and types of the columns returned by the SOL query.
+      type: unknown
+    - contextPath: SekoiaXDR.SOLResults.items
+      description: Result rows. The columns depend on the SOL query of the rule.
+      type: unknown
+    - contextPath: SekoiaXDR.SOLResults.all_results_deleted
+      description: Whether the alert had results that are all past their retention period.
+      type: boolean
   dockerimage: demisto/python3:3.12.15.14069087
   isfetch: true
   runonce: false

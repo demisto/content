@@ -21,3 +21,4 @@
 !sekoia-xdr-get-query-run query_run_uuid=42a01e26-d61e-4a29-a92f-3fab2c07741c
 !sekoia-xdr-download-query-result query_run_uuid=42a01e26-d61e-4a29-a92f-3fab2c07741c result_format=csv
 !sekoia-xdr-run-query query_definition="{\"ql_query\": \"events | limit 5\"}" result_format=csv
+!sekoia-xdr-get-alert-sol-results id=ALUnyZCYZ9Ga limit=10

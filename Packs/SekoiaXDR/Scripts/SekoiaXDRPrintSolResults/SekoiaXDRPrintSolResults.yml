@@ -1,0 +1,19 @@
+commonfields:
+  id: SekoiaXDRPrintSolResults
+  version: -1
+name: SekoiaXDRPrintSolResults
+script: ''
+type: python
+tags:
+- dynamic-section
+comment: Prints the results of the SOL query that raised the Sekoia alert.
+enabled: true
+scripttarget: 0
+subtype: python3
+runonce: false
+dockerimage: demisto/python3:3.12.13.10116658
+runas: DBotWeakRole
+engineinfo: {}
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)

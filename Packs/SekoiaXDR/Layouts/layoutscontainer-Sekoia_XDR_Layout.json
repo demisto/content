@@ -760,6 +760,25 @@
                         "w": 1,
                         "x": 1,
                         "y": 0
+                    },
+                    {
+                        "h": 3,
+                        "hideName": true,
+                        "i": "xwqxiqdriy-field-changed-xwqxiqdriy-6f0c2b10-e4b1-11f0-9d3e-5b1f0f5a7c21",
+                        "items": [],
+                        "maxH": null,
+                        "maxW": 3,
+                        "minH": 1,
+                        "minW": 1,
+                        "moved": false,
+                        "name": "SOL Results",
+                        "query": "SekoiaXDRPrintSolResults",
+                        "queryType": "script",
+                        "static": false,
+                        "type": "dynamic",
+                        "w": 3,
+                        "x": 0,
+                        "y": 7
                     }
                 ],
                 "type": "custom"

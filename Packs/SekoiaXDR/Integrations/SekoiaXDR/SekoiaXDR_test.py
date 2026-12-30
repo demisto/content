@@ -1693,3 +1693,233 @@ def test_upsert_mirroring_cache_replaces_same_alert(context_store):
         {"alert": {"short_id": "B", "job_uuid": "b"}, "entries": []},
         {"alert": {"short_id": "A", "job_uuid": "new"}, "entries": []},
     ]
+
+
+SOL_RESULTS_URL = MOCK_URL + "/v1/notebooks/sol_detection/ALL1A4SKUiU2/results"
+NO_SOL_RESULTS = {"total": 0, "fields": [], "items": [], "all_results_deleted": False}
+EXPIRED_SOL_RESULTS = {**NO_SOL_RESULTS, "all_results_deleted": True}
+
+
+def get_sol_alert() -> dict:
+    alert = util_load_json("test_data/SekoiaXDR_get_alert.json")
+    return {**alert, "detection_type": "SOL"}
+
+
+def mock_events_search(requests_mock) -> None:
+    job_url = MOCK_URL + "/v1/sic/conf/events/search/jobs"
+    requests_mock.post(job_url, json=util_load_json("test_data/SekoiaXDR_query_events.json"))
+    requests_mock.get(f"{job_url}/df904d2e-2c57-488f", json=util_load_json("test_data/SekoiaXDR_query_events_status.json"))
+    requests_mock.get(f"{job_url}/df904d2e-2c57-488f/events", json=util_load_json("test_data/SekoiaXDR_retrieve_events.json"))
+
+
+def fetch_sol_alerts(client, last_run: dict, fetch_mode: str = "Fetch With All Events") -> tuple[dict, list]:
+    return SekoiaXDR.fetch_incidents(
+        client=client,
+        max_results=10,
+        last_run=last_run,
+        first_fetch_time=None,
+        alert_status=None,
+        alert_urgency=None,
+        alert_type=None,
+        fetch_mode=fetch_mode,
+        mirror_direction="Incoming",
+        fetch_with_assets=False,
+        fetch_with_kill_chain=False,
+        sol_results_limit=50,
+    )
+
+
+def mirror_sol_alert(client, mocker, mirror_events: bool = True):
+    mocker.patch.object(demisto, "investigation", return_value={"id": "1", "status": 0})
+    return SekoiaXDR.get_remote_data_command(
+        client=client,
+        args={"lastUpdate": "2023-06-28T13:21:45", "id": "ALL1A4SKUiU2"},
+        close_incident=False,
+        close_note="",
+        mirror_events=mirror_events,
+        mirror_kill_chain=False,
+        reopen_incident=False,
+        sol_results_limit=50,
+    )
+
+
+@pytest.mark.parametrize(
+    "alert, expected",
+    [
+        ({"detection_type": "SOL"}, True),
+        ({"detection_type": "sol", "rule": None}, True),
+        ({"detection_type": None, "rule": {"type": "SOL"}}, True),
+        ({"detection_type": "Sigma", "rule": {"type": "correlation"}}, False),
+        ({}, False),
+    ],
+)
+def test_is_sol_alert(alert, expected):
+    assert SekoiaXDR.is_sol_alert(alert) is expected
+
+
+@pytest.mark.parametrize("limit, expected", [(None, 100), ("", 100), ("0", 1), ("250", 250), ("5000", 1000)])
+def test_get_sol_results_limit(limit, expected):
+    assert SekoiaXDR.get_sol_results_limit(limit) == expected
+
+
+def test_fetch_incidents_with_sol_results(client, requests_mock, context_store):
+    """The results of a SOL alert are added to the incident next to its events."""
+    alert = get_sol_alert()
+    mock_events_search(requests_mock)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [alert], "total": 1})
+    results = requests_mock.get(SOL_RESULTS_URL, json=util_load_json("test_data/SekoiaXDR_get_alert_sol_results.json"))
+
+    next_run, incidents = fetch_sol_alerts(client, {"last_fetch": alert["created_at"] - 1})
+
+    raw_alert = json.loads(incidents[0]["rawJSON"])
+    assert raw_alert["sol_results"]["total"] == 250
+    assert raw_alert["sol_results"]["items"][0] == {"event_action": "login", "source_ip": "192.0.2.1"}
+    assert "events" in raw_alert
+    assert next_run["fetch_cache"] == []
+    assert results.last_request.qs == {"limit": ["50"], "offset": ["0"]}
+
+
+@pytest.mark.parametrize("detection_type, fetch_mode", [("Sigma", "Fetch With All Events"), ("SOL", "Fetch Without Events")])
+def test_fetch_incidents_sol_results_not_requested(client, requests_mock, context_store, detection_type, fetch_mode):
+    """Other alerts, and fetches without events, never call the SOL results endpoint."""
+    alert = {**get_sol_alert(), "detection_type": detection_type}
+    mock_events_search(requests_mock)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [alert], "total": 1})
+    results = requests_mock.get(SOL_RESULTS_URL, json=NO_SOL_RESULTS)
+
+    _, incidents = fetch_sol_alerts(client, {"last_fetch": alert["created_at"] - 1}, fetch_mode)
+
+    assert len(incidents) == 1
+    assert not results.called
+
+
+def test_fetch_incidents_waits_for_sol_results(client, requests_mock, context_store):
+    """An alert whose results are not linked yet is created, once, by the first fetch that finds them."""
+    alert = get_sol_alert()
+    mock_events_search(requests_mock)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [alert], "total": 1})
+    requests_mock.get(
+        SOL_RESULTS_URL, [{"json": NO_SOL_RESULTS}, {"json": util_load_json("test_data/SekoiaXDR_get_alert_sol_results.json")}]
+    )
+
+    next_run, incidents = fetch_sol_alerts(client, {"last_fetch": alert["created_at"] - 1})
+    assert incidents == []
+    assert len(next_run["fetch_cache"]) == 1
+
+    next_run, incidents = fetch_sol_alerts(client, json.loads(json.dumps(next_run)))
+    raw_alert = json.loads(incidents[0]["rawJSON"])
+    assert len(incidents) == 1
+    assert len(raw_alert["sol_results"]["items"]) == 2
+    assert "events" in raw_alert
+    assert SekoiaXDR.SOL_RESULTS_ATTEMPTS_KEY not in raw_alert
+    assert next_run["fetch_cache"] == []
+
+
+def test_fetch_incidents_gives_up_waiting_for_sol_results(client, requests_mock, context_store):
+    """The incident is created without its results after MAX_SOL_RESULTS_ATTEMPTS fetches."""
+    alert = get_sol_alert()
+    mock_events_search(requests_mock)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [alert], "total": 1})
+    results = requests_mock.get(SOL_RESULTS_URL, json=NO_SOL_RESULTS)
+
+    run = {"last_fetch": alert["created_at"] - 1}
+    for _ in range(SekoiaXDR.MAX_SOL_RESULTS_ATTEMPTS - 1):
+        run, incidents = fetch_sol_alerts(client, run)
+        assert incidents == []
+
+    run, incidents = fetch_sol_alerts(client, run)
+    assert len(incidents) == 1
+    assert "sol_results" not in json.loads(incidents[0]["rawJSON"])
+    assert run["fetch_cache"] == []
+    assert results.call_count == SekoiaXDR.MAX_SOL_RESULTS_ATTEMPTS
+
+
+@pytest.mark.parametrize("response", [{"status_code": 403, "json": {}}, {"json": EXPIRED_SOL_RESULTS}])
+def test_fetch_incidents_sol_results_unavailable(client, requests_mock, mocker, context_store, response):
+    """An API error or expired results do not delay the incident."""
+    mocker.patch.object(demisto, "error")
+    alert = get_sol_alert()
+    mock_events_search(requests_mock)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts", json={"items": [alert], "total": 1})
+    requests_mock.get(SOL_RESULTS_URL, **response)
+
+    next_run, incidents = fetch_sol_alerts(client, {"last_fetch": alert["created_at"] - 1})
+
+    assert len(incidents) == 1
+    assert next_run["fetch_cache"] == []
+
+
+def test_get_remote_data_with_sol_results(client, requests_mock, mocker, context_store):
+    """The latest SOL results are mirrored."""
+    mock_events_search(requests_mock)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts/ALL1A4SKUiU2", json=get_sol_alert())
+    requests_mock.get(SOL_RESULTS_URL, json=util_load_json("test_data/SekoiaXDR_get_alert_sol_results.json"))
+
+    assert len(mirror_sol_alert(client, mocker).mirrored_object["sol_results"]["items"]) == 2
+
+
+@pytest.mark.parametrize("response", [{"status_code": 403, "json": {}}, {"json": EXPIRED_SOL_RESULTS}, {"json": NO_SOL_RESULTS}])
+def test_get_remote_data_without_sol_results_keeps_stored_ones(client, requests_mock, mocker, context_store, response):
+    """Without rows to mirror, the alert is mirrored without "sol_results", to keep those stored in the incident."""
+    mocker.patch.object(demisto, "error")
+    mock_events_search(requests_mock)
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts/ALL1A4SKUiU2", json=get_sol_alert())
+    requests_mock.get(SOL_RESULTS_URL, **response)
+
+    mirrored_alert = mirror_sol_alert(client, mocker).mirrored_object
+
+    assert mirrored_alert["short_id"] == "ALL1A4SKUiU2"
+    assert "sol_results" not in mirrored_alert
+
+
+def test_get_remote_data_events_not_mirrored_skips_sol_results(client, requests_mock, mocker, context_store):
+    requests_mock.get(MOCK_URL + "/v1/sic/alerts/ALL1A4SKUiU2", json=get_sol_alert())
+    results = requests_mock.get(SOL_RESULTS_URL, json=NO_SOL_RESULTS)
+
+    mirror_sol_alert(client, mocker, mirror_events=False)
+
+    assert not results.called
+
+
+def test_get_remote_data_cached_alert_with_sol_results(client, requests_mock, mocker, context_store):
+    """A SOL alert that was waiting for its events is mirrored with its SOL results."""
+    mock_events_search(requests_mock)
+    alert = {**get_sol_alert(), "job_uuid": "df904d2e-2c57-488f"}
+    context_store.context = {"mirroring_cache": [{"alert": alert, "entries": []}]}
+    requests_mock.get(SOL_RESULTS_URL, json=util_load_json("test_data/SekoiaXDR_get_alert_sol_results.json"))
+
+    mirrored_alert = mirror_sol_alert(client, mocker).mirrored_object
+
+    assert "events" in mirrored_alert
+    assert len(mirrored_alert["sol_results"]["items"]) == 2
+    assert context_store.context["mirroring_cache"] == []
+
+
+def test_get_alert_sol_results_command(client, requests_mock):
+    results = requests_mock.get(SOL_RESULTS_URL, json=util_load_json("test_data/SekoiaXDR_get_alert_sol_results.json"))
+
+    command_results = SekoiaXDR.get_alert_sol_results_command(client, {"id": "ALL1A4SKUiU2", "limit": "2", "offset": "10"})
+
+    assert results.last_request.qs == {"limit": ["2"], "offset": ["10"]}
+    assert command_results.outputs["alert_short_id"] == "ALL1A4SKUiU2"
+    assert command_results.outputs["items"][1] == {"event_action": "logout", "source_ip": "192.0.2.2"}
+    assert "rows 11 to 12 of 250" in command_results.readable_output
+
+
+@pytest.mark.parametrize(
+    "response, expected",
+    [
+        (NO_SOL_RESULTS, "No SOL results"),
+        (EXPIRED_SOL_RESULTS, "have expired"),
+        ({**NO_SOL_RESULTS, "total": 3}, "No more SOL results"),
+    ],
+)
+def test_get_alert_sol_results_command_no_rows(client, requests_mock, response, expected):
+    requests_mock.get(SOL_RESULTS_URL, json=response)
+    assert expected in SekoiaXDR.get_alert_sol_results_command(client, {"id": "ALL1A4SKUiU2"}).readable_output
+
+
+@pytest.mark.parametrize("args", [{"limit": "0"}, {"limit": "1001"}, {"offset": "-1"}])
+def test_get_alert_sol_results_command_invalid_pagination(client, args):
+    with pytest.raises(DemistoException, match="should be"):
+        SekoiaXDR.get_alert_sol_results_command(client, {"id": "ALL1A4SKUiU2", **args})
