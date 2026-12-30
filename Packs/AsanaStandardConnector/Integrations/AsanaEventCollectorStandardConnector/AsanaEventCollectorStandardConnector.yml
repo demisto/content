@@ -36,8 +36,6 @@ configuration:
   type: 8
   required: false
   section: Collect
-  hidden:
-  - xsoar
   supportedModules:
   - xsiam
 - display: Events Fetch Interval
@@ -47,8 +45,6 @@ configuration:
   defaultvalue: '1'
   section: Collect
   advanced: true
-  hidden:
-  - xsoar
   supportedModules:
   - xsiam
 description: Collects Asana audit log events, including login events, into Cortex. Configured from the Asana connector, using the connector's Service Account token.
