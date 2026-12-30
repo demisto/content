@@ -74,6 +74,13 @@ configuration:
   type: 0
   required: false
   section: Collect
+- display: Fetch events
+  name: isFetchEvents
+  type: 8
+  required: false
+  section: Collect
+  hidden:
+  - xsoar
 - defaultvalue: 1
   display: Events Fetch Interval
   name: eventFetchInterval
