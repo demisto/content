@@ -27,6 +27,7 @@
     "supportedModules": [
         "agentix",
         "xsiam",
+        "identity_threat",
         "cloud_runtime_security",
         "data_security"
     ]

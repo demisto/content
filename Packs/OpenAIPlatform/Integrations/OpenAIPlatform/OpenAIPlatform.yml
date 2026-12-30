@@ -432,3 +432,6 @@ tests:
 - No tests
 marketplaces:
 - platform
+supportedModules:
+- agentix
+- xsiam

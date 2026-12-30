@@ -75,6 +75,9 @@ configuration:
   - xsoar
   supportedModules:
   - xsiam
+  - identity_threat
+  - cloud_runtime_security
+  - data_security
 - display: Events Fetch Interval
   name: eventFetchInterval
   type: 19
@@ -86,6 +89,9 @@ configuration:
   - xsoar
   supportedModules:
   - xsiam
+  - identity_threat
+  - cloud_runtime_security
+  - data_security
 script:
   commands:
   - name: openai-workspace-get-events
@@ -132,3 +138,8 @@ tests:
 - No tests
 marketplaces:
 - platform
+supportedModules:
+- xsiam
+- identity_threat
+- cloud_runtime_security
+- data_security
