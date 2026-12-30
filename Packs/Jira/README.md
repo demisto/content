@@ -19,6 +19,19 @@ The pack includes the **Atlassian Jira v2**, and **Atlassian Jira v3** integrati
 - **script-JiraChangeStatus**: Gets the new Jira status and updates the Cortex XSOAR incident status by choosing a specific status.
 - **script-JiraListStatus**: Lists all possible statuses for a given issue.
 
+<~XSIAM>
+
+## Data normalization
+
+This pack includes rules for modeling Jira and Atlassian organization audit log events into the XDM stories.
+
+| Dataset | Source | Supported event types |
+|:--------|:-------|:----------------------|
+| *`atlassian_jira_raw`* | Jira Cloud audit records | Entity management (users, groups, roles, permission schemes, projects, workflows and other administration objects) and SaaS alerts for all other audit records. |
+| *`atlassian_org_audit_raw`* | Atlassian organization audit log | Authentication (user logins), entity management (users, groups, roles, API tokens, policies) and SaaS alerts for all other organization actions. |
+
+</~XSIAM>
+
 ## How does this pack work?
 
 Create an instance of the **Atlassian Jira v2**, or **Atlassian Jira v3** integration and start fetching and ingesting incidents.
