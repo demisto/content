@@ -270,8 +270,10 @@ filter source_log_type = "user_login_history"
     xdm.target.identity.identity_type = XDM_CONST.IDENTITY_TYPE_USER,
     xdm.target.identity.asset.type_id = XDM_CONST.ASSET_TYPE_SERVICENOW_USER,
     xdm.target.asset.provider = XDM_CONST.PROVIDER_SERVICENOW,
+    xdm.target.resource.name = "ServiceNow",
     xdm.auth.auth_method = if(authentication_method_used != "", authentication_method_used, null),
-    xdm.auth.service = if(idp_used != "", idp_used, null),
+    xdm.auth.service = if(idp_used != null and idp_used != "", idp_used, "SP"),
+    xdm.auth.logon_type = if(login_client = "Web", XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE, XDM_CONST.AUTH_LOGON_TYPE_NETWORK),
     xdm.auth.is_mfa_needed = to_boolean(mfa_enforced),
     xdm.auth.mfa.method = if(mfa_factor_used != "", mfa_factor_used, null),
     xdm.auth.privilege_level = if(to_boolean(privileged_user) = true, XDM_CONST.PRIVILEGE_LEVEL_ADMIN, null);
