@@ -38,6 +38,9 @@ configuration:
   section: Collect
   supportedModules:
   - xsiam
+  - identity_threat
+  - cloud_runtime_security
+  - data_security
 - display: Events Fetch Interval
   name: eventFetchInterval
   type: 19
@@ -47,6 +50,9 @@ configuration:
   advanced: true
   supportedModules:
   - xsiam
+  - identity_threat
+  - cloud_runtime_security
+  - data_security
 description: Collects Asana audit log events, including login events, into Cortex. Configured from the Asana connector, using the connector's Service Account token.
 script:
   commands:
@@ -89,3 +95,6 @@ tests:
 - No tests (auto formatted)
 supportedModules:
 - xsiam
+- identity_threat
+- cloud_runtime_security
+- data_security

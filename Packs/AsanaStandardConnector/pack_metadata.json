@@ -2,7 +2,7 @@
     "name": "Asana Standard Connector",
     "description": "Collects Asana audit log events, including login events, into Cortex. Asana is a work-management platform for organizing projects and tasks.",
     "support": "xsoar",
-    "currentVersion": "1.0.0",
+    "currentVersion": "1.0.1",
     "serverMinVersion": "8.15.0",
     "author": "Cortex XSOAR",
     "url": "https://www.paloaltonetworks.com/cortex",
@@ -23,7 +23,10 @@
     ],
     "supportedModules": [
         "agentix",
-        "xsiam"
+        "xsiam",
+        "identity_threat",
+        "cloud_runtime_security",
+        "data_security"
     ],
     "managed": true,
     "source": "connectus"
