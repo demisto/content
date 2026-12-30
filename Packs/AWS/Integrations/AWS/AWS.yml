@@ -21368,56 +21368,56 @@ script:
       - us-gov-east-1
       - us-gov-west-1
     - name: dns_name
-      description: The domain name to start listing hosted zones from, in ASCII order. This is a starting point, not a filter. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName.
+      description: The domain name to start listing hosted zones from, in ASCII order. This is a starting point, not a filter. To retrieve the next page, use the value of AWS.Route53.HostedZonesByNameNextDNSName.
       required: false
     - name: hosted_zone_id
-      description: The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextHostedZoneId. Requires the dns_name argument.
+      description: The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesByNameNextHostedZoneId. Requires the dns_name argument.
       required: false
     - name: limit
       description: The maximum number of hosted zones to return. Valid range is 1-100.
       required: false
       defaultValue: '50'
     outputs:
-    - contextPath: AWS.Route53.HostedZones.Id
+    - contextPath: AWS.Route53.HostedZonesByName.Id
       description: The ID that Route53 assigned to the hosted zone when it was created, including the /hostedzone/ prefix.
       type: String
-    - contextPath: AWS.Route53.HostedZones.ShortId
+    - contextPath: AWS.Route53.HostedZonesByName.ShortId
       description: The ID of the hosted zone without the /hostedzone/ prefix, which can be used as is in the other Route53 commands.
       type: String
-    - contextPath: AWS.Route53.HostedZones.Name
+    - contextPath: AWS.Route53.HostedZonesByName.Name
       description: The name of the domain.
       type: String
-    - contextPath: AWS.Route53.HostedZones.CallerReference
+    - contextPath: AWS.Route53.HostedZonesByName.CallerReference
       description: The value that was specified for CallerReference when the hosted zone was created.
       type: String
-    - contextPath: AWS.Route53.HostedZones.Config.Comment
+    - contextPath: AWS.Route53.HostedZonesByName.Config.Comment
       description: The comment that was included about the hosted zone.
       type: String
-    - contextPath: AWS.Route53.HostedZones.Config.PrivateZone
+    - contextPath: AWS.Route53.HostedZonesByName.Config.PrivateZone
       description: Whether this is a private hosted zone.
       type: Boolean
-    - contextPath: AWS.Route53.HostedZones.ResourceRecordSetCount
+    - contextPath: AWS.Route53.HostedZonesByName.ResourceRecordSetCount
       description: The number of resource record sets in the hosted zone.
       type: Number
-    - contextPath: AWS.Route53.HostedZones.LinkedService.ServicePrincipal
+    - contextPath: AWS.Route53.HostedZonesByName.LinkedService.ServicePrincipal
       description: If the hosted zone was created by another service, the service that created it.
       type: String
-    - contextPath: AWS.Route53.HostedZones.LinkedService.Description
+    - contextPath: AWS.Route53.HostedZonesByName.LinkedService.Description
       description: If the hosted zone was created by another service, an optional description provided by that service.
       type: String
-    - contextPath: AWS.Route53.HostedZones.Features.AcceleratedRecoveryStatus
+    - contextPath: AWS.Route53.HostedZonesByName.Features.AcceleratedRecoveryStatus
       description: The current status of accelerated recovery for the hosted zone. Possible values are ENABLING, ENABLE_FAILED, ENABLING_HOSTED_ZONE_LOCKED, ENABLED, DISABLING, DISABLE_FAILED, DISABLED, or DISABLING_HOSTED_ZONE_LOCKED.
       type: String
-    - contextPath: AWS.Route53.HostedZones.Features.FailureReasons.AcceleratedRecovery
+    - contextPath: AWS.Route53.HostedZonesByName.Features.FailureReasons.AcceleratedRecovery
       description: The reason why accelerated recovery failed to be enabled or disabled for the hosted zone, if applicable.
       type: String
-    - contextPath: AWS.Route53.HostedZonesDNSName
+    - contextPath: AWS.Route53.HostedZonesByNameDNSName
       description: The DNS name that was specified in the dns_name argument, which the listing started from.
       type: String
-    - contextPath: AWS.Route53.HostedZonesNextDNSName
+    - contextPath: AWS.Route53.HostedZonesByNameNextDNSName
       description: The DNS name to use in the dns_name argument to retrieve the next page of hosted zones. Null when there are no more results.
       type: String
-    - contextPath: AWS.Route53.HostedZonesNextHostedZoneId
+    - contextPath: AWS.Route53.HostedZonesByNameNextHostedZoneId
       description: The hosted zone ID to use in the hosted_zone_id argument to retrieve the next page of hosted zones. Null when there are no more results.
       type: String
   - name: aws-route53-resource-record-sets-list

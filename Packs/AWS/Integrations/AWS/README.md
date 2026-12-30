@@ -7437,28 +7437,28 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 | --- | --- | --- |
 | account_id | The AWS account ID. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. | Optional |
 | region | The AWS region. Required for Cortex Platform (which includes Cortex XSIAM version &gt;=3.0, Cortex Cloud and Cortex Agentix). Optional for Cortex XSOAR and Cortex XSIAM version &lt; 3.0, where it can be retrieved from the integration configuration. Possible values are: us-east-1, us-east-2, us-west-1, us-west-2, af-south-1, ap-east-1, ap-south-2, ap-southeast-3, ap-southeast-5, ap-southeast-4, ap-south-1, ap-northeast-3, ap-northeast-2, ap-southeast-1, ap-southeast-2, ap-southeast-7, ap-northeast-1, ca-central-1, ca-west-1, eu-central-1, eu-west-1, eu-west-2, eu-south-1, eu-west-3, eu-south-2, eu-north-1, eu-central-2, il-central-1, mx-central-1, me-south-1, me-central-1, sa-east-1, us-gov-east-1, us-gov-west-1. | Optional |
-| dns_name | The domain name to start listing hosted zones from, in ASCII order. This is a starting point, not a filter. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextDNSName. | Optional |
-| hosted_zone_id | The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesNextHostedZoneId. Requires the dns_name argument. | Optional |
+| dns_name | The domain name to start listing hosted zones from, in ASCII order. This is a starting point, not a filter. To retrieve the next page, use the value of AWS.Route53.HostedZonesByNameNextDNSName. | Optional |
+| hosted_zone_id | The hosted zone ID to start listing from, together with dns_name. To retrieve the next page, use the value of AWS.Route53.HostedZonesByNameNextHostedZoneId. Requires the dns_name argument. | Optional |
 | limit | The maximum number of hosted zones to return. Valid range is 1-100. Default is 50. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| AWS.Route53.HostedZones.Id | String | The ID that Route53 assigned to the hosted zone when it was created, including the /hostedzone/ prefix. |
-| AWS.Route53.HostedZones.ShortId | String | The ID of the hosted zone without the /hostedzone/ prefix, which can be used as is in the other Route53 commands. |
-| AWS.Route53.HostedZones.Name | String | The name of the domain. |
-| AWS.Route53.HostedZones.CallerReference | String | The value that was specified for CallerReference when the hosted zone was created. |
-| AWS.Route53.HostedZones.Config.Comment | String | The comment that was included about the hosted zone. |
-| AWS.Route53.HostedZones.Config.PrivateZone | Boolean | Whether this is a private hosted zone. |
-| AWS.Route53.HostedZones.ResourceRecordSetCount | Number | The number of resource record sets in the hosted zone. |
-| AWS.Route53.HostedZones.LinkedService.ServicePrincipal | String | If the hosted zone was created by another service, the service that created it. |
-| AWS.Route53.HostedZones.LinkedService.Description | String | If the hosted zone was created by another service, an optional description provided by that service. |
-| AWS.Route53.HostedZones.Features.AcceleratedRecoveryStatus | String | The current status of accelerated recovery for the hosted zone. Possible values are ENABLING, ENABLE_FAILED, ENABLING_HOSTED_ZONE_LOCKED, ENABLED, DISABLING, DISABLE_FAILED, DISABLED, or DISABLING_HOSTED_ZONE_LOCKED. |
-| AWS.Route53.HostedZones.Features.FailureReasons.AcceleratedRecovery | String | The reason why accelerated recovery failed to be enabled or disabled for the hosted zone, if applicable. |
-| AWS.Route53.HostedZonesDNSName | String | The DNS name that was specified in the dns_name argument, which the listing started from. |
-| AWS.Route53.HostedZonesNextDNSName | String | The DNS name to use in the dns_name argument to retrieve the next page of hosted zones. Null when there are no more results. |
-| AWS.Route53.HostedZonesNextHostedZoneId | String | The hosted zone ID to use in the hosted_zone_id argument to retrieve the next page of hosted zones. Null when there are no more results. |
+| AWS.Route53.HostedZonesByName.Id | String | The ID that Route53 assigned to the hosted zone when it was created, including the /hostedzone/ prefix. |
+| AWS.Route53.HostedZonesByName.ShortId | String | The ID of the hosted zone without the /hostedzone/ prefix, which can be used as is in the other Route53 commands. |
+| AWS.Route53.HostedZonesByName.Name | String | The name of the domain. |
+| AWS.Route53.HostedZonesByName.CallerReference | String | The value that was specified for CallerReference when the hosted zone was created. |
+| AWS.Route53.HostedZonesByName.Config.Comment | String | The comment that was included about the hosted zone. |
+| AWS.Route53.HostedZonesByName.Config.PrivateZone | Boolean | Whether this is a private hosted zone. |
+| AWS.Route53.HostedZonesByName.ResourceRecordSetCount | Number | The number of resource record sets in the hosted zone. |
+| AWS.Route53.HostedZonesByName.LinkedService.ServicePrincipal | String | If the hosted zone was created by another service, the service that created it. |
+| AWS.Route53.HostedZonesByName.LinkedService.Description | String | If the hosted zone was created by another service, an optional description provided by that service. |
+| AWS.Route53.HostedZonesByName.Features.AcceleratedRecoveryStatus | String | The current status of accelerated recovery for the hosted zone. Possible values are ENABLING, ENABLE_FAILED, ENABLING_HOSTED_ZONE_LOCKED, ENABLED, DISABLING, DISABLE_FAILED, DISABLED, or DISABLING_HOSTED_ZONE_LOCKED. |
+| AWS.Route53.HostedZonesByName.Features.FailureReasons.AcceleratedRecovery | String | The reason why accelerated recovery failed to be enabled or disabled for the hosted zone, if applicable. |
+| AWS.Route53.HostedZonesByNameDNSName | String | The DNS name that was specified in the dns_name argument, which the listing started from. |
+| AWS.Route53.HostedZonesByNameNextDNSName | String | The DNS name to use in the dns_name argument to retrieve the next page of hosted zones. Null when there are no more results. |
+| AWS.Route53.HostedZonesByNameNextHostedZoneId | String | The hosted zone ID to use in the hosted_zone_id argument to retrieve the next page of hosted zones. Null when there are no more results. |
 
 #### Command example
 
@@ -7470,7 +7470,7 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
 {
     "AWS": {
         "Route53": {
-            "HostedZones": [
+            "HostedZonesByName": [
                 {
                     "Config": {
                         "Comment": "Example zone a",
@@ -7482,9 +7482,9 @@ Retrieves a list of the hosted zones associated with the AWS account, sorted in 
                     "ShortId": "Z0000000EXAMPLEA"
                 }
             ],
-            "HostedZonesDNSName": "example-a.com",
-            "HostedZonesNextDNSName": "example-b.com.",
-            "HostedZonesNextHostedZoneId": "Z0000000EXAMPLEB"
+            "HostedZonesByNameDNSName": "example-a.com",
+            "HostedZonesByNameNextDNSName": "example-b.com.",
+            "HostedZonesByNameNextHostedZoneId": "Z0000000EXAMPLEB"
         }
     }
 }

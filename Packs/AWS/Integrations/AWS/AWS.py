@@ -11550,16 +11550,16 @@ class Route53:
         # Outputs are intentionally not cleaned, so missing next-page values are written as null and clear stale values.
         next_page_outputs = {
             "AWS.Route53(true)": {
-                "HostedZonesDNSName": response.get("DNSName"),
-                "HostedZonesNextDNSName": response.get("NextDNSName"),
-                "HostedZonesNextHostedZoneId": response.get("NextHostedZoneId"),
+                "HostedZonesByNameDNSName": response.get("DNSName"),
+                "HostedZonesByNameNextDNSName": response.get("NextDNSName"),
+                "HostedZonesByNameNextHostedZoneId": response.get("NextHostedZoneId"),
             },
         }
         if not hosted_zones:
             return CommandResults(readable_output="No Route53 hosted zones were found.", outputs=next_page_outputs)
 
         outputs = {
-            "AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)": hosted_zones,
+            "AWS.Route53.HostedZonesByName(val.Id && val.Id == obj.Id)": hosted_zones,
             **next_page_outputs,
         }
         return CommandResults(
@@ -12701,7 +12701,7 @@ def main():  # pragma: no cover
     args = demisto.args()
 
     demisto.debug(f"Command: {command}")
-    demisto.debug(f"Args: {args}")
+    demisto.debug(f"Args: {args.keys()}")
     handle_proxy()
 
     try:

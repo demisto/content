@@ -6683,11 +6683,11 @@ def test_route53_hosted_zones_by_name_list_command_success(mocker):
     mock_client.list_hosted_zones_by_name.assert_called_once_with(
         DNSName="example.com", HostedZoneId="Z111111QQQQQQQ", MaxItems="1"
     )
-    assert result.outputs["AWS.Route53.HostedZones(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_WITH_SHORT_ID]
+    assert result.outputs["AWS.Route53.HostedZonesByName(val.Id && val.Id == obj.Id)"] == [ROUTE53_HOSTED_ZONE_WITH_SHORT_ID]
     assert result.outputs["AWS.Route53(true)"] == {
-        "HostedZonesDNSName": "example.com",
-        "HostedZonesNextDNSName": "next.example.com.",
-        "HostedZonesNextHostedZoneId": "Z333333",
+        "HostedZonesByNameDNSName": "example.com",
+        "HostedZonesByNameNextDNSName": "next.example.com.",
+        "HostedZonesByNameNextHostedZoneId": "Z333333",
     }
     assert "AWS Route53 Hosted Zones By Name" in result.readable_output
 
@@ -6727,9 +6727,9 @@ def test_route53_hosted_zones_by_name_list_command_empty(mocker):
     assert result.readable_output == "No Route53 hosted zones were found."
     assert result.outputs == {
         "AWS.Route53(true)": {
-            "HostedZonesDNSName": None,
-            "HostedZonesNextDNSName": None,
-            "HostedZonesNextHostedZoneId": None,
+            "HostedZonesByNameDNSName": None,
+            "HostedZonesByNameNextDNSName": None,
+            "HostedZonesByNameNextHostedZoneId": None,
         }
     }
 
