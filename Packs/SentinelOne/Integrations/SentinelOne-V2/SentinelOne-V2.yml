@@ -61,7 +61,7 @@ configuration:
   - STAR
   - THIRD_PARTY
   required: false
-  additionalinfo: The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. When you switch between 'ALL' and specific view types, fetching continues from where it stopped: 'ALL' starts from the oldest saved position of the other view types, and switching from 'ALL' moves the saved positions of the other view types up to the 'ALL' position. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched.
+  additionalinfo: The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. When you switch between 'ALL' and specific view types, fetching continues from where it stopped. 'ALL' starts from the oldest saved position of the other view types, and switching from 'ALL' moves the saved positions of the other view types up to the 'ALL' position. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched.
 - name: fetch_uam_severity
   display: UAM Alert Severity
   type: 16
