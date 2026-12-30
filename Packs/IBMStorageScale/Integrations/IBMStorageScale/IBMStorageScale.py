@@ -1,9 +1,12 @@
 import asyncio
 import hashlib
+import traceback
 import httpx
 from datetime import UTC as _UTC  # type: ignore[attr-defined]
 from datetime import tzinfo
-from urllib.parse import urlparse, urlencode, quote_plus
+from urllib.parse import urlparse, urlencode, quote_plus, quote
+from typing import Never
+from collections.abc import Callable
 
 UTC = _UTC
 
@@ -14,6 +17,10 @@ from CommonServerPython import *  # noqa: F401
 API_ENDPOINT = "/scalemgmt/v2/cliauditlog"
 PRODUCT = "StorageScale"
 VENDOR = "IBM"
+
+# --- ACL ENDPOINTS ---
+ACCESS_ACLS_ENDPOINT = "/scalemgmt/v2/access/acls"
+FILESYSTEM_ACL_ENDPOINT_TEMPLATE = "/scalemgmt/v2/filesystems/{file_system_name}/acl/{path}"
 
 DEDUPLICATION_WINDOW_MINUTES = 2
 MAX_STORED_HASHES = 10000  # Cap dedup cache to 10k: handles short high-EPS bursts (1-min window) while bounding memory
@@ -31,6 +38,53 @@ MAX_SAMPLE_SIZE = 5
 ISO_MINUTE_FORMAT = "%Y-%m-%dT%H:%M"  # Minute bucket (chosen to keep filter length bounded)
 SECOND_WILDCARD_REGEX = "[0-5][0-9]"  # Seconds 00-59 as a compact class
 TIME_BUCKET_MINUTES = 1  # Step across minutes when constructing time-window regex
+
+
+# --- ACL HELPERS ---
+def _encode_path_segment(value: str) -> str:
+    """
+    URL-encode a single path segment using safe="" so '/' is encoded as %2F.
+
+    Used for every interpolated value in ACL endpoint paths (user_group, entry_id,
+    file_system_name, path). The IBM Storage Scale REST API expects the filesystem
+    'path' argument to carry its slashes as %2F (e.g. 'dir1/file1.txt' becomes
+    'dir1%2Ffile1.txt').
+    """
+    return quote(value, safe="")
+
+
+def _raise_http_error(error: httpx.HTTPStatusError) -> Never:
+    """
+    Translate an httpx.HTTPStatusError into a DemistoException. Always raises.
+
+    Mapping:
+        - HTTP 401 / 403 -> "Authorization Error: Ensure the credentials are correct and
+          have the required permissions. <body>" message.
+        - HTTP 400 -> "Invalid Request (HTTP 400). <body>" message.
+        - Any other status (404, 500, ...) -> generic "HTTP Error. Status code: <status>.
+          <body>" message that includes the status code and the raw response body, so
+          operators see exactly what the server returned.
+
+    Args:
+        error: The exception raised by response.raise_for_status().
+
+    Raises:
+        DemistoException: Always.
+    """
+    status = error.response.status_code
+    body = ""
+    try:
+        body = error.response.text
+    except Exception:
+        demisto.debug(f"Failed to extract response body from error: {traceback.format_exc()}")
+
+    if status in (401, 403):
+        raise DemistoException(
+            f"Authorization Error: Ensure the credentials are correct and have the required permissions. {body}".strip()
+        )
+    elif status == 400:
+        raise DemistoException(f"Invalid Request (HTTP 400). {body}".strip())
+    raise DemistoException(f"HTTP Error. Status code: {status}. {body}".strip())
 
 
 # --- TIMEZONE HELPERS ---
@@ -540,6 +594,106 @@ class Client:
 
         return debug_info
 
+    async def _request(
+        self,
+        method: str,
+        url_suffix: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: Any | None = None,
+        error_handler: Callable[[httpx.HTTPStatusError], Never] = _raise_http_error,
+    ) -> dict[str, Any]:
+        """
+        Execute an HTTP request and return the parsed JSON response.
+
+        Creates a new httpx.AsyncClient for each call. HTTP status errors are passed to
+        ``error_handler``; connection errors are raised as a "Connection Error" DemistoException.
+
+        Args:
+            method: HTTP verb ("GET", "POST", "PUT", "DELETE", "PATCH", ...).
+            url_suffix: Path suffix appended to self.base_url. Caller is responsible for
+                        URL-encoding any interpolated path segments (use _encode_path_segment).
+            params: Optional query-string parameters, forwarded to httpx as `params=`.
+                    Pass None or omit to send no query string.
+            json_body: Optional JSON-serializable body, forwarded to httpx as `json=`.
+                       Pass None or omit to send no body.
+            error_handler: Callable invoked with the httpx.HTTPStatusError when the server
+                           returns a non-2xx response. Must always raise (typed as returning
+                           Never); defaults to _raise_http_error.
+
+        Returns:
+            Parsed JSON response body as a dict.
+
+        Raises:
+            DemistoException: On an HTTP error (raised by error_handler) or a connection error.
+        """
+        async with httpx.AsyncClient(base_url=self.base_url, auth=self.auth, verify=self.verify, proxy=self.proxy) as client:
+            try:
+                response = await client.request(method, url_suffix, params=params, json=json_body)
+                response.raise_for_status()
+            except httpx.HTTPStatusError as e:
+                error_handler(e)
+            except httpx.RequestError as e:
+                raise DemistoException(f"Connection Error: Could not connect to {self.base_url}. Reason: {e}")
+            return response.json()
+
+    async def list_acls(self, user_group: str | None = None) -> dict[str, Any]:
+        """
+        List access ACLs, optionally scoped to a single user/group.
+
+        Calls GET /scalemgmt/v2/access/acls when ``user_group`` is None, or
+        GET /scalemgmt/v2/access/acls/{user_group} when it is provided. Both endpoints
+        return the same envelope: ``{"acls": [...], "status": {...}}``. The per-user_group
+        endpoint returns an ``acls`` array (typically with a single entry for that group).
+        """
+        if user_group:
+            url_suffix = f"{ACCESS_ACLS_ENDPOINT}/{_encode_path_segment(user_group)}"
+        else:
+            url_suffix = ACCESS_ACLS_ENDPOINT
+        return await self._request("GET", url_suffix)
+
+    async def get_filesystem_acl(
+        self,
+        file_system_name: str,
+        path: str,
+        fields: str | None = None,
+    ) -> dict[str, Any]:
+        """
+        Retrieve the ACL for a path inside a filesystem.
+
+        Calls GET /scalemgmt/v2/filesystems/{file_system_name}/acl/{path}, optionally with a
+        ``fields`` query parameter, which is omitted when ``fields`` is None. The ``path``
+        argument uses forward slashes (e.g. 'rest01' or 'dir1/file1.txt'). A leading slash is
+        removed, and the path is URL-encoded so '/' becomes '%2F'.
+        """
+        url_suffix = FILESYSTEM_ACL_ENDPOINT_TEMPLATE.format(
+            file_system_name=_encode_path_segment(file_system_name),
+            path=_encode_path_segment(path.lstrip("/")),
+        )
+        params = {"fields": fields} if fields else None
+        return await self._request("GET", url_suffix, params=params)
+
+    async def delete_acl(self, user_group: str) -> dict[str, Any]:
+        """
+        Delete all ACL entries for a user/group.
+
+        Calls DELETE /scalemgmt/v2/access/acls/{user_group}. Per the IBM Storage Scale API docs,
+        the deletion runs as an asynchronous job: the endpoint returns HTTP 202 with
+        ``{"jobs": [{"jobId": ..., "status": "RUNNING", ...}], "status": {...}}``.
+        """
+        url_suffix = f"{ACCESS_ACLS_ENDPOINT}/{_encode_path_segment(user_group)}"
+        return await self._request("DELETE", url_suffix)
+
+    async def delete_acl_entry(self, user_group: str, entry_id: str) -> dict[str, Any]:
+        """
+        Delete a single ACL entry (identified by ``entry_id``) from a user/group.
+
+        Calls DELETE /scalemgmt/v2/access/acls/{user_group}/entry/{entry_id}. The response
+        has the same ``{"jobs": [...], "status": {...}}`` shape as ``delete_acl``.
+        """
+        url_suffix = f"{ACCESS_ACLS_ENDPOINT}/{_encode_path_segment(user_group)}/entry/{_encode_path_segment(entry_id)}"
+        return await self._request("DELETE", url_suffix)
+
 
 class _ConcurrentEventFetcher:
     """
@@ -642,6 +796,149 @@ class _ConcurrentEventFetcher:
         return self.collected_events[: self.max_events], self.has_more_available
 
 
+# --- ACL COMMAND HANDLERS ---
+ACL_TABLE_HEADERS = ["User Group", "Entry ID", "Type", "Method", "URI"]
+
+
+def _acl_table_rows(acls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Flatten the ACLs into one table row per entry (a group without entries gets a "No entries" row)."""
+    rows: list[dict[str, Any]] = []
+    for acl in acls:
+        user_group = acl.get("userGroup")
+        entries = acl.get("entries")
+        if not entries:
+            rows.append({"User Group": user_group, "Entry ID": "No entries"})
+            continue
+        for entry in entries:
+            rows.append(
+                {
+                    "User Group": user_group,
+                    "Entry ID": entry.get("entryId"),
+                    "Type": entry.get("type"),
+                    "Method": entry.get("method"),
+                    "URI": entry.get("uri"),
+                }
+            )
+    return rows
+
+
+async def acl_list_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """
+    Handle the ``ibm-storage-scale-acl-list`` command.
+
+    Lists access ACLs (optionally scoped to ``user_group``) and returns a CommandResults with
+    the ACL objects under the ``IBMStorageScale.ACL`` context key, keyed by ``userGroup``.
+    """
+    user_group = args.get("user_group")
+    raw = await client.list_acls(user_group=user_group)
+
+    acls_for_table = raw.get("acls", []) if isinstance(raw, dict) else []
+
+    title = f"IBM Storage Scale ACLs for '{user_group}'" if user_group else "IBM Storage Scale ACLs"
+    return CommandResults(
+        outputs_prefix="IBMStorageScale.ACL",
+        # Keep only the data; the API's "status" envelope stays in raw_response.
+        outputs=acls_for_table,
+        outputs_key_field="userGroup",
+        raw_response=raw,
+        readable_output=tableToMarkdown(
+            title,
+            _acl_table_rows(acls_for_table),
+            headers=ACL_TABLE_HEADERS,
+            removeNull=True,
+        ),
+    )
+
+
+async def filesystem_acl_get_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """
+    Handle the ``ibm-storage-scale-filesystem-acl-get`` command.
+
+    Retrieves the ACL for a path inside a filesystem and returns a CommandResults with the
+    file system name, the path and the ``acl`` object under the ``IBMStorageScale.FileSystemACL``
+    context key. The ``fields`` argument accepts either a CSV string or a list (the YAML declares
+    ``isArray: true``); when omitted, no ``fields`` query parameter is sent to the API.
+    """
+    file_system_name = args["file_system_name"]
+    # Without the leading slash, '/dir1' and 'dir1' get the same context key.
+    path = args["path"].lstrip("/")
+    fields_list = argToList(args.get("fields"))
+    fields = ",".join(fields_list) if fields_list else None
+
+    raw = await client.get_filesystem_acl(
+        file_system_name=file_system_name,
+        path=path,
+        fields=fields,
+    )
+
+    acl_obj = raw.get("acl") if isinstance(raw, dict) else None
+    entries = acl_obj.get("entries", []) if isinstance(acl_obj, dict) else []
+
+    return CommandResults(
+        outputs_prefix="IBMStorageScale.FileSystemACL",
+        # Keep only the data; the API's "status" envelope stays in raw_response.
+        outputs={"fileSystemName": file_system_name, "path": path, "acl": acl_obj or {}},
+        outputs_key_field=["fileSystemName", "path"],
+        raw_response=raw,
+        readable_output=tableToMarkdown(
+            f"ACL for {file_system_name}:{path}",
+            entries,
+            removeNull=True,
+            headerTransform=string_to_table_header,
+        ),
+    )
+
+
+def _deletion_submitted_message(action: str, raw: dict[str, Any]) -> str:
+    """
+    Build the human-readable message for an ACL deletion request.
+
+    The DELETE endpoints run the deletion as an asynchronous job and respond with
+    ``{"jobs": [{"jobId": ..., "status": "RUNNING", ...}], "status": {...}}``, so the
+    deletion may still be in progress when the response arrives. Report the job ID and
+    its status rather than claiming the deletion already completed.
+    """
+    jobs = raw.get("jobs") if isinstance(raw, dict) else None
+    job = jobs[0] if isinstance(jobs, list) and jobs else {}
+    job_id = job.get("jobId")
+    if job_id is None:
+        return f"{action} was submitted."
+    return f"{action} was submitted. Job ID: {job_id} (status: {job.get('status', 'unknown')})."
+
+
+async def acl_delete_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """
+    Handle the ``ibm-storage-scale-acl-delete`` command.
+
+    Submits the deletion of all ACL entries for ``user_group`` and returns a CommandResults
+    whose ``readable_output`` includes the ID of the deletion job.
+    """
+    user_group = args["user_group"]
+    raw = await client.delete_acl(user_group=user_group)
+    return CommandResults(
+        readable_output=_deletion_submitted_message(f"Deletion of all ACL entries for user group '{user_group}'", raw),
+        raw_response=raw,
+    )
+
+
+async def acl_entry_delete_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    """
+    Handle the ``ibm-storage-scale-acl-entry-delete`` command.
+
+    Submits the deletion of a single ACL entry (identified by ``entry_id``) from ``user_group``
+    and returns a CommandResults whose ``readable_output`` includes the ID of the deletion job.
+    """
+    user_group = args["user_group"]
+    # The API defines entryId as an integer. Validate it here, because the server answers a
+    # non-numeric value with a misleading "The requested URL was not found" (HTTP 404).
+    entry_id = arg_to_number(args.get("entry_id"), arg_name="entry_id", required=True)
+    raw = await client.delete_acl_entry(user_group=user_group, entry_id=str(entry_id))
+    return CommandResults(
+        readable_output=_deletion_submitted_message(f"Deletion of ACL entry {entry_id} for user group '{user_group}'", raw),
+        raw_response=raw,
+    )
+
+
 async def main() -> None:
     """Main function, serves as the orchestra for the integration."""
     params = demisto.params()
@@ -718,6 +1015,14 @@ async def main() -> None:
                 ),
             )
             return_results(command_results)
+        elif command == "ibm-storage-scale-acl-list":
+            return_results(await acl_list_command(client, demisto.args()))
+        elif command == "ibm-storage-scale-filesystem-acl-get":
+            return_results(await filesystem_acl_get_command(client, demisto.args()))
+        elif command == "ibm-storage-scale-acl-delete":
+            return_results(await acl_delete_command(client, demisto.args()))
+        elif command == "ibm-storage-scale-acl-entry-delete":
+            return_results(await acl_entry_delete_command(client, demisto.args()))
         else:
             raise NotImplementedError(f"Command '{command}' is not implemented.")
 

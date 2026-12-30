@@ -3,7 +3,6 @@ import uuid
 from http import HTTPStatus
 from unittest.mock import patch
 
-import intezer_sdk.errors
 import pytest
 from CommonServerPython import *
 from intezer_sdk import consts
@@ -1588,40 +1587,9 @@ def test_analyze_url_command_url_not_found(requests_mock):
 # region submit_alert_command
 
 
-def test_submit_alert_command_success(requests_mock):
-    # Arrange
-    _setup_access_token(requests_mock)
-    alert_id = "112233"
-    requests_mock.post(f"{full_url}/alerts/ingest", status_code=HTTPStatus.OK, json={"alert_id": alert_id, "result": True})
-
-    mapping = {"test": "mapping"}
-
-    args = {"raw_alert": {"id": 123}, "mapping": json.dumps(mapping), "source": "cs"}
-
-    # Act
-    command_results = submit_alert_command(args, intezer_api)
-
-    # Assert
-    assert command_results.outputs["ID"] == alert_id
-    assert command_results.outputs["Status"] == "Created"
-    assert command_results.readable_output == f"Alert created successfully: {alert_id}"
-
-
-def test_submit_alert_command_invalid_mapping_file(requests_mock):
-    # Arrange
-    _setup_access_token(requests_mock)
-    alert_id = "112233"
-    requests_mock.post(
-        f"{full_url}/alerts/ingest", status_code=HTTPStatus.BAD_REQUEST, json={"alert_id": alert_id, "result": True}
-    )
-
-    mapping = {"test": "mapping"}
-
-    args = {"raw_alert": {"id": 123}, "mapping": json.dumps(mapping), "source": "cs"}
-
-    # Act + Assert
-    with pytest.raises(intezer_sdk.errors.InvalidAlertMappingError):
-        submit_alert_command(args, intezer_api)
+def test_submit_alert_command_is_deprecated():
+    with pytest.raises(DemistoException, match="no longer supports submitting raw alerts"):
+        submit_alert_command({}, intezer_api)
 
 
 # endregion
@@ -1699,7 +1667,7 @@ def test_get_alert_response_command_alert_success(requests_mock, mocker):
     mocker.patch("IntezerV2.enrich_dbot_and_display_alert_results", return_value=CommandResults(readable_output="test"))
 
     requests_mock.get(
-        f"{full_url}/alerts/get-by-id", status_code=HTTPStatus.OK, json={"result": {"123": "123"}, "status": "succeeded"}
+        f"{full_url}/alerts/get-by-id", status_code=HTTPStatus.OK, json={"result": {"environment": "env"}, "status": "succeeded"}
     )
 
     args = {"alert_id": "123", "wait_for_result": True}

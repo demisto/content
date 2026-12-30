@@ -1335,7 +1335,7 @@ def get_ticket_command(client: Client, args: dict):
     ticket_type = client.get_table_name(str(args.get("ticket_type", "")))
     ticket_id = str(args.get("id", ""))
     number = str(args.get("number", ""))
-    get_attachments = args.get("get_attachments", "false")
+    get_attachments = argToBoolean(args.get("get_attachments") or False)
     fields_delimiter = args.get("fields_delimiter", ";")
     custom_fields = split_fields(str(args.get("custom_fields", "")), fields_delimiter)
     additional_fields = argToList(str(args.get("additional_fields", "")))
@@ -1358,7 +1358,7 @@ def get_ticket_command(client: Client, args: dict):
 
     entries = []  # type: List[Dict]
 
-    if get_attachments.lower() != "false":
+    if get_attachments:
         entries = client.get_ticket_attachment_entries(ticket.get("sys_id"))
 
     hr = get_ticket_human_readable(ticket, ticket_type, additional_fields)
@@ -1647,7 +1647,7 @@ def add_link_command(client: Client, args: dict) -> tuple[str, dict, dict, bool]
         Demisto Outputs.
     """
     ticket_id = str(args.get("id", ""))
-    key = "comments" if args.get("post-as-comment", "false").lower() == "true" else "work_notes"
+    key = "comments" if argToBoolean(args.get("post-as-comment") or False) else "work_notes"
     link_argument = str(args.get("link", ""))
     text = args.get("text", link_argument)
     link = f'[code]<a class="web" target="_blank" href="{link_argument}" >{text}</a>[/code]'
@@ -1697,7 +1697,7 @@ def add_comment_command(client: Client, args: dict) -> tuple[str, dict, dict, bo
         Demisto Outputs.
     """
     ticket_id = str(args.get("id", ""))
-    key = "comments" if args.get("post-as-comment", "false").lower() == "true" else "work_notes"
+    key = "comments" if argToBoolean(args.get("post-as-comment") or False) else "work_notes"
     text = str(args.get("comment", ""))
     ticket_type = client.get_table_name(str(args.get("ticket_type", "")))
 
