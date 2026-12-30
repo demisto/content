@@ -6802,20 +6802,31 @@ def resolve_uam_view_types(fetch_uam_alert_type: list[str] | str | None) -> list
 
 
 def normalize_uam_watermarks(stored_uam_time, view_types: list[str], first_fetch_time: str) -> dict[str, int]:
-    """Build the per-view-type UAM fetch position map from the stored last run value."""
+    """
+    Build the per-view-type UAM fetch position map from the stored last run value.
+    A change of view types continues from where the last fetch stopped:
+    - Switching away from "ALL": every saved position is moved up to the "ALL" position, the selected view types
+      without a position start from it, and the "ALL" position is removed so it is not reused later.
+    - Switching to "ALL": it starts from the oldest saved position, so no view type is skipped.
+    """
     watermarks = dict(stored_uam_time) if isinstance(stored_uam_time, dict) else {}
     # Before view types were tracked separately, last run held one timestamp shared by every view type.
     legacy_timestamp = int(stored_uam_time) if stored_uam_time and not isinstance(stored_uam_time, dict) else None
     first_fetch_timestamp = None
+
+    all_position = watermarks.pop("ALL", None) if "ALL" not in view_types else None
+    if all_position is not None:
+        watermarks = {view_type: max(position, all_position) for view_type, position in watermarks.items()}
+        for view_type in view_types:
+            watermarks.setdefault(view_type, all_position)
 
     for view_type in view_types:
         if view_type in watermarks:
             continue
         if legacy_timestamp is not None:
             watermarks[view_type] = legacy_timestamp
-        elif "ALL" in watermarks:
-            # Switching from ALL to specific view types must not re-fetch what ALL already covered.
-            watermarks[view_type] = watermarks["ALL"]
+        elif view_type == "ALL" and watermarks:
+            watermarks[view_type] = min(watermarks.values())
         else:
             if first_fetch_timestamp is None:
                 first_fetch = dateparser.parse(first_fetch_time, settings={"TIMEZONE": "UTC"})

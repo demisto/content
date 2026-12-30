@@ -14,7 +14,7 @@ If you are upgrading from a previous version of this integration, see [Breaking 
 | Fetch incidents |  | False |
 | Incident type |  | False |
 | Fetch incidents from type |  | False |
-| Fetch incidents from UAM Alert type | The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. The fetch limit applies to each selected view type separately. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
+| Fetch incidents from UAM Alert type | The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. The fetch limit applies to each selected view type separately. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. When you switch between 'ALL' and specific view types, fetching continues from where it stopped: 'ALL' starts from the oldest saved position of the other view types, and switching from 'ALL' moves the saved positions of the other view types up to the 'ALL' position. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
 | UAM Alert Severity | The UAM alert severities to fetch. Supported values: Critical, High, Medium, Low, Info. Leave empty to fetch UAM alerts of all severities. | False |
 | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days, 3 months, 1 year) |  | False |
 | Minimum risk score for importing incidents (0-10), where 0 is low risk and 10 is high risk. Relevant for API version 2.0. |  | False |
@@ -2238,6 +2238,20 @@ To set up the mirroring:
 Newly fetched incidents will be mirrored in the chosen direction. However, this selection does not affect existing incidents.
 
 **Important Note:** To ensure the mirroring works as expected, mappers are required, both for incoming and outgoing, to map the expected fields in Cortex XSOAR and SentinelOne v2.
+
+#### Notes added to mirrored UAM alerts
+
+For UAM alerts, outgoing mirroring adds a note to the alert in SentinelOne after a change is sent successfully, the same way notes are added to threats. The note is added only when SentinelOne accepted the change:
+
+| **Change in Cortex XSOAR** | **Note added to the UAM alert** |
+| --- | --- |
+| The alert status is changed (for example, to *In Progress*). | `XSOAR - Updated the UAM alert status to <status>` |
+| The analyst verdict is changed. | `XSOAR - Updated the UAM alert analyst verdict to <verdict>` |
+| The alert is marked as resolved (for example, when the incident is closed). | `XSOAR - Marked as resolved` followed by the closing notes of the incident. |
+
+- Only these changes are written as notes. Entries added to the War Room are not mirrored, and notes added in SentinelOne are not mirrored into Cortex XSOAR.
+- If a note cannot be added, the status or verdict change is still applied, and the failure is written to the integration debug log.
+- To add a note manually, use the ***sentinelone-add-uam-alert-note*** command.
 
 ### sentinelone-threat-download-from-cloud
 

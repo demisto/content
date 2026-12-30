@@ -3323,10 +3323,58 @@ def test_normalize_uam_watermarks_new_type_starts_from_all():
         - The selection changes from "ALL" to specific view types.
     Then:
         - The new view types start from the "ALL" position, so alerts "ALL" already fetched are not fetched again.
+        - The "ALL" position is removed, so it is not reused later.
     """
     watermarks = sentinelone_v2.normalize_uam_watermarks({"ALL": 123}, ["CLOUD", "STAR"], "3 days")
 
-    assert watermarks == {"ALL": 123, "CLOUD": 123, "STAR": 123}
+    assert watermarks == {"CLOUD": 123, "STAR": 123}
+
+
+def test_normalize_uam_watermarks_switching_from_all_moves_old_positions_up():
+    """
+    Given:
+        - Stored positions for "ALL" and for "CLOUD", where the "CLOUD" position is older than the "ALL" one,
+          and a "STAR" position that is newer.
+    When:
+        - The selection changes from "ALL" to "CLOUD".
+    Then:
+        - "CLOUD" continues from the "ALL" position instead of its old one, so alerts "ALL" fetched are not fetched again.
+        - A saved position newer than "ALL" is kept, and the "ALL" position is removed.
+    """
+    stored = {"ALL": 500, "CLOUD": 100, "STAR": 900}
+
+    watermarks = sentinelone_v2.normalize_uam_watermarks(stored, ["CLOUD"], "3 days")
+
+    assert watermarks == {"CLOUD": 500, "STAR": 900}
+
+
+def test_normalize_uam_watermarks_switching_to_all_starts_from_oldest_position():
+    """
+    Given:
+        - Stored positions for "CLOUD" and "STAR", and no position for "ALL".
+    When:
+        - The selection changes to "ALL".
+    Then:
+        - "ALL" starts from the oldest saved position, instead of the first fetch time, so no view type is skipped.
+        - The other positions are kept.
+    """
+    watermarks = sentinelone_v2.normalize_uam_watermarks({"CLOUD": 700, "STAR": 400}, ["ALL"], "3 days")
+
+    assert watermarks == {"CLOUD": 700, "STAR": 400, "ALL": 400}
+
+
+def test_normalize_uam_watermarks_all_keeps_its_own_position():
+    """
+    Given:
+        - A stored position for "ALL", and an older one for "CLOUD".
+    When:
+        - "ALL" stays selected.
+    Then:
+        - Nothing changes.
+    """
+    stored = {"ALL": 500, "CLOUD": 100}
+
+    assert sentinelone_v2.normalize_uam_watermarks(stored, ["ALL"], "3 days") == stored
 
 
 @pytest.mark.parametrize("stored_uam_time", [None, 0, {}])
