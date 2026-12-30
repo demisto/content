@@ -902,7 +902,7 @@ Gets the list of network and files IOCs of a specific analysis id.
 ### intezer-submit-alert
 
 ***
-Submit a new alert, including the raw alert information, to Intezer for processing.
+Deprecated. No available replacement.
 
 #### Base Command
 

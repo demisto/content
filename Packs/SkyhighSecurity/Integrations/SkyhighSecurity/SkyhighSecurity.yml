@@ -289,7 +289,7 @@ script:
       required: true
     description: Adds new content to an existing policy dictionary.
     name: skyhigh-security-policy-dictionary-update
-  dockerimage: demisto/python3:3.12.13.10404775
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetch: true
   runonce: false
   script: '-'
