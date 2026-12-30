@@ -12,7 +12,11 @@ Rules that parse and model Cisco ASA logs ingested via the Broker VM in Cortex X
 
 * The ingested Cisco ASA logs can be queried in XQL Search using the *`cisco_asa_raw`* dataset.
 
-**Note:** If the event timestamp has no time zone, Cortex XSIAM treats it as UTC.
+**Note:** Cortex XSIAM sets the event time (`_time`) from the timestamp as follows:
+
+* Only a numeric UTC offset that is part of the timestamp is supported, for example `2026-12-30T15:04:05+02:00` or `2026-12-30T15:04:05Z`. Time zone names (for example, `EST`) are not supported.
+* If the timestamp has no time zone, it's treated as UTC.
+* We recommend using the UTC time zone. For other time zones, create a user-defined parsing rule.
 
 ## Supported event IDs
 
