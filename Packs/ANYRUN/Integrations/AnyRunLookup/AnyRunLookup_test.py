@@ -11,6 +11,11 @@ def test_get_authentication_add_a_valid_prefix():
     assert get_authentication(params) == "API-KEY asdAD13SADm1"
 
 
+def test_numeric_teamspace_ids_are_strings() -> None:
+    params = {"enable_teamspace": "Enabled", "team_id": 123, "customer_id": 456}
+    assert lookup.get_teamspace_parameters(params) == {"team_id": "123", "customer_id": "456"}
+
+
 @pytest.mark.parametrize("enabled", ["Enabled", "Disabled", None, "", False, "false"])
 @pytest.mark.parametrize("operation", ["test_module", "get_intelligence", "get_enrichment"])
 def test_lookup_operations_use_only_enabled_teamspace_scope(mocker: Any, enabled: bool | str | None, operation: str) -> None:

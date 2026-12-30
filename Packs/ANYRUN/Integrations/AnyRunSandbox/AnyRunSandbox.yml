@@ -37,19 +37,19 @@ configuration:
   - Enabled
   required: false
   section: Connect
-  additionalinfo: Use Teamspace for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored.
+  additionalinfo: The Teamspace configuration for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored.
 - display: Team ID
   name: team_id
   type: 0
   required: false
   section: Connect
-  additionalinfo: Optional Teamspace team ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
+  additionalinfo: The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default.
 - display: Customer ID
   name: customer_id
   type: 0
   required: false
   section: Connect
-  additionalinfo: Optional Teamspace customer ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
+  additionalinfo: The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default.
 description: ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool for detection, monitoring, and research of cyber threats in real time.
 display: ANY.RUN Cloud Sandbox
 name: ANY.RUN Cloud Sandbox

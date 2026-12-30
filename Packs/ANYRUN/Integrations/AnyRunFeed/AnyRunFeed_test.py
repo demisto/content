@@ -5,6 +5,11 @@ import AnyRunFeed as feed
 from AnyRunFeed import extract_indicator_data, convert_indicators
 
 
+def test_numeric_teamspace_ids_are_strings() -> None:
+    params = {"enable_teamspace": "Enabled", "team_id": 123, "customer_id": 456}
+    assert feed.get_teamspace_parameters(params) == {"team_id": "123", "customer_id": "456"}
+
+
 @pytest.mark.parametrize("enabled", ["Enabled", "Disabled", None, "", False, "false"])
 @pytest.mark.parametrize("operation", ["test_module", "fetch_indicators_command"])
 def test_feed_operations_use_only_enabled_teamspace_scope(mocker: Any, enabled: bool | str | None, operation: str) -> None:

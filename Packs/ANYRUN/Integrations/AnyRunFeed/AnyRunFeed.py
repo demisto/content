@@ -9,13 +9,19 @@ from CommonServerPython import *
 
 DATE_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 VERSION = "PA-XSOAR:2.6.0"
+INDICATOR_TYPES = {
+    "ipv4-addr": FeedIndicatorType.IP,
+    "url": FeedIndicatorType.URL,
+    "domain-name": FeedIndicatorType.Domain,
+    "file": FeedIndicatorType.File,
+}
 
 
 def get_teamspace_parameters(params: dict) -> dict[str, str]:
     """Return instance scope only when Teamspace is enabled."""
     if params.get("enable_teamspace") != "Enabled":
         return {}
-    return {name: value for name in ("team_id", "customer_id") if (value := (params.get(name) or "").strip())}
+    return {name: value for name in ("team_id", "customer_id") if (value := str(params.get(name) or "").strip())}
 
 
 def test_module(params: dict) -> str:  # pragma: no cover
@@ -118,7 +124,7 @@ def convert_indicators(indicators: list[dict]) -> list[dict]:
 
         indicator_payload = {
             "value": indicator_value,
-            "type": {"ipv4-addr": "IP", "url": "URL", "domain-name": "Domain", "file": "File"}.get(indicator_type),
+            "type": INDICATOR_TYPES.get(indicator_type),
             "fields": fields,
         }
 

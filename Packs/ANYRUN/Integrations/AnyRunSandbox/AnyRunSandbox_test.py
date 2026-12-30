@@ -19,6 +19,11 @@ def test_get_authentication_add_a_valid_prefix():
     assert get_authentication(params) == "API-KEY asdAD13SADm1"
 
 
+def test_numeric_teamspace_ids_are_strings() -> None:
+    params = {"enable_teamspace": "Enabled", "team_id": 123, "customer_id": 456}
+    assert sandbox.get_teamspace_parameters(params) == {"team_id": "123", "customer_id": "456"}
+
+
 @pytest.mark.parametrize("enabled", ["Disabled", None, "", "Enabled", False, "false"])
 def test_teamspace_scope_is_gated(enabled: bool | str | None) -> None:
     params = {"enable_teamspace": enabled, "team_id": " team ", "customer_id": " customer "}
@@ -71,6 +76,7 @@ SUBMISSION_OPTIONS = [
     ),
     pytest.param({"enable_teamspace": "Disabled"}, {"case_id": 123, "create_case": "invalid"}, {}, id="disabled-invalid-values"),
     pytest.param({"enable_teamspace": "false"}, {"case_id": "case", "create_case": "true"}, {}, id="disabled-string"),
+    pytest.param({"enable_teamspace": "Enabled"}, {"case_id": 123, "create_case": True}, {"caseId": "123"}, id="numeric-id"),
     pytest.param({"enable_teamspace": "Enabled"}, {"case_id": "case", "create_case": True}, {"caseId": "case"}, id="id-wins"),
     pytest.param(
         {"enable_teamspace": "Enabled"}, {"case_id": " case ", "create_case": "false"}, {"caseId": "case"}, id="existing"
@@ -202,6 +208,33 @@ def test_capacity_error_does_not_retry_or_poll(mocker: Any, requests_mock: Any, 
     monitor.assert_not_called()
 
 
+def test_invalid_analysis_type_is_rejected(mocker: Any) -> None:
+    with pytest.raises(sandbox.DemistoException, match="Unsupported ANY.RUN analysis type"):
+        sandbox.start_analyse({}, {}, "unsupported", mocker.Mock(spec=WindowsConnector))
+
+
+def test_missing_task_uuid_returns_command_error(mocker: Any) -> None:
+    mocker.patch.object(sandbox.demisto, "command", return_value="anyrun-get-analysis-verdict")
+    mocker.patch.object(sandbox.demisto, "params", return_value={})
+    mocker.patch.object(sandbox.demisto, "args", return_value={})
+    error = mocker.patch.object(sandbox, "return_error")
+    factory = mocker.patch.object(sandbox.SandboxConnector, "windows")
+
+    sandbox.main()
+
+    error.assert_called_once_with("Provide exactly one ANY.RUN analysis task UUID.")
+    factory.assert_not_called()
+
+
+@pytest.mark.parametrize("event", [{"error": True}, {"task": {"status": -1}}, {"message": "Canceled"}])
+def test_terminal_verdict_errors_do_not_retry(mocker: Any, event: dict) -> None:
+    connector = mocker.Mock()
+    connector.get_task_status.return_value = (item for item in [event])
+    with pytest.raises(sandbox.DemistoException, match="ANY.RUN analysis real"):
+        sandbox.get_final_verdict(connector, "real")
+    connector.get_task_status.assert_called_once_with("real", simplify=False)
+
+
 def test_long_queue_and_analysis(mocker: Any) -> None:
     """Simulate six minutes queued and eleven minutes running with a fresh call per tick."""
     clock = mocker.patch.object(sandbox, "current_time", return_value=1000)
@@ -284,10 +317,9 @@ def test_terminal_monitor_error(mocker: Any, event: dict) -> None:
 )
 def test_invalid_wait_stops(mocker: Any, args: dict) -> None:
     mocker.patch.object(sandbox, "read_status", return_value=DONE)
-    error = mocker.patch.object(sandbox, "return_error")
     result = mocker.patch.object(sandbox, "return_results")
-    sandbox.wait_for_analysis({}, args)
-    error.assert_called_once()
+    with pytest.raises(sandbox.DemistoException, match="ANY.RUN"):
+        sandbox.wait_for_analysis({}, args)
     result.assert_not_called()
 
 
@@ -304,10 +336,9 @@ def test_invalid_wait_stops(mocker: Any, args: dict) -> None:
 )
 def test_verdict_requires_valid_completion(mocker: Any, event: dict) -> None:
     mocker.patch.object(sandbox, "read_status", return_value=event)
-    error = mocker.patch.object(sandbox, "return_error")
     results = mocker.patch.object(sandbox, "return_results")
-    sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True})
-    error.assert_called_once()
+    with pytest.raises(sandbox.DemistoException, match="ANY.RUN"):
+        sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True})
     results.assert_not_called()
 
 
@@ -323,10 +354,9 @@ def test_verdict_requires_valid_completion(mocker: Any, event: dict) -> None:
 )
 def test_invalid_completion_is_rejected_without_reading_again(mocker: Any, completion: str | dict) -> None:
     monitor = mocker.patch.object(sandbox, "monitor_status")
-    error = mocker.patch.object(sandbox, "return_error")
     results = mocker.patch.object(sandbox, "return_results")
-    sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True, "completion": completion})
-    error.assert_called_once()
+    with pytest.raises(sandbox.DemistoException, match="ANY.RUN"):
+        sandbox.get_analysis_verdict({}, {"task_uuid": "real", "completed_only": True, "completion": completion})
     monitor.assert_not_called()
     results.assert_not_called()
 
@@ -341,10 +371,9 @@ def test_completed_only_without_handoff_reads_once(mocker: Any) -> None:
 
 def test_wait_rejects_missing_final_verdict(mocker: Any) -> None:
     mocker.patch.object(sandbox, "read_status", return_value={"completed": True, "task": {"uuid": "real", "status": 100}})
-    error = mocker.patch.object(sandbox, "return_error")
     results = mocker.patch.object(sandbox, "return_results")
-    sandbox.wait_for_analysis({}, {"task_uuid": "real"})
-    error.assert_called_once()
+    with pytest.raises(sandbox.DemistoException, match="without a final verdict"):
+        sandbox.wait_for_analysis({}, {"task_uuid": "real"})
     results.assert_not_called()
 
 
@@ -506,10 +535,9 @@ def test_interleaved_waits_keep_distinct_ids(mocker: Any) -> None:
 
 def test_repeated_timeout_and_unknown_id_stop(mocker: Any) -> None:
     mocker.patch.object(sandbox, "read_status", side_effect=[TimeoutError(), RunTimeException("Canceled", 404)])
-    error = mocker.patch.object(sandbox, "return_error")
     results = mocker.patch.object(sandbox, "return_results")
-    sandbox.wait_for_analysis({}, {"queue_id": "submission", "failures": "4"})
-    assert "submission" in error.call_args.args[0]
+    with pytest.raises(sandbox.DemistoException, match="submission"):
+        sandbox.wait_for_analysis({}, {"queue_id": "submission", "failures": "4"})
     with pytest.raises(RunTimeException, match="Canceled"):
         sandbox.wait_for_analysis({}, {"queue_id": "submission"})
     results.assert_not_called()
@@ -643,12 +671,10 @@ def test_html_report(mocker: Any, report_requests: Any, report_format: str, file
 def test_empty_html_report_returns_command_error(mocker: Any, report_format: str, report: Any) -> None:
     factory = mocker.patch.object(sandbox.SandboxConnector, "windows")
     factory.return_value.__enter__.return_value.get_analysis_report.return_value = report
-    error = mocker.patch.object(sandbox, "return_error")
     results = mocker.patch.object(sandbox, "return_results")
 
-    sandbox.get_analysis_report({}, {"task_uuid": "task", "report_format": report_format})
-
-    error.assert_called_once()
+    with pytest.raises(sandbox.DemistoException, match="returned no"):
+        sandbox.get_analysis_report({}, {"task_uuid": "task", "report_format": report_format})
     results.assert_not_called()
 
 

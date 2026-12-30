@@ -46,19 +46,19 @@ configuration:
   - Enabled
   required: false
   section: Connect
-  additionalinfo: Use Teamspace for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored.
+  additionalinfo: The Teamspace configuration for this instance. When disabled, Team ID and Customer ID are ignored.
 - display: Team ID
   name: team_id
   type: 0
   required: false
   section: Connect
-  additionalinfo: Optional Teamspace team ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
+  additionalinfo: The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default.
 - display: Customer ID
   name: customer_id
   type: 0
   required: false
   section: Connect
-  additionalinfo: Optional Teamspace customer ID. Used only when Enable Teamspace is enabled. Leave empty to use the server default.
+  additionalinfo: The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default.
 description: TI Lookup is a searchable database of IOCs, IOAs, IOBs, and events for threat hunting and a service for browsing malicious files by their content.
 display: ANY.RUN TI Lookup
 name: ANY.RUN TI Lookup

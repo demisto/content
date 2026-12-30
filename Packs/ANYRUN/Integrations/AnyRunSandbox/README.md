@@ -1,6 +1,8 @@
+## Overview
+
 ANY.RUN is a cloud-based sandbox with interactive access.
 
-## Use Cases
+### Use Cases
 
 ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool for detection, monitoring, and research of cyber threats in real time.
 
@@ -10,25 +12,25 @@ ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool fo
     * Android
 2. Retrieve report details for a given analysis ID in various formats:
     * JSON summary
-    * Full HTML or Tier1 HTML
+    * Full HTML or Tier 1 HTML
     * AI summary with execution flow or attack chain
     * IOCs
 3. View history of analysis tasks.
 4. View personal analysis limits.
 5. Download file submission sample, analysis network traffic dumps
 
-## Requirements
+## Prerequisites
 
 Integration is officially supported from XSOAR 8.x
 
-## Generate API token
+### Generate an API token
 
 * Follow [ANY.RUN Sandbox](https://app.any.run/)
 * [1] Profile > [2] API and Limits > [3] Generate > [4] Copy
 
 ![ANY.RUN Generate API KEY](../../doc_files/ANYRUN_API_TOKEN.png)
 
-## Configure ANY.RUN Sandbox in Cortex
+## Configure ANY.RUN Cloud Sandbox in Cortex
 
 1. Navigate to **Settings** > **Integrations** > **Servers & Services**.
 2. Search for ANY.RUN.
@@ -37,12 +39,16 @@ Integration is officially supported from XSOAR 8.x
 5. Please use "ANY.RUN" as username.
 6. Click **Test** to validate the URLs, token, and connection.
 
-| **Parameter**                                                                                                   | **Description**                                                                                                                                                 | **Required** |
-|-----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------| --- |
-| Password                                                                                                        | ANY.RUN API-KEY without prefix.                                                                                                                                 | True |
-| Base domain                                                                                                        | Base domain for the ANY.RUN connection. By default, the domain is any.run.                                                                                      | False |
+| **Parameter** | **Description** | **Required** |
+| --- | --- | --- |
+| Username | ANY.RUN | True |
+| Password | ANY.RUN API key without the prefix. | True |
+| Base domain | The base domain for the ANY.RUN connection. Defaults to any.run. | False |
+| Enable Teamspace | The Teamspace configuration for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored. | False |
+| Team ID | The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default. | False |
+| Customer ID | The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default. | False |
 
-## Teamspace
+### Teamspace
 
 Teamspace allows SOC teams and MSSPs to manage multiple teams and customers, keep their data separate, and group related analyses into cases.
 
@@ -427,7 +433,7 @@ Retrieves an analysis report, AI summary, or indicators for an ANY.RUN analysis.
 | report_format | Choose `summary` (JSON file, default), `html`, `tier1-html`, `ai`, or `ioc`. | Optional |
 | create_xdr_iocs | Build Cortex XDR IOC objects when the format is `ioc`. Defaults to false. | Optional |
 
-#### Command examples
+#### Command example
 
 `!anyrun-get-analysis-report task_uuid="<task_uuid>" report_format=ai`
 
@@ -718,8 +724,7 @@ There is no context output for this command.
 ### anyrun-wait-for-analysis
 
 ***
-
-Waits for a single analysis to complete using scheduled checks. Supply exactly one identifier.
+Waits for one queued or running analysis to finish using scheduled status checks.
 
 #### Base Command
 
@@ -729,19 +734,29 @@ Waits for a single analysis to complete using scheduled checks. Supply exactly o
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| queue_id | Queue ID or pending submission ID. | Optional |
-| task_uuid | Real UUID of a started task. | Optional |
+| queue_id | Queue ID or unresolved submission ID. Supply either queue_id or task_uuid. | Optional |
+| task_uuid | Task UUID of an analysis that has started. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN.AnalysisWait.TaskID | String | Real task UUID after completion. |
+| ANYRUN.AnalysisWait.SandboxURL | String | Link to the analysis. |
 | ANYRUN.AnalysisWait.Status | String | Analysis status. |
-| ANYRUN.AnalysisWait.SandboxURL | String | Link to the completed analysis. |
-| ANYRUN.AnalysisWait.Completion | String | Final task ID and verdict as JSON. |
+| ANYRUN.AnalysisWait.Completion | String | Final task ID and verdict as JSON for the verdict step. |
 
 The bundled playbooks write the task ID, analysis link, and completion result to their original detonation context.
+
+#### Command example
+
+Replace the sample UUID with the task ID returned by the detonation command.
+
+`!anyrun-wait-for-analysis task_uuid="12345678-1234-4abc-8def-123456789abc"`
+
+#### Human Readable Output
+
+[Open completed analysis](https://app.any.run/tasks/12345678-1234-4abc-8def-123456789abc) — **Analysis ID** `12345678-1234-4abc-8def-123456789abc`
 
 ### anyrun-get-analysis-verdict
 

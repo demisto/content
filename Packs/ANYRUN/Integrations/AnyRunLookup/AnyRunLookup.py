@@ -35,7 +35,7 @@ def get_teamspace_parameters(params: dict) -> dict[str, str]:
     """Return instance scope only when Teamspace is enabled."""
     if params.get("enable_teamspace") != "Enabled":
         return {}
-    return {name: value for name in ("team_id", "customer_id") if (value := (params.get(name) or "").strip())}
+    return {name: value for name in ("team_id", "customer_id") if (value := str(params.get(name) or "").strip())}
 
 
 def test_module(params: dict) -> str:  # pragma: no cover

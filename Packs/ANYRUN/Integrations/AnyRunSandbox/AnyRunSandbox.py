@@ -84,7 +84,7 @@ def get_teamspace_parameters(params: dict) -> dict[str, str]:
     """Return instance scope only when Teamspace is enabled."""
     if params.get("enable_teamspace") != "Enabled":
         return {}
-    return {name: value for name in ("team_id", "customer_id") if (value := (params.get(name) or "").strip())}
+    return {name: value for name in ("team_id", "customer_id") if (value := str(params.get(name) or "").strip())}
 
 
 def get_analysis_arguments(params: dict, args: dict) -> dict:
@@ -102,7 +102,7 @@ def get_analysis_arguments(params: dict, args: dict) -> dict:
     if params.get("enable_teamspace") != "Enabled":
         return analysis_args
 
-    case_id = (case_id or "").strip()
+    case_id = str(case_id or "").strip()
     if case_id:
         analysis_args["case_id"] = case_id
     elif argToBoolean(create_case or False):
@@ -335,26 +335,22 @@ def schedule_check(
 def wait_for_analysis(params: dict, args: dict) -> None:
     """Resolve a queue ID once, then poll the real task until its completion event."""
     if bool(args.get("task_uuid")) == bool(args.get("queue_id")):
-        return_error("Provide exactly one ANY.RUN queue_id or task_uuid.")
-        return
+        raise DemistoException("Provide exactly one ANY.RUN queue_id or task_uuid.")
     identifier = args.get("task_uuid") or args["queue_id"]
     if not isinstance(identifier, str) or not identifier.strip() or "," in identifier:
-        return_error("Provide a single ANY.RUN identifier.")
-        return
+        raise DemistoException("Provide a single ANY.RUN identifier.")
     prefix = args.get("detonation") or "ANYRUN.AnalysisWait"
     if prefix != "ANYRUN.AnalysisWait" and prefix not in DETONATION_PREFIXES.values():
-        return_error("Invalid ANY.RUN detonation output path.")
-        return
+        raise DemistoException("Invalid ANY.RUN detonation output path.")
     deadline = int(args.get("deadline") or int(current_time()) + WAIT_TIMEOUT)
     if current_time() >= deadline:
-        return_error(f"ANY.RUN wait timed out for {identifier}. Resume monitoring with {WAIT_COMMAND}.")
-        return
+        raise DemistoException(f"ANY.RUN wait timed out for {identifier}. Resume monitoring with {WAIT_COMMAND}.")
     event = monitor_status(params, identifier, resolve=bool(args.get("queue_id")))
     if not event:
         failures = int(args.get("failures") or 0) + 1
         if failures >= MAX_READ_FAILURES:
-            return_error(f"Could not read ANY.RUN status for {identifier} after {failures} attempts. Resume with {WAIT_COMMAND}.")
-            return
+            raise DemistoException(
+                f"Could not read ANY.RUN status for {identifier} after {failures} attempts. Resume with {WAIT_COMMAND}.")
         return_results(schedule_check(params, args, deadline, failures))
         return
     return_task_status(params, args, prefix, event, deadline)
@@ -377,14 +373,11 @@ def return_task_status(params: dict, args: dict, prefix: str, event: dict, deadl
     task = event["task"]
     task_uuid = task["uuid"]
     if args["task_uuid"] != task_uuid:
-        return_error(f"ANY.RUN monitor returned task {task_uuid} instead of {args['task_uuid']}.")
-        return
+        raise DemistoException(f"ANY.RUN monitor returned task {task_uuid} instead of {args['task_uuid']}.")
     if not is_completed(event):
         return_results(schedule_check(params, args, deadline, 0))
         return
     verdict = final_verdict(task, task_uuid)
-    if not verdict:
-        return
     url = analysis_url(params, task_uuid)
     output = {
         "TaskID": task_uuid,
@@ -417,8 +410,7 @@ def start_analyse(
     """
     prefix = DETONATION_PREFIXES.get((analysis_type, type(connector)))
     if not prefix:
-        return_error("Unsupported ANY.RUN analysis type or connector.")
-        return
+        raise DemistoException("Unsupported ANY.RUN analysis type or connector.")
 
     args = get_analysis_arguments(params, args)
     args["queue_parallel"] = argToBoolean(args.pop("queue_enable", False) or False)
@@ -429,8 +421,7 @@ def start_analyse(
         submission_id = connector.run_url_analysis(**args)
 
     if not submission_id:
-        return_error("ANY.RUN returned no submission ID.")
-        return
+        raise DemistoException("ANY.RUN returned no submission ID.")
     if args["queue_parallel"]:
         return_results(submission_result(params, submission_id, prefix))
     else:
@@ -534,18 +525,16 @@ def download_analysis_sample(params: dict, args: dict, download_type: str) -> No
 
 
 @retry(times=VERDICT_MONITOR_ATTEMPTS, delay=MONITOR_RECONNECT_DELAY_SECONDS, exceptions=EOFError)
-def get_final_verdict(connector: BaseSandboxConnector, task_uuid: str) -> str | None:
+def get_final_verdict(connector: BaseSandboxConnector, task_uuid: str) -> str:
     """Read the verdict from the requested task's completion event, reconnecting only on premature EOF."""
     with closing(connector.get_task_status(task_uuid, simplify=False)) as statuses:
         for event in statuses:
             task = event.get("task") or {}
             message = event.get("message") or ""
             if event.get("error") or task.get("status") == -1:
-                return_error(f"ANY.RUN analysis {task_uuid} failed. {message}".strip())
-                return None
+                raise DemistoException(f"ANY.RUN analysis {task_uuid} failed. {message}".strip())
             if not task and ("cancel" in message.lower() or "unknown" in message.lower()):
-                return_error(f"ANY.RUN analysis {task_uuid}: {message}")
-                return None
+                raise DemistoException(f"ANY.RUN analysis {task_uuid}: {message}")
 
             # Running tasks can already have a provisional verdict.
             if not is_completed(event):
@@ -554,43 +543,38 @@ def get_final_verdict(connector: BaseSandboxConnector, task_uuid: str) -> str | 
     raise EOFError(f"ANY.RUN monitor ended before analysis {task_uuid} completed.")
 
 
-def final_verdict(task: dict, task_uuid: str) -> str | None:
+def final_verdict(task: dict, task_uuid: str) -> str:
     return validate_verdict(task_uuid, task.get("uuid"), demisto.get(task, "scores.verdict.text"))
 
 
-def validate_verdict(task_uuid: str, returned_uuid: object, verdict: object) -> str | None:
+def validate_verdict(task_uuid: str, returned_uuid: object, verdict: object) -> str:
     if returned_uuid != task_uuid:
-        return_error(f"ANY.RUN returned task {returned_uuid} instead of {task_uuid}.")
-        return None
+        raise DemistoException(f"ANY.RUN returned task {returned_uuid} instead of {task_uuid}.")
     if not isinstance(verdict, str) or not verdict.strip():
-        return_error(f"ANY.RUN completed task {task_uuid} without a final verdict.")
-        return None
+        raise DemistoException(f"ANY.RUN completed task {task_uuid} without a final verdict.")
     return verdict.strip()
 
 
-def completed_verdict(params: dict, task_uuid: str, completion: str | dict | None) -> str | None:
+def completed_verdict(params: dict, task_uuid: str, completion: str | dict | None) -> str:
     """Reuse the wait result, including its task ID. Older playbooks supply only completed_only."""
     if completion is None:
         event = monitor_status(params, task_uuid)
         if not is_completed(event):
-            return_error(f"ANY.RUN could not confirm completion of task {task_uuid}.")
-            return None
+            raise DemistoException(f"ANY.RUN could not confirm completion of task {task_uuid}.")
         return final_verdict(event["task"], task_uuid)
 
     if isinstance(completion, str):
         with suppress(json.JSONDecodeError):
             completion = json.loads(completion)
     if not isinstance(completion, dict):
-        return_error("Invalid ANY.RUN completion result.")
-        return None
+        raise DemistoException("Invalid ANY.RUN completion result.")
     return validate_verdict(task_uuid, completion.get("TaskID"), completion.get("Verdict"))
 
 
 def get_analysis_verdict(params: dict, args: dict) -> None:
-    task_ids = argToList(args["task_uuid"])
+    task_ids = argToList(args.get("task_uuid"))
     if len(task_ids) != 1 or not isinstance(task_ids[0], str) or not task_ids[0]:
-        return_error("Provide exactly one ANY.RUN analysis task UUID.")
-        return
+        raise DemistoException("Provide exactly one ANY.RUN analysis task UUID.")
     task_uuid = task_ids[0]
 
     if argToBoolean(args.get("completed_only") or False):
@@ -608,18 +592,16 @@ def get_analysis_verdict(params: dict, args: dict) -> None:
             try:
                 verdict = get_final_verdict(connector, task_uuid)
             except EOFError as error:
-                return_error(str(error))
-                return
+                raise DemistoException(str(error)) from error
 
-    if verdict:
-        return_results(
-            CommandResults(
-                outputs_prefix="ANYRUN.SandboxAnalysisReportVerdict",
-                outputs=verdict,
-                replace_existing=True,
-                ignore_auto_extract=True,
-            )
+    return_results(
+        CommandResults(
+            outputs_prefix="ANYRUN.SandboxAnalysisReportVerdict",
+            outputs=verdict,
+            replace_existing=True,
+            ignore_auto_extract=True,
         )
+    )
 
 
 def get_user_limits(params: dict) -> None:  # pragma: no cover
@@ -818,8 +800,7 @@ def get_analysis_report(params: dict, args: dict) -> None:
             return_results(ai_summary_result(report, task_uuid))
         elif report_format in ("html", "tier1-html"):
             if not isinstance(report, (str, bytes)) or not report.strip():
-                return_error(f"ANY.RUN returned no {report_format} report for task {task_uuid}.")
-                return
+                raise DemistoException(f"ANY.RUN returned no {report_format} report for task {task_uuid}.")
             prefix = "anyrun_tier1_report" if report_format == "tier1-html" else "anyrun_report"
             return_results(fileResult(f"{prefix}_{task_uuid}.html", report))
         elif report_format == "json":
@@ -904,6 +885,8 @@ def main():  # pragma: no cover
             raise NotImplementedError(f"Command {demisto.command()} is not implemented")
     except RunTimeException as exception:
         return_error(exception.description, error=str(exception.json))
+    except DemistoException as exception:
+        return_error(str(exception))
     except Exception as e:
         return_error(
             f"Failed to execute {demisto.command()} command.\nError:\n{str(e)}",
