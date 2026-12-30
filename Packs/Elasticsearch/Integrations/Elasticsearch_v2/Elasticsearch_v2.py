@@ -3508,16 +3508,44 @@ def es_kibana_value_list_item_import_command(args: Dict[str, Any], proxies) -> C
 # The server does not dedup by dbotMirrorId, so the integration must remember ingested IDs to
 # avoid re-creating incidents. IDs are pruned after this window to bound the lastRun object.
 FETCHED_IDS_RETENTION_DAYS = 30
+# Used when the query itself starts at the fetch cursor, so only alerts at the cursor can be returned again.
+CURSOR_BOUND_RETENTION_DAYS = 1
 
 
-def prune_fetched_ids(fetched_ids: Dict[str, str], now: Optional[datetime] = None) -> Dict[str, str]:
-    """Returns a copy of the ingested-ID map with entries older than FETCHED_IDS_RETENTION_DAYS removed."""
+def parse_fetched_at(fetched_at: Any) -> Optional[datetime]:
+    """Parses the ingestion time of a remembered ID.
+
+    The integration writes these values with ``isoformat()``. ``dateparser`` takes about 1 ms per value, which
+    adds up to a fetch timeout when tens of thousands of IDs are remembered, so it is only used as a fallback.
+    """
+    try:
+        parsed = datetime.fromisoformat(fetched_at)
+    except (TypeError, ValueError):
+        return parse_to_utc(fetched_at)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def get_alert_ids_retention_days() -> int:
+    """Returns how long to remember a security alert ID after it was last returned by the fetch query.
+
+    A raw query has no automatic time range, and a time field other than @timestamp can differ from the
+    @timestamp-based cursor. In both cases older alerts can be returned again, so the longer window is kept.
+    """
+    if RAW_QUERY or TIME_FIELD != "@timestamp":
+        return FETCHED_IDS_RETENTION_DAYS
+    return CURSOR_BOUND_RETENTION_DAYS
+
+
+def prune_fetched_ids(
+    fetched_ids: Dict[str, str], now: Optional[datetime] = None, retention_days: int = FETCHED_IDS_RETENTION_DAYS
+) -> Dict[str, str]:
+    """Returns a copy of the ingested-ID map with entries older than retention_days removed."""
     reference = now or datetime.now(UTC)
-    cutoff = reference - timedelta(days=FETCHED_IDS_RETENTION_DAYS)
+    cutoff = reference - timedelta(days=retention_days)
     pruned: Dict[str, str] = {}
 
     for remote_id, fetched_at in (fetched_ids or {}).items():
-        parsed = parse_to_utc(fetched_at)
+        parsed = parse_fetched_at(fetched_at)
         # Keep entries we cannot parse - dropping them would risk re-ingesting duplicates.
         if not parsed or parsed >= cutoff:
             pruned[remote_id] = fetched_at
@@ -3555,7 +3583,8 @@ def fetch_security_alerts(proxies: dict) -> List[Dict[str, Any]]:
     new_last_fetch_dt = parse_to_utc(last_fetch)
 
     # Authoritative dedup: the timestamp cursor is only a coarse pre-filter.
-    fetched_alert_ids: Dict[str, str] = prune_fetched_ids(last_run.get("fetched_alert_ids") or {})
+    # Pruning happens after the loop, so an alert that is still being returned is never forgotten.
+    fetched_alert_ids: Dict[str, str] = dict(last_run.get("fetched_alert_ids") or {})
     ingested_at = datetime.now(UTC).isoformat()
 
     for hit in hits:
@@ -3573,6 +3602,7 @@ def fetch_security_alerts(proxies: dict) -> List[Dict[str, Any]]:
 
         if alert_uuid and alert_uuid in fetched_alert_ids:
             demisto.debug(f"Skipping already-fetched alert ID: {alert_uuid}")
+            fetched_alert_ids[alert_uuid] = ingested_at
             continue
 
         severity = convert_severity(get_alert_source_value(source, "kibana.alert.severity") or "low")
@@ -3619,7 +3649,7 @@ def fetch_security_alerts(proxies: dict) -> List[Dict[str, Any]]:
             fetched_alert_ids[alert_uuid] = ingested_at
 
     last_run["alert_time"] = new_last_fetch_dt.isoformat() if new_last_fetch_dt else str(last_fetch)
-    last_run["fetched_alert_ids"] = fetched_alert_ids
+    last_run["fetched_alert_ids"] = prune_fetched_ids(fetched_alert_ids, retention_days=get_alert_ids_retention_days())
     demisto.setLastRun(last_run)
     return incidents
 
