@@ -118,6 +118,14 @@ configuration:
   required: false
   additionalinfo: When selected, closing the Cortex XSOAR incident is mirrored in Cyberint.
   section: Collect
+- display: Fetch Asset Groups
+  name: fetch_asset_groups
+  type: 8
+  defaultvalue: 'true'
+  required: false
+  additionalinfo: When selected, each fetched alert is enriched with the asset groups of its related assets. This makes one extra API request per alert. Selected by default on new instances. Existing instances keep it cleared after upgrade.
+  section: Collect
+  advanced: true
 - display: Fetch Types
   name: fetch_type
   type: 16
@@ -614,7 +622,7 @@ script:
       name: lastUpdate
     description: Gets the list of incidents that were modified since the last update time. Note that this method is here for debugging purposes. The get-modified-remote-data command is used as part of a Mirroring feature, which is available in Cortex XSOAR from version 6.1.
     name: get-modified-remote-data
-  dockerimage: demisto/python3:3.12.13.10116658
+  dockerimage: demisto/python3:3.12.16.14990175
   isfetch: true
   runonce: false
   script: '-'

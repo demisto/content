@@ -105,6 +105,8 @@ ENRICHMENT_TYPE_TO_ENRICHMENT_STATUS = {
 }
 COMMENT_MIRRORED_FROM_XSOAR = "***Mirrored from Cortex XSOAR***"
 USER_RELATED_FIELDS = ["user", "src_user"]
+# Max number of entity IDs per mc_notes KV-store query (the query goes in the URL; 200 IDs hit HTTP 414).
+MC_NOTES_QUERY_BATCH_SIZE = 50
 
 # =========== Not Missing Events Mechanism Globals ===========
 CUSTOM_ID = "custom_id"
@@ -542,6 +544,10 @@ def raw_to_dict(raw: str) -> dict[str, str]:
     try:
         result = json.loads(raw)
     except ValueError:
+        # Values of repeated keys are collected in lists and joined once at the end, so parsing stays linear in
+        # the size of `raw`. Re-joining strings (or rebuilding the key list) per field is quadratic and made fetch
+        # time out on findings with very large `_raw` fields.
+        values: dict[str, list[str]] = {}
         if '"message"' in raw:
             raw = raw.replace('"', "").strip("{").strip("}")
             key_val_arr = raw.split(",")
@@ -552,8 +558,8 @@ def raw_to_dict(raw: str) -> dict[str, str]:
                 if len(single_key_val) > 1:
                     val = single_key_val[1]
                     key = single_key_val[0].strip()
-
-                    result[key] = f"{result[key]},{val}" if key in tuple(result.keys()) else val
+                    values.setdefault(key, []).append(val)
+            result = {key: ",".join(vals) for key, vals in values.items()}
         else:
             # search for the pattern: `key="value", `
             # (the double quotes are optional)
@@ -565,12 +571,10 @@ def raw_to_dict(raw: str) -> dict[str, str]:
                     continue
 
                 if "=" in key_value:
-                    key_and_val = key_value.split("=", 1)
-                    if key_and_val[0] not in result:
-                        result[key_and_val[0]] = key_and_val[1]
-                    else:
-                        # If there are multiple values for a key, append them.
-                        result[key_and_val[0]] = ", ".join([result[key_and_val[0]], key_and_val[1]])
+                    key, val = key_value.split("=", 1)
+                    # If there are multiple values for a key, they are joined with ", ".
+                    values.setdefault(key, []).append(val)
+            result = {key: ", ".join(vals) for key, vals in values.items()}
 
     if REPLACE_FLAG:
         result = replace_keys(result)
@@ -2968,31 +2972,34 @@ def enrich_with_splunk_notes_v2(
 
     entity_ids = list(id_to_entity_map.keys())
 
-    # Filter notes by either `notable_id` (findings) or `incident_id` (investigations)
-    # so we only fetch notes that belong to the entities passed in `id_to_entity_map`.
-    # The additional `update_time` filter (added below) bounds the lookup to the last 7 days.
-    query_filter: dict[str, Any] = {
-        "$or": [
-            {"notable_id": {"$in": entity_ids}},
-            {"incident_id": {"$in": entity_ids}},
-        ]
-    }
-
     # Always query notes from the last 7 days (regardless of last_update_splunk_timestamp).
     # `last_update_splunk_timestamp` is used later only to decide which notes should be
     # surfaced as XSOAR war-room note entries.
     # update_time in mc_notes is stored as a numeric epoch value.
     seven_days_ago_epoch = (datetime.now(tz=UTC) - timedelta(days=7)).timestamp()
-    query_filter["update_time"] = {"$gte": seven_days_ago_epoch}
-
-    query = json.dumps(query_filter)
-    demisto.debug(
-        f"enrich_with_splunk_notes_v2: Querying mc_notes KV store directly for {len(entity_ids)} entities, " f"{query=}"
-    )
 
     try:
         start_time = time.time()
-        mc_notes = service.kvstore["mc_notes"].data.query(query=query)
+        mc_notes = []
+        # The KV-store query is sent in the request URL, so querying too many IDs at once fails with
+        # "HTTP 414 Request-URI Too Large". Query the IDs in batches.
+        for batch_start in range(0, len(entity_ids), MC_NOTES_QUERY_BATCH_SIZE):
+            batch_ids = entity_ids[batch_start : batch_start + MC_NOTES_QUERY_BATCH_SIZE]
+            # Filter notes by either `notable_id` (findings) or `incident_id` (investigations)
+            # so we only fetch notes that belong to the entities passed in `id_to_entity_map`.
+            query_filter: dict[str, Any] = {
+                "$or": [
+                    {"notable_id": {"$in": batch_ids}},
+                    {"incident_id": {"$in": batch_ids}},
+                ],
+                "update_time": {"$gte": seven_days_ago_epoch},
+            }
+            query = json.dumps(query_filter)
+            demisto.debug(
+                f"enrich_with_splunk_notes_v2: Querying mc_notes KV store directly for {len(batch_ids)} of "
+                f"{len(entity_ids)} entities, {query=}"
+            )
+            mc_notes.extend(service.kvstore["mc_notes"].data.query(query=query))
         query_time = time.time() - start_time
         demisto.debug(
             f"enrich_with_splunk_notes_v2: mc_notes KV store query completed in {query_time:.3f} sec, "

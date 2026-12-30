@@ -31,6 +31,8 @@ These fields also support the use of API key headers. To use API key headers, sp
     * __Escape character__: A one-character string used by the writer to escape the delimiter.
     * __Quote Character__: A one-character string used to quote fields containing special characters.
     * __Skip Initial Space__: When True, whitespace immediately following the delimiter is ignored.
+    * __Score Field Name__: The name of the CSV field that holds the source score of each indicator, for example `score`. Use together with __Score Mapping__.
+    * __Score Mapping__: Comma-separated `<source value>:<verdict>` pairs that map the __Score Field Name__ value to a verdict (Unknown, Good or Benign, Suspicious, Bad or Malicious). A source value can be a numeric range, a number, or text (case-insensitive). The first matching pair is used. Indicators with no matching pair get the __Indicator Reputation__. For a 0-100 score: `0-24:Unknown,25-64:Suspicious,65-100:Bad`. For a 0-10 score: `0-4:Unknown,5-7:Suspicious,8-10:Bad`. This sets the verdict inside the feed, so you don't need an incoming mapper with a script transformer, which runs once per indicator and slows down large feeds.
 4. Click __Test__ to validate the URLs, token, and connection.
 
 ## Step by step configuration

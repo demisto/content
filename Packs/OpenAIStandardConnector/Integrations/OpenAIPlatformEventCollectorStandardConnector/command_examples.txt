@@ -1,0 +1,1 @@
+!openai-get-events event_type="OpenAI Audit logs" limit=10 should_push_events=false

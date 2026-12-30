@@ -678,6 +678,34 @@ def test_send_agent_response_deletes_thinking_indicator(mocker: MockerFixture):
     assert handler.deleted_messages[0]["message_id"] == "1234567890.123456"
 
 
+def test_send_agent_response_persists_context_after_clearing_thinking_indicator(mocker: MockerFixture):
+    """
+    Given:
+        Assistant context with thinking_message_id and a non-final response that sets no new status.
+    When:
+        Sending agent response.
+    Then:
+        The cleared thinking_message_id is persisted so the message is not deleted again.
+    """
+    mocker.patch.object(demisto, "debug")
+    mocker.patch.object(demisto, "results")
+    handler = MockMessagingHandler()
+    update_context_mock = mocker.patch.object(handler, "update_context")
+    assistant = {"conv1": {"thinking_message_id": "1234567890.123456"}}
+
+    handler.send_agent_response(
+        channel_id="channel123",
+        thread_id="thread123",
+        messages=[{"content": "", "response_type": AssistantMessageType.MODEL.value, "is_final": False}],
+        assistant_context=assistant,
+        assistant_id_key="conv1",
+    )
+
+    update_context_mock.assert_called_once()
+    persisted_context = update_context_mock.call_args[0][0][handler.CONTEXT_KEY]
+    assert "thinking_message_id" not in persisted_context["conv1"]
+
+
 def test_send_agent_response_model_adds_user_mention(mocker: MockerFixture):
     """
     Given:
@@ -701,6 +729,40 @@ def test_send_agent_response_model_adds_user_mention(mocker: MockerFixture):
         user_id="U123",
     )
 
+    assert handler.last_posted_blocks[0] == {
+        "type": "section",
+        "text": {"type": "mrkdwn", "text": "<@U123>"},
+    }
+
+
+def test_send_agent_response_mentions_user_when_empty_final_message_signals_completion(mocker: MockerFixture):
+    """
+    Given:
+        A completed batch where the last message is an empty final model message and the preceding
+        model message with content is not flagged as final.
+    When:
+        Sending agent response with a user_id.
+    Then:
+        The meaningful response carries the user mention.
+    """
+    mocker.patch.object(demisto, "debug")
+    mocker.patch.object(demisto, "results")
+    handler = MockMessagingHandler()
+    assistant = {"conv1": {"status": "awaiting_backend_response"}}
+
+    handler.send_agent_response(
+        channel_id="channel123",
+        thread_id="thread123",
+        messages=[
+            {"content": "Answer", "response_type": AssistantMessageType.MODEL.value, "is_final": False, "message_id": "m1"},
+            {"content": "", "response_type": AssistantMessageType.MODEL.value, "is_final": True, "message_id": "m2"},
+        ],
+        assistant_context=assistant,
+        assistant_id_key="conv1",
+        user_id="U123",
+    )
+
+    assert len(handler.posted_responses) == 1
     assert handler.last_posted_blocks[0] == {
         "type": "section",
         "text": {"type": "mrkdwn", "text": "<@U123>"},

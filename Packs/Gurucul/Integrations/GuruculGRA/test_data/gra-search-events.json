@@ -1,0 +1,23 @@
+{
+  "Status": "OK",
+  "Result": [
+    {
+      "accountName": "jdoe",
+      "datasourcename": "Okta",
+      "eventdate": "2026-07-12 08:14:55",
+      "eventday": "2026-07-12",
+      "gra.alertid": "AL-101",
+      "ipaddress": "10.0.0.8",
+      "username": "jdoe"
+    },
+    {
+      "accountName": "jdoe",
+      "datasourcename": "Okta",
+      "eventdate": "2026-07-12 08:15:01",
+      "eventday": "2026-07-12",
+      "gra.alertid": "AL-101",
+      "ipaddress": "10.0.0.8",
+      "username": "jdoe"
+    }
+  ]
+}

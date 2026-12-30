@@ -1,0 +1,34 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Asset"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmlookalikedomain",
+    "closeForm": true,
+    "content": true,
+    "description": "A registered domain that resembles the company's own; empty unless the instance's 'Create indicators' includes Look-alike domain. It becomes a Domain indicator with the verdict the instance's 'Look-alike domain verdict' names, none by default, for monitoring and for correlation with DNS and proxy logs. Not for blocking: block this domain only after confirming that it is malicious.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmlookalikedomain",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Look-alike Domain",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Asset"
+    ],
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

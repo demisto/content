@@ -3,7 +3,9 @@ args:
   name: entry_id
   required: true
   default: true
-comment: Extracts the text from a QR code. The output of this script includes the output of the script "extractIndicators" run on the text extracted from the QR code.
+comment: |-
+  Extracts the text from a QR code. The output of this script includes the output of the script "extractIndicators" run on the text extracted from the QR code.
+  Note: The extraction output is limited to 1000 values per indicator type.
 commonfields:
   id: ReadQRCode
   version: -1
