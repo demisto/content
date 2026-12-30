@@ -7,7 +7,7 @@ commonfields:
   id: GitHubUCP
   version: -1
 configuration:
-- display: Fetch incidents
+- display: Fetch alerts
   name: isFetch
   type: 8
   section: Collect
@@ -73,7 +73,7 @@ configuration:
   section: Connect
   advanced: true
   required: false
-- display: Incident type
+- display: Alert type
   name: incidentType
   type: 13
   section: Connect

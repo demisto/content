@@ -7,9 +7,11 @@ This integration was integrated and tested with GitHub REST API version `2026-03
 | --- | --- | --- |
 | Server URL (e.g. 'https://api.github.com/orgs/XXXXX') |  | True |
 | API Token |  | False |
+| Fetch events |  | False |
 | Event types | The alert event types require an organization Server URL. The event types to include parameter filters Audit logs only. | False |
 | The maximum number of events per fetch per type | The effective limit per type is the lower of this value and 1000 / 500 / 300 / 200 when 1 / 2 / 3 / 4 event types are selected. | False |
 | The event types to include | web - returns web \(non-Git\) events, git - returns Git events, all - returns both web and Git events. Applies to Audit logs only. | False |
+| Events Fetch Interval |  | False |
 | Use system proxy settings |  | False |
 | Trust any certificate (not secure) |  | False |
 

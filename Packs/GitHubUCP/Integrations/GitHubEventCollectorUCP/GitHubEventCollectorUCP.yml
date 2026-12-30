@@ -23,6 +23,11 @@ configuration:
   required: false
   hiddenusername: true
   section: Connect
+- display: Fetch events
+  name: isFetchEvents
+  type: 8
+  section: Collect
+  required: false
 - display: Event types
   name: event_types
   type: 16
@@ -51,6 +56,13 @@ configuration:
   - all
   - web
   - git
+  section: Collect
+  advanced: true
+  required: false
+- display: Events Fetch Interval
+  name: eventFetchInterval
+  type: 19
+  defaultvalue: '1'
   section: Collect
   advanced: true
   required: false

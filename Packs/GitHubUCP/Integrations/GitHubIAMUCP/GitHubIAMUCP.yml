@@ -255,7 +255,7 @@ script:
   subtype: python3
   type: python
 tests:
-- Github IAM - Test Playbook
+- No tests
 supportedModules:
 - agentix
 - cloud

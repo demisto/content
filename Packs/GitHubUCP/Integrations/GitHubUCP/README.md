@@ -81,7 +81,7 @@ Another authentication option is to create and register a GitHub app under your 
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Fetch incidents | Whether to fetch. | False |
+| Fetch alerts | Whether to fetch. | False |
 | Select an Issue or Pull requests to Fetch | Item type to fetch. | False |
 | Server URL | The REST API URL. | False |
 | API Token | GitHub token. | False |
@@ -91,7 +91,7 @@ Another authentication option is to create and register a GitHub app under your 
 | First fetch interval (in days) | First fetch interval. | False |
 | Use system proxy settings | Whether to use system proxy settings. | False |
 | Trust any certificate (not secure) | Whether to trust any certificate. | False |
-| Incident type | Incident/issue type, if fetching. | False |
+| Alert type | Incident/issue type, if fetching. | False |
 | GitHub app integration ID | GitHub app Client ID from app settings page. | False |
 | GitHub app installation ID | GitHub app installation ID from installed app page URL. | False |
 | Incidents Fetch Interval | Fetch interval. | False |

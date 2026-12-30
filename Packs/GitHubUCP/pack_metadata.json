@@ -1,5 +1,5 @@
 {
-    "name": "GitHub",
+    "name": "GitHub (Standard Connector)",
     "description": "GitHub pack for the GitHub standard connector. Shares core logic with the GitHub pack via the GitHubApiModule.",
     "support": "xsoar",
     "currentVersion": "1.0.0",
