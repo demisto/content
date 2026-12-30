@@ -12699,7 +12699,6 @@ def main():  # pragma: no cover
                 if connector_id
                 else test_module(params)
             )
-            demisto.info(f"[AWS] Health Check Results: {results}")
             return_results(results)
 
         elif command in COMMANDS_MAPPING:
