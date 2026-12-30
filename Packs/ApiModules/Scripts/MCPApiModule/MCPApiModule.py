@@ -830,6 +830,7 @@ class Client:
         custom_headers: dict[str, str] | None = None,
         redirect_uri: str = "",
         verify: bool = True,
+        timeout: httpx2.Timeout | float | None = None,
     ):
         self.base_url = base_url
         self.auth_type = auth_type
@@ -838,6 +839,8 @@ class Client:
         self.token = token
         self.custom_headers = custom_headers or {}
         self.verify = verify
+        # Timeout for the HTTP client of the MCP session. None keeps the httpx default.
+        self.timeout = timeout
 
         # OAuth Setup
         self.client_id = client_id
@@ -955,8 +958,9 @@ class Client:
             tuple: The connected client and the server name reported by it.
         """
         headers = await self._resolve_headers()
+        timeout_kwargs = {"timeout": self.timeout} if self.timeout is not None else {}
         async with (
-            httpx2.AsyncClient(headers=headers, verify=self.verify) as custom_httpx_client,
+            httpx2.AsyncClient(headers=headers, verify=self.verify, **timeout_kwargs) as custom_httpx_client,
             MCPClient(
                 streamable_http_client(url=self.base_url, http_client=custom_httpx_client),
                 mode="auto",

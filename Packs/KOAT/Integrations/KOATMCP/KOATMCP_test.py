@@ -1,85 +1,9 @@
 import asyncio
-from types import SimpleNamespace
 
 import pytest
 
 import demistomock as demisto
 import KOATMCP as KOAT
-from MCPApiModule import AuthMethods
-
-
-def make_client():
-    return KOAT.KoatClient(
-        base_url="https://example.invalid/mcp",
-        auth_type=AuthMethods.NO_AUTHORIZATION,
-        command_prefix="koat",
-        custom_headers={"X-Api-Key": "test-api-key"},
-    )
-
-
-class FakeMCPClient:
-    """Stands in for the SDK client: records how it was built and exposes server_info."""
-
-    built: dict = {}
-
-    def __init__(self, transport, mode="auto"):
-        FakeMCPClient.built = {"transport": transport, "mode": mode}
-        self.server_info = SimpleNamespace(name="FakeKOAT")
-        self.protocol_version = "2026-07-28"
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-
-class FakeHttp:
-    built: dict = {}
-
-    def __init__(self, **kw):
-        FakeHttp.built = kw
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-
-def test_session_sends_api_key_header_and_long_timeout(monkeypatch):
-    monkeypatch.setattr(KOAT, "streamable_http_client", lambda url, http_client: ("transport", url))
-    monkeypatch.setattr(KOAT, "MCPClient", FakeMCPClient)
-    monkeypatch.setattr(KOAT.httpx2, "AsyncClient", FakeHttp)
-
-    async def run():
-        async with make_client()._get_session() as (session, name):
-            return session, name
-
-    session, name = asyncio.run(run())
-    assert name == "FakeKOAT"
-    assert isinstance(session, FakeMCPClient)
-    assert FakeMCPClient.built == {"transport": ("transport", "https://example.invalid/mcp"), "mode": "auto"}
-    assert FakeHttp.built["headers"] == {"X-Api-Key": "test-api-key"}
-    assert FakeHttp.built["timeout"] is KOAT.HTTP_TIMEOUT
-    assert KOAT.HTTP_TIMEOUT.read == 240.0
-
-
-def test_session_name_is_empty_without_server_info(monkeypatch):
-    class NoInfo(FakeMCPClient):
-        def __init__(self, transport, mode="auto"):
-            self.server_info = None
-            self.protocol_version = "2025-06-18"
-
-    monkeypatch.setattr(KOAT, "streamable_http_client", lambda url, http_client: None)
-    monkeypatch.setattr(KOAT, "MCPClient", NoInfo)
-    monkeypatch.setattr(KOAT.httpx2, "AsyncClient", FakeHttp)
-
-    async def run():
-        async with make_client()._get_session() as (_, name):
-            return name
-
-    assert asyncio.run(run()) == ""
 
 
 def test_validate_required_params():
@@ -89,7 +13,7 @@ def test_validate_required_params():
 
 
 class FakeClient:
-    """Stands in for KoatClient in main(): records how it was built and what was called."""
+    """Stands in for the MCPApiModule Client in main(): records how it was built and what was called."""
 
     last = None
 
@@ -119,7 +43,7 @@ def run_main(monkeypatch, command, args=None, params=None):
     monkeypatch.setattr(demisto, "params", lambda: params)
     monkeypatch.setattr(demisto, "args", lambda: args or {})
     monkeypatch.setattr(demisto, "command", lambda: command)
-    monkeypatch.setattr(KOAT, "KoatClient", FakeClient)
+    monkeypatch.setattr(KOAT, "Client", FakeClient)
     monkeypatch.setattr(KOAT, "return_results", results.append)
     monkeypatch.setattr(KOAT, "return_error", errors.append)
     FakeClient.last = None
@@ -135,6 +59,13 @@ def test_main_builds_the_client_with_the_api_key_header_and_preset_url(monkeypat
     assert client.kw["auth_type"] == KOAT.AuthMethods.NO_AUTHORIZATION
     assert client.kw["verify"] is True
     assert client.closed
+
+
+def test_main_gives_the_client_a_long_timeout_for_slow_summary_tools(monkeypatch):
+    _, _, client = run_main(monkeypatch, "call-tool", {"name": "media_summary", "arguments": "{}"})
+    assert client.kw["timeout"] is KOAT.HTTP_TIMEOUT
+    assert KOAT.HTTP_TIMEOUT.read == 240.0
+    assert KOAT.HTTP_TIMEOUT.connect == 15.0
 
 
 def test_main_routes_commands(monkeypatch):
