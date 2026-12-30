@@ -8,6 +8,7 @@ import time
 import urllib3
 import dateparser  # type: ignore
 from collections.abc import Callable
+from urllib.parse import quote
 from typing import Any, cast
 from datetime import datetime, timedelta, UTC
 import re
@@ -47,6 +48,21 @@ FETCH_CACHE_KEY = "fetch_cache"
 MIRRORING_CACHE_KEY = "mirroring_cache"
 # Max attempts of a versioned (optimistic locking) integration context update before giving up
 CONTEXT_UPDATE_MAX_ATTEMPTS = 5
+# Default number of assets listed, and max number of assets returned by the asset management API v2 per call
+DEFAULT_ASSETS_LIMIT = 20
+MAX_ASSETS_PAGE_SIZE = 100
+# Names of the asset keys in the API v1 that changed in the API v2, which accepts any name without validation
+ASSET_KEYS_V1_TO_V2 = {
+    "ip-v4": "ipv4",
+    "ip-v6": "ipv6",
+    "cidr-v4": "cidrv4",
+    "cidr-v6": "cidrv6",
+    "as": "asn",
+    "host": "hostname",
+    "name": "username",
+}
+# Names of the asset types in the API v1 that changed in the API v2
+ASSET_TYPES_V1_TO_V2 = {"computer": "host", "phone": "host", "person": "account"}
 SEKOIA_INCIDENT_FIELDS = {
     "short_id": "The ID of the alert to edit",
     "status": "The name of the status.",
@@ -275,6 +291,45 @@ class Client(BaseClient):
             method="DELETE",
             url_suffix=f"/v1/asset-management/assets/{asset_uuid}/keys/{key_uuid}",
             resp_type="text",
+        )
+
+    def get_asset_v2(self, asset_uuid: str) -> dict[str, Any]:
+        return self._http_request(method="GET", url_suffix=f"/v2/asset-management/assets/{asset_uuid}")
+
+    def list_assets_v2(self, limit: int, offset: int, asset_type: str, search: str | None) -> dict[str, Any]:
+        request_params: dict[str, Any] = {"limit": limit, "offset": offset, "with_count": True}
+        if asset_type:
+            request_params["type"] = asset_type
+        if search:
+            request_params["search"] = search
+
+        return self._http_request(method="GET", url_suffix="/v2/asset-management/assets", params=request_params)
+
+    def set_asset_attribute_v2(self, asset_uuid: str, name: str, value: str) -> bool:
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/prop/{quote(name, safe='')}",
+            json_data=value,
+        )
+
+    def remove_asset_attribute_v2(self, asset_uuid: str, name: str) -> bool:
+        return self._http_request(
+            method="DELETE",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/prop/{quote(name, safe='')}",
+        )
+
+    def attach_asset_key_v2(self, asset_uuid: str, name: str, value: str) -> bool:
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/attach",
+            json_data={"atom_type": name, "atom": value},
+        )
+
+    def detach_asset_key_v2(self, asset_uuid: str, name: str, value: str) -> bool:
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/detach",
+            json_data={"atom_type": name, "atom": value},
         )
 
     def get_user(self, user_uuid: str) -> dict[str, Any]:
@@ -1803,6 +1858,81 @@ def remove_key_asset_command(client: Client, args: dict[str, Any]) -> CommandRes
     return CommandResults(readable_output=readable_output)
 
 
+def get_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid = args["asset_uuid"]
+    asset = client.get_asset_v2(asset_uuid=asset_uuid)
+
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            f"Asset {asset_uuid} have the following information:",
+            asset,
+            headers=["name", "uuid", "type", "criticality", "description", "atoms", "props"],
+        ),
+        outputs_prefix="SekoiaXDR.AssetV2",
+        outputs_key_field="uuid",
+        outputs=asset,
+    )
+
+
+def list_assets_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    limit = arg_to_number(args.get("limit"), arg_name="limit")
+    limit = DEFAULT_ASSETS_LIMIT if limit is None else limit
+    if limit < 1:
+        raise DemistoException("limit should be greater than 0")
+    asset_type = ",".join(ASSET_TYPES_V1_TO_V2.get(name, name) for name in argToList(args.get("type")))
+
+    assets: list[dict[str, Any]] = []
+    total = 0
+    while len(assets) < limit:
+        page_size = min(limit - len(assets), MAX_ASSETS_PAGE_SIZE)
+        response = client.list_assets_v2(limit=page_size, offset=len(assets), asset_type=asset_type, search=args.get("search"))
+        items = response.get("items") or []
+        assets.extend(items)
+        total = response.get("total") or len(assets)
+        if len(items) < page_size:
+            break
+
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            f"{len(assets)} of {total} assets found:", assets, headers=["name", "uuid", "type", "criticality", "description"]
+        ),
+        outputs_prefix="SekoiaXDR.AssetV2",
+        outputs_key_field="uuid",
+        outputs=assets,
+    )
+
+
+def add_attributes_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, name, value = args["asset_uuid"], args["name"], args["value"]
+    client.set_asset_attribute_v2(asset_uuid=asset_uuid, name=name, value=value)
+    return CommandResults(readable_output=f"The attribute {name} of the asset {asset_uuid} was set to: {value}")
+
+
+def remove_attribute_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, name = args["asset_uuid"], args["name"]
+    if client.remove_asset_attribute_v2(asset_uuid=asset_uuid, name=name):
+        return CommandResults(readable_output=f"The attribute {name} was removed from the asset {asset_uuid}.")
+    return CommandResults(readable_output=f"The asset {asset_uuid} has no attribute {name}, nothing was removed.")
+
+
+def add_keys_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, value = args["asset_uuid"], args["value"]
+    name = ASSET_KEYS_V1_TO_V2.get(args["name"], args["name"])
+    if client.attach_asset_key_v2(asset_uuid=asset_uuid, name=name, value=value):
+        return CommandResults(readable_output=f"The key {name} with the value {value} was added to the asset {asset_uuid}.")
+    return CommandResults(readable_output=f"The asset {asset_uuid} already has the key {name} with the value {value}.")
+
+
+def remove_key_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, value = args["asset_uuid"], args["value"]
+    name = ASSET_KEYS_V1_TO_V2.get(args["name"], args["name"])
+    if client.detach_asset_key_v2(asset_uuid=asset_uuid, name=name, value=value):
+        return CommandResults(readable_output=f"The key {name} with the value {value} was removed from the asset {asset_uuid}.")
+    return CommandResults(
+        readable_output=f"The asset {asset_uuid} has no key {name} with the value {value}, nothing was removed."
+    )
+
+
 def get_kill_chain_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Parameters"""
     kill_chain_uuid = args["kill_chain_uuid"]
@@ -2189,6 +2319,18 @@ def main() -> None:
             return_results(run_query_command(args, client))
         elif command == "sekoia-xdr-get-alert-sol-results":
             return_results(get_alert_sol_results_command(client, args))
+        elif command == "sekoia-xdr-get-asset-v2":
+            return_results(get_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-list-assets-v2":
+            return_results(list_assets_v2_command(client, args))
+        elif command == "sekoia-xdr-add-attributes-asset-v2":
+            return_results(add_attributes_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-remove-attribute-asset-v2":
+            return_results(remove_attribute_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-add-keys-asset-v2":
+            return_results(add_keys_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-remove-key-asset-v2":
+            return_results(remove_key_asset_v2_command(client, args))
         elif command == "get-remote-data":
             return_results(
                 get_remote_data_command(

@@ -22,3 +22,9 @@
 !sekoia-xdr-download-query-result query_run_uuid=42a01e26-d61e-4a29-a92f-3fab2c07741c result_format=csv
 !sekoia-xdr-run-query query_definition="{\"ql_query\": \"events | limit 5\"}" result_format=csv
 !sekoia-xdr-get-alert-sol-results id=ALUnyZCYZ9Ga limit=10
+!sekoia-xdr-get-asset-v2 asset_uuid=015ea33b-a7a2-4e34-8d5c-3f1b7c2a9e10
+!sekoia-xdr-list-assets-v2 limit=10 type=host
+!sekoia-xdr-add-attributes-asset-v2 asset_uuid=015ea33b-a7a2-4e34-8d5c-3f1b7c2a9e10 name=location value=Paris
+!sekoia-xdr-remove-attribute-asset-v2 asset_uuid=015ea33b-a7a2-4e34-8d5c-3f1b7c2a9e10 name=location
+!sekoia-xdr-add-keys-asset-v2 asset_uuid=015ea33b-a7a2-4e34-8d5c-3f1b7c2a9e10 name=hostname value=computer1
+!sekoia-xdr-remove-key-asset-v2 asset_uuid=015ea33b-a7a2-4e34-8d5c-3f1b7c2a9e10 name=hostname value=computer1

@@ -1923,3 +1923,85 @@ def test_get_alert_sol_results_command_no_rows(client, requests_mock, response, 
 def test_get_alert_sol_results_command_invalid_pagination(client, args):
     with pytest.raises(DemistoException, match="should be"):
         SekoiaXDR.get_alert_sol_results_command(client, {"id": "ALL1A4SKUiU2", **args})
+
+
+ASSET_UUID = "015ea33b-a7a2-4e34-8d5c-3f1b7c2a9e10"
+ASSETS_V2_URL = MOCK_URL + "/v2/asset-management/assets"
+ASSET_V2_URL = f"{ASSETS_V2_URL}/{ASSET_UUID}"
+
+
+def test_get_asset_v2(client, requests_mock):
+    asset = util_load_json("test_data/SekoiaXDR_get_asset_v2.json")
+    requests_mock.get(ASSET_V2_URL, json=asset)
+
+    result = SekoiaXDR.get_asset_v2_command(client, {"asset_uuid": ASSET_UUID})
+
+    assert result.outputs_prefix == "SekoiaXDR.AssetV2"
+    assert result.outputs == asset
+    assert "cortex_asset_test" in result.readable_output
+
+
+def test_list_assets_v2_paginates(client, requests_mock):
+    """More than 100 assets are requested page by page, up to the limit."""
+
+    def answer(request, _):
+        offset, limit = int(request.qs["offset"][0]), int(request.qs["limit"][0])
+        return {"total": 300, "items": [{"uuid": str(n), "name": f"asset{n}"} for n in range(offset, offset + limit)]}
+
+    assets = requests_mock.get(ASSETS_V2_URL, json=answer)
+
+    result = SekoiaXDR.list_assets_v2_command(client, {"limit": "150", "type": "computer,person", "search": "asset"})
+
+    assert [asset["uuid"] for asset in result.outputs] == [str(n) for n in range(150)]
+    assert "150 of 300 assets found" in result.readable_output
+    assert [(r.qs["limit"], r.qs["offset"]) for r in assets.request_history] == [(["100"], ["0"]), (["50"], ["100"])]
+    assert assets.last_request.qs["type"] == ["host,account"]
+    assert assets.last_request.qs["search"] == ["asset"]
+
+
+def test_list_assets_v2_stops_on_last_page(client, requests_mock):
+    assets = requests_mock.get(ASSETS_V2_URL, json={"total": 1, "items": [{"uuid": "1", "name": "asset"}]})
+    result = SekoiaXDR.list_assets_v2_command(client, {})
+    assert len(result.outputs) == 1
+    assert assets.call_count == 1
+    assert "type" not in assets.last_request.qs
+
+
+def test_list_assets_v2_invalid_limit(client):
+    with pytest.raises(DemistoException, match="limit should be"):
+        SekoiaXDR.list_assets_v2_command(client, {"limit": "0"})
+
+
+def test_add_attributes_asset_v2(client, requests_mock):
+    """The value is sent as a JSON string, and the name is encoded in the URL."""
+    request = requests_mock.post(f"{ASSET_V2_URL}/prop/site%2Froom%201", json=False)
+    result = SekoiaXDR.add_attributes_asset_v2_command(
+        client, {"asset_uuid": ASSET_UUID, "name": "site/room 1", "value": "Paris"}
+    )
+    assert request.last_request.json() == "Paris"
+    assert "was set to: Paris" in result.readable_output
+
+
+@pytest.mark.parametrize("removed, expected", [(True, "was removed"), (False, "nothing was removed")])
+def test_remove_attribute_asset_v2(client, requests_mock, removed, expected):
+    requests_mock.delete(f"{ASSET_V2_URL}/prop/location", json=removed)
+    result = SekoiaXDR.remove_attribute_asset_v2_command(client, {"asset_uuid": ASSET_UUID, "name": "location"})
+    assert expected in result.readable_output
+
+
+@pytest.mark.parametrize("name, sent_name", [("ipv4", "ipv4"), ("ip-v4", "ipv4"), ("host", "hostname"), ("custom", "custom")])
+@pytest.mark.parametrize(
+    "command, action, changed, expected",
+    [
+        (SekoiaXDR.add_keys_asset_v2_command, "attach", True, "was added"),
+        (SekoiaXDR.add_keys_asset_v2_command, "attach", False, "already has"),
+        (SekoiaXDR.remove_key_asset_v2_command, "detach", True, "was removed"),
+        (SekoiaXDR.remove_key_asset_v2_command, "detach", False, "nothing was removed"),
+    ],
+)
+def test_change_key_asset_v2(client, requests_mock, name, sent_name, command, action, changed, expected):
+    """The names of the keys in the API v1 are converted to the API v2."""
+    request = requests_mock.post(f"{ASSET_V2_URL}/{action}", json=changed)
+    result = command(client, {"asset_uuid": ASSET_UUID, "name": name, "value": "value1"})
+    assert request.last_request.json() == {"atom_type": sent_name, "atom": "value1"}
+    assert expected in result.readable_output
