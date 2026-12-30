@@ -63,8 +63,6 @@ configuration:
     type: 8
     required: false
     section: Collect
-    supportedModules:
-      - xsiam
   - display: Events Fetch Interval
     name: eventFetchInterval
     type: 19
@@ -72,8 +70,6 @@ configuration:
     defaultvalue: "1"
     section: Collect
     advanced: true
-    supportedModules:
-      - xsiam
 description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly. Set it up from the connector page instead.
 script:
   commands:
