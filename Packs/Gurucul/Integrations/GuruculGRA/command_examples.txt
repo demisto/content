@@ -37,3 +37,6 @@
 !gra-alert-assign alertId=101 assigneeType=GRA_USER assigneeName="GRA_USER_NAME" alertComment="Assigning via Cortex"
 !gra-alert-in-progress alertId=101 alertComment="Working this alert"
 !gra-alert-update-history alertId=101
+!gra-search-events expression="gra.alertid='AL-101'"
+!gra-search-events expression="gra.incidentid='IN-10'" include_raw=true limit=100
+!gra-search-events expression="datasourcename='Okta'" from_date="2026-07-12 00:00:00" to_date="2026-07-12 23:59:59" page=1 max=25 limit=500

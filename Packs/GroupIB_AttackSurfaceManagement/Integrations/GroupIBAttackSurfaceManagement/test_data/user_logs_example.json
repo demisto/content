@@ -1,0 +1,16 @@
+{
+    "dateFrom": "2025-04-01",
+    "dateTo": "2025-04-30",
+    "userId": "user@example.com",
+    "count": 1,
+    "items": [
+        {
+            "action": "log in",
+            "reason": "Log in",
+            "timestamp": "2025-04-02T09:59:00.425254+00:00",
+            "value": {
+                "x_real_ip": "203.0.113.10"
+            }
+        }
+    ]
+}

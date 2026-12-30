@@ -1,0 +1,36 @@
+{
+    "id": "indicator_bloodhoundsourceinstance",
+    "version": -1,
+    "name": "BloodHound Source Instance",
+    "ownerOnly": false,
+    "cliName": "bloodhoundsourceinstance",
+    "type": "shortText",
+    "closeForm": false,
+    "editForm": true,
+    "required": false,
+    "neverSetAsRequired": false,
+    "isReadOnly": true,
+    "useAsKpi": false,
+    "locked": false,
+    "system": false,
+    "content": true,
+    "group": 2,
+    "hidden": false,
+    "openEnded": false,
+    "associatedTypes": [
+        "SpecterOps User",
+        "SpecterOps Computer",
+        "SpecterOps Group"
+    ],
+    "associatedToAll": false,
+    "unmapped": false,
+    "unsearchable": true,
+    "caseInsensitive": false,
+    "sla": 0,
+    "threshold": 72,
+    "fromVersion": "6.10.0",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
+}

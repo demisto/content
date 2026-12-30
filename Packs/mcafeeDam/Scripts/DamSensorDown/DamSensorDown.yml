@@ -16,6 +16,6 @@ dependson:
   must:
   - dam-get-latest-by-rule
 fromversion: 5.0.0
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175
 tests:
 - No tests (auto formatted)

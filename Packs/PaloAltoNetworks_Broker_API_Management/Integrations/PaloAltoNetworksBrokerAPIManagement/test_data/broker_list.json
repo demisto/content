@@ -1,0 +1,122 @@
+{
+    "reply": [
+        {
+            "device_id": "A1B2C3D4",
+            "device_name": "broker-example-01",
+            "status": "CONNECTED",
+            "version": "33.0.57",
+            "os_updates_status": "up_to_date",
+            "os_updates_version": "acf4dfff570b",
+            "latest_os_updates_version": "acf4dfff570b",
+            "external_interface": "192.0.2.10",
+            "all_interfaces": [
+                "192.0.2.10"
+            ],
+            "cluster_name": null,
+            "configuration_status": "UP_TO_DATE",
+            "cpu_usage": 7.3,
+            "memory_usage": 41.2,
+            "disk_usage": 23.0,
+            "last_seen": "2026-12-02T07:25:27.810000+00:00",
+            "upgrade_time": "2026-12-01T15:08:35.979000+00:00",
+            "fqdn": "broker-example-01.example.com",
+            "proxy_server": null,
+            "web_ui_listening_port": "4443",
+            "ntp_servers": [
+                "pool.ntp.org",
+                "time.example.com"
+            ],
+            "internal_network_subnet": "172.17.0.1/16",
+            "auto_upgrade": {
+                "enabled": true,
+                "days_in_week": [
+                    "Saturday",
+                    "Sunday"
+                ],
+                "schedule": "specific",
+                "schedule_from": "22:00",
+                "schedule_to": "02:00",
+                "timezone": "UTC"
+            },
+            "monitoring": false,
+            "ssh_access": {
+                "type": "disabled",
+                "welcome_message": "Authorized users only.",
+                "ssh_public_keys": []
+            },
+            "ssl_server_certificates": {
+                "server_certificate": {
+                    "name": "broker-example.example.com.crt",
+                    "expires_on": "2028-09-30T14:24:23+00:00"
+                },
+                "private_key": "broker-example.example.com.key"
+            },
+            "trusted_ca_certificate": {
+                "name": "Example Root CA",
+                "expires_on": "2031-10-02T13:30:00+00:00"
+            },
+            "apps": [
+                {
+                    "name": "Syslog",
+                    "status": "Connected",
+                    "cpu": 0.0,
+                    "memory": 0.51,
+                    "disk": "0.55MB",
+                    "logs_received": 0.0
+                },
+                {
+                    "name": "Local Agent Settings",
+                    "status": "Connected",
+                    "cpu": 0.04,
+                    "memory": 1.72,
+                    "disk": "0.57MB"
+                }
+            ]
+        },
+        {
+            "device_id": "B2C3D4E5",
+            "device_name": "broker-example-02",
+            "status": "DISCONNECTED",
+            "version": "33.0.57",
+            "os_updates_status": "up_to_date",
+            "os_updates_version": "acf4dfff570b",
+            "latest_os_updates_version": "acf4dfff570b",
+            "external_interface": "192.0.2.11",
+            "all_interfaces": [
+                "192.0.2.11"
+            ],
+            "cluster_name": null,
+            "configuration_status": "UP_TO_DATE",
+            "cpu_usage": null,
+            "memory_usage": null,
+            "disk_usage": null,
+            "last_seen": "2026-12-02T07:25:27.810000+00:00",
+            "upgrade_time": "2026-12-01T15:08:35.979000+00:00",
+            "fqdn": "",
+            "proxy_server": null,
+            "web_ui_listening_port": "4443",
+            "ntp_servers": [
+                "pool.ntp.org",
+                "time.example.com"
+            ],
+            "internal_network_subnet": "172.17.0.1/16",
+            "auto_upgrade": {
+                "enabled": true,
+                "days_in_week": null,
+                "schedule": "any",
+                "schedule_from": null,
+                "schedule_to": null,
+                "timezone": null
+            },
+            "monitoring": false,
+            "ssh_access": {
+                "type": "disabled",
+                "welcome_message": "Authorized users only.",
+                "ssh_public_keys": []
+            },
+            "ssl_server_certificates": null,
+            "trusted_ca_certificate": null,
+            "apps": []
+        }
+    ]
+}

@@ -1,0 +1,107 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Leak",
+        "GIB ASM Issue"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmleakrecords",
+    "closeForm": true,
+    "content": true,
+    "description": "Credential rows of the leak or leaked-credential issue: domain, login, password, leak source and observation date, as the instance's 'Leaked credential rows' setting discloses them. By default (signature) each password becomes a signature of its length and the number of its masked characters; full keeps the string ASM serves, whose masking leaves some characters visible on part of the records; redacted drops login and password; omit leaves the grid empty. The grid holds the first rows ASM serves, at most 'Maximum credential rows per record' of them, or every row when it is 0.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmleakrecords",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Leak Records",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Leak",
+        "GIB ASM Issue"
+    ],
+    "threshold": 72,
+    "type": "grid",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "columns": [
+        {
+            "displayName": "Domain",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "domain",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 200
+        },
+        {
+            "displayName": "Login",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "login",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 220
+        },
+        {
+            "displayName": "Password (masked at source)",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "password",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 180
+        },
+        {
+            "displayName": "Leak Source",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "leak_name",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 200
+        },
+        {
+            "displayName": "Observed",
+            "fieldCalcScript": "",
+            "isDefault": true,
+            "isReadOnly": false,
+            "key": "date",
+            "orgType": "shortText",
+            "required": false,
+            "script": "",
+            "selectValues": null,
+            "type": "shortText",
+            "width": 150
+        }
+    ],
+    "defaultRows": [],
+    "propagationLabels": [
+        "all"
+    ]
+}

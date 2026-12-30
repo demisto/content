@@ -25,5 +25,9 @@
         "fieldCliNameToExtractSettings": {}
     },
     "fromVersion": "6.5.0",
-    "layout": "AWS Guard Duty S3 Finding"
+    "layout": "AWS Guard Duty S3 Finding",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
 }

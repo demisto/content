@@ -14,8 +14,12 @@ import tempfile
 import traceback
 import zipfile
 from pathlib import Path
-from urllib.parse import urlparse
+from collections.abc import Iterable
+import urllib.parse
+from urllib.parse import unquote, urlparse
 from typing import Any
+
+import requests
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401,F403
@@ -55,10 +59,83 @@ DOWNLOAD_CHUNK_BYTES = 1024 * 1024  # 1 MB streaming chunks
 DEFAULT_DOWNLOAD_TIMEOUT = 300  # seconds
 DEFAULT_TEST_TIMEOUT = 15  # seconds
 
+# Where a pack ZIP may be downloaded from. The download installs the archive as
+# system content, so the source is restricted to the SOC Framework releases;
+# an instance can allow more prefixes (e.g. a fork) via a parameter.
+DEFAULT_DOWNLOAD_URL_PREFIXES = ("https://github.com/Palo-Cortex/secops-framework/releases/download/",)
+# GitHub serves release assets by redirecting to these hosts.
+DOWNLOAD_REDIRECT_HOSTS = frozenset({"objects.githubusercontent.com", "release-assets.githubusercontent.com"})
+MAX_DOWNLOAD_REDIRECTS = 5
+REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
+
+
+def _has_safe_https_authority(url: str) -> bool:
+    """Whether ``url`` is https on the default port, with no userinfo or dot segments."""
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or not parsed.hostname or port not in (None, 443):
+        return False
+    if parsed.username or parsed.password or "\\" in url:
+        return False
+    segments = unquote(parsed.path).split("/")
+    return not any(segment in (".", "..") for segment in segments)
+
+
+def _matches_url_prefix(url: str, prefix: str) -> bool:
+    """Whether ``url`` has the same host as ``prefix`` and a path under the prefix path."""
+    parsed_url, parsed_prefix = urlparse(url), urlparse(prefix)
+    prefix_path = parsed_prefix.path if parsed_prefix.path.endswith("/") else f"{parsed_prefix.path}/"
+    return (parsed_url.hostname or "").lower() == (parsed_prefix.hostname or "").lower() and parsed_url.path.startswith(
+        prefix_path
+    )
+
+
+def is_allowed_download_url(url: str, allowed_prefixes: Iterable[str], is_redirect: bool = False) -> bool:
+    """Whether a pack ZIP may be fetched from ``url``.
+
+    The requested URL must fall under one of ``allowed_prefixes``. A redirect
+    target may also be one of GitHub's release asset hosts.
+    """
+    if not _has_safe_https_authority(url):
+        return False
+    if is_redirect and (urlparse(url).hostname or "").lower() in DOWNLOAD_REDIRECT_HOSTS:
+        return True
+    return any(_matches_url_prefix(url, prefix) for prefix in allowed_prefixes)
+
+
+def parse_download_url_prefixes(raw_value: str | None) -> list[str]:
+    """Default download prefixes plus any valid ones configured on the instance."""
+    prefixes = list(DEFAULT_DOWNLOAD_URL_PREFIXES)
+    for value in re.split(r"[\s,]+", raw_value or ""):
+        if not value:
+            continue
+        if _has_safe_https_authority(value):
+            prefixes.append(value)
+        else:
+            demisto.error(f"Ignoring allowed download URL prefix that is not a plain https URL: {value!r}")
+    return prefixes
+
 
 # ---------------------------------------------------------------------------
 # Client
 # ---------------------------------------------------------------------------
+
+
+class DownloadClient(BaseClient):
+    """HTTP client for pack ZIP downloads from hosts other than the tenant.
+
+    It is built without headers or auth, and UCP credential injection is
+    disabled, so no request it sends can carry tenant credentials. It must not
+    be given any.
+    """
+
+    _skip_ucp_auth = True
+
+    def __init__(self, verify: bool, proxy: bool):
+        super().__init__(base_url="", verify=verify, proxy=proxy)
 
 
 class ContentClient(BaseClient):
@@ -77,6 +154,7 @@ class ContentClient(BaseClient):
         api_key: str,
         verify: bool,
         proxy: bool,
+        allowed_download_prefixes: Iterable[str] = DEFAULT_DOWNLOAD_URL_PREFIXES,
     ):
         # public_api endpoints are served from api-<tenant>.xdr...
         api_base = (base_url or "").rstrip("/")
@@ -97,6 +175,8 @@ class ContentClient(BaseClient):
         self._api_key = api_key
         self._raw_base_url = base_url.rstrip("/")
         self._api_base_url = api_base
+        self._allowed_download_prefixes = list(allowed_download_prefixes)
+        self._download_client = DownloadClient(verify=verify, proxy=proxy)
 
     # -- connectivity -------------------------------------------------------
 
@@ -118,17 +198,11 @@ class ContentClient(BaseClient):
 
         Reads ``Content-Length`` up front when present, then bounds the actual
         bytes written so a server that lies about (or omits) length cannot
-        blow past the cap. Uses BaseClient TLS verify / proxy settings.
+        blow past the cap. Uses the instance TLS verify / proxy settings.
 
         Returns the number of bytes written.
         """
-        resp = self._http_request(
-            method="GET",
-            full_url=url,
-            timeout=DEFAULT_DOWNLOAD_TIMEOUT,
-            resp_type="response",
-            stream=True,
-        )
+        resp = self._open_download(url)
 
         advertised = resp.headers.get("Content-Length")
         if advertised is not None:
@@ -241,6 +315,43 @@ class ContentClient(BaseClient):
             return {"success": True, "message": f"Uploaded {pack_path}"}
 
     # -- internals ----------------------------------------------------------
+
+    def _open_download(self, url: str) -> requests.Response:
+        """Open a streaming GET for ``url``, following redirects one hop at a time.
+
+        The download goes through ``self._download_client``, not this client:
+        this client's default headers carry the tenant API key, and the
+        download host is not the tenant. Every hop is checked against the
+        allowed download URLs before it is requested.
+        """
+        current_url = url
+        for _ in range(MAX_DOWNLOAD_REDIRECTS + 1):
+            if not is_allowed_download_url(current_url, self._allowed_download_prefixes, is_redirect=current_url != url):
+                raise DemistoException(f"Pack download URL is not allowed: {current_url}")
+            resp = self._fetch_unauthenticated(current_url)
+            if resp.status_code not in REDIRECT_STATUS_CODES:
+                if not resp.ok:
+                    raise DemistoException(f"Pack download failed with HTTP {resp.status_code} from {current_url}")
+                return resp
+            location = resp.headers.get("Location") or ""
+            resp.close()
+            if not location:
+                raise DemistoException(f"Pack download redirect from {current_url} has no Location header")
+            current_url = urllib.parse.urljoin(current_url, location)
+        raise DemistoException(f"Pack download exceeded {MAX_DOWNLOAD_REDIRECTS} redirects starting at {url}")
+
+    def _fetch_unauthenticated(self, url: str) -> requests.Response:
+        """Single GET through the credential-free download client, without automatic redirects."""
+        return self._download_client._http_request(
+            method="GET",
+            full_url=url,
+            headers={"Accept": "application/zip, application/octet-stream"},
+            timeout=DEFAULT_DOWNLOAD_TIMEOUT,
+            resp_type="response",
+            ok_codes=(200, *REDIRECT_STATUS_CODES),
+            stream=True,
+            allow_redirects=False,
+        )
 
     def _set_sdk_env(self) -> None:
         """Set env vars required by ``demisto-sdk upload_content_entity``."""
@@ -403,6 +514,13 @@ def install_pack_command(client: ContentClient, args: dict[str, Any]) -> Command
     url = (args.get("url") or "").strip()
     filename = (args.get("filename") or "").strip()
 
+    if not is_allowed_download_url(url, client._allowed_download_prefixes):
+        raise DemistoException(
+            f"Pack download URL is not allowed: {url}. Packs can be installed only from "
+            f"{', '.join(client._allowed_download_prefixes)}. To allow another source, add its https URL prefix "
+            "to the 'Additional allowed download URL prefixes' instance parameter."
+        )
+
     if not filename:
         filename = url.rstrip("/").split("/")[-1]
     # Strip any path components from the filename to prevent the pack name
@@ -555,6 +673,7 @@ def main() -> None:
         api_key=api_key,
         verify=(not insecure),
         proxy=proxy,
+        allowed_download_prefixes=parse_download_url_prefixes(params.get("allowed_download_url_prefixes")),
     )
 
     try:

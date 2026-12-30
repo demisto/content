@@ -3,7 +3,6 @@ import demistomock as demisto
 from CommonServerPython import *
 from CommonServerUserPython import *
 from RDAP import RDAPClient, parse_ip_response, parse_domain_response, build_results
-from requests.exceptions import RequestException
 
 
 @pytest.fixture
@@ -100,7 +99,7 @@ def test_parse_ip_response():
 
 def test_build_results(mocker):
     # Create mock client
-    mock_client = mocker.Mock()
+    mock_client = mocker.Mock(reliability=DBotScoreReliability.A)
     mock_client.rdap_query.return_value = {
         "ipVersion": "v4",
         "country": "US",
@@ -142,7 +141,7 @@ def test_build_results(mocker):
         assert result.indicator.ip == indicators[i]
 
     # Test handling of 404 errors
-    mock_client.rdap_query.side_effect = requests.exceptions.RequestException(response=mocker.Mock(status_code=404))
+    mock_client.rdap_query.side_effect = DemistoException("Not found", res=mocker.Mock(status_code=404))
 
     results = build_results(
         client=mock_client, parse_command=parse_ip_response, indicators=["192.168.0.1"], outputs_prefix="IP", command="ip"
@@ -154,17 +153,17 @@ def test_build_results(mocker):
     # Test handling of other errors
     mock_error_response = mocker.Mock()
     mock_error_response.status_code = 500
-    mock_error = requests.exceptions.RequestException(response=mock_error_response)
+    mock_error = DemistoException("Server error", res=mock_error_response)
     mock_client.rdap_query.side_effect = mock_error
 
-    with pytest.raises(requests.exceptions.RequestException) as excinfo:
+    with pytest.raises(DemistoException) as excinfo:
         build_results(
             client=mock_client, parse_command=parse_ip_response, indicators=["192.168.0.1"], outputs_prefix="IP", command="ip"
         )
 
     # Verify that the exception raised is the same one we created
     assert excinfo.value == mock_error
-    assert excinfo.value.response.status_code == 500
+    assert excinfo.value.res.status_code == 500
 
 
 def test_main(mocker):
@@ -193,10 +192,164 @@ def test_main(mocker):
 
     # Test 404 response
     mocker.patch.object(demisto, "args", return_value={"domain": "nonexistent.com"})
-    mocker.patch.object(RDAPClient, "rdap_query", side_effect=RequestException(response=mocker.Mock(status_code=404)))
+    mocker.patch.object(RDAPClient, "rdap_query", side_effect=DemistoException("Not found", res=mocker.Mock(status_code=404)))
 
     RDAP.main()
 
     assert demisto.results.called
     result = demisto.results.call_args[0][0]
     assert "Indicator Not Found" in result["HumanReadable"]
+
+
+# Trimmed from the real response of https://rdap.arin.net/registry/ip/8.8.8.8.
+ARIN_ADDRESS = "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+ARIN_RESPONSE = {
+    "handle": "NET-8-8-8-0-2",
+    "ipVersion": "v4",
+    "name": "GOGL",
+    "entities": [
+        {
+            "handle": "GOGL",
+            "roles": ["registrant"],
+            "vcardArray": [
+                "vcard",
+                [
+                    ["version", {}, "text", "4.0"],
+                    ["fn", {}, "text", "Google LLC"],
+                    ["adr", {"label": ARIN_ADDRESS}, "text", ["", "", "", "", "", "", ""]],
+                    ["kind", {}, "text", "org"],
+                ],
+            ],
+            "entities": [
+                {
+                    "handle": "ABUSE5250-ARIN",
+                    "roles": ["abuse"],
+                    "vcardArray": [
+                        "vcard",
+                        [
+                            ["version", {}, "text", "4.0"],
+                            ["adr", {"label": ARIN_ADDRESS}, "text", ["", "", "", "", "", "", ""]],
+                            ["fn", {}, "text", "Abuse"],
+                            ["org", {}, "text", "Google Inc."],
+                            ["kind", {}, "text", "group"],
+                            ["email", {}, "text", "network-abuse@google.com"],
+                            ["tel", {"type": ["work", "voice"]}, "text", "+1-650-253-0000"],
+                        ],
+                    ],
+                }
+            ],
+        }
+    ],
+}
+
+
+def test_parse_ip_response_nested_abuse_entity():
+    """
+    Given: An ARIN response, where the abuse contact is nested inside the registrant entity.
+    When: Parsing the IP response.
+    Then: The abuse details come from the nested contact and the organization name from the registrant.
+    """
+    ip, context, readable_output = parse_ip_response("8.8.8.8", ARIN_RESPONSE)
+
+    assert context == {
+        "Value": "8.8.8.8",
+        "IndicatorType": "IP",
+        "RegistrarAbuseAddress": ARIN_ADDRESS,
+        "RegistrarAbuseName": "Abuse",
+        "RegistrarAbuseEmail": "network-abuse@google.com",
+    }
+    assert ip.registrar_abuse_phone == "+1-650-253-0000"
+    assert ip.organization_name == "Google LLC"
+    assert "network-abuse@google.com" in readable_output
+
+
+def test_parse_ip_response_prefers_top_level_abuse_entity():
+    """
+    Given: A response with a nested abuse contact followed by a top-level one that has no address label.
+    When: Parsing the IP response.
+    Then: The top-level abuse contact is used and the missing label does not fail the command.
+    """
+    top_level = {"roles": ["abuse"], "vcardArray": ["vcard", [["fn", {}, "text", "Top"], ["adr", {}, "text", [""]]]]}
+
+    ip, context, _ = parse_ip_response("8.8.8.8", {"entities": [*ARIN_RESPONSE["entities"], top_level]})
+
+    assert context["RegistrarAbuseName"] == "Top"
+    assert context["RegistrarAbuseAddress"] == ""
+    assert ip.organization_name == "Top"
+
+
+def test_parse_ip_response_without_abuse_entity():
+    """
+    Given: A response whose only entity is a registrant.
+    When: Parsing the IP response.
+    Then: The abuse fields are empty.
+    """
+    _, context, _ = parse_ip_response("8.8.8.8", {"entities": [{"roles": ["registrant"]}]})
+
+    assert context["RegistrarAbuseName"] is None
+    assert context["RegistrarAbuseEmail"] is None
+
+
+@pytest.mark.parametrize(
+    "command, parse_command, response",
+    [
+        ("ip", parse_ip_response, ARIN_RESPONSE),
+        ("domain", parse_domain_response, {"handle": "H", "events": [], "secureDNS": {"delegationSigned": True}}),
+    ],
+)
+def test_build_results_returns_full_raw_response(client, requests_mock, command, parse_command, response):
+    """
+    Given: An RDAP server response.
+    When: Building the command results.
+    Then: The raw response is the full server response and not the parsed context.
+    """
+    requests_mock.get(f"https://rdap.org/{command}/value", json=response)
+
+    results = build_results(client, parse_command, ["value"], "Prefix", command)
+
+    assert results[0].to_context()["Contents"] == response
+
+
+def test_build_results_http_404(client, requests_mock):
+    """
+    Given: An RDAP server that returns HTTP 404 with an empty body.
+    When: Building the command results through the real HTTP client.
+    Then: A "not found" result is returned instead of an error.
+    """
+    requests_mock.get("https://rdap.org/ip/192.0.2.1", status_code=404)
+
+    results = build_results(client, parse_ip_response, ["192.0.2.1"], "IP", "ip")
+
+    assert "Indicator Not Found" in results[0].readable_output
+
+
+def test_main_uses_instance_params(mocker, requests_mock):
+    """
+    Given: An instance with a custom base URL, certificate, proxy URL and reliability configuration.
+    When: Running the ip command.
+    Then: The request and the DBot score use the configured values.
+    """
+    import RDAP
+
+    mocker.patch.object(
+        demisto,
+        "params",
+        return_value={
+            "base_url": "https://rdap.example.com",
+            "insecure": True,
+            "proxy": True,
+            "proxy_url": "http://proxy.example.com:1080",
+            "integrationReliability": "C - Fairly reliable",
+        },
+    )
+    mocker.patch.object(demisto, "args", return_value={"ip": "8.8.8.8"})
+    mocker.patch.object(demisto, "command", return_value="ip")
+    results = mocker.patch.object(demisto, "results")
+    request = requests_mock.get("https://rdap.example.com/ip/8.8.8.8", json=ARIN_RESPONSE)
+
+    RDAP.main()
+
+    assert request.last_request.verify is False
+    assert request.last_request.proxies["https"] == "http://proxy.example.com:1080"
+    dbot_score = results.call_args[0][0]["EntryContext"][Common.DBotScore.get_context_path()]
+    assert dbot_score[0]["Reliability"] == "C - Fairly reliable"

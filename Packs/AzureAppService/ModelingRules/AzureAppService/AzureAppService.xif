@@ -130,7 +130,7 @@ filter category = "FunctionAppLogs"
         xdm.event.operation_sub_type = coalesce(properties_json -> eventName, EventName),
         xdm.source.host.hostname = if(Host != "" and Host != null, Host, properties -> hostInstanceId != null, properties -> hostInstanceId, HostInstanceId),
         xdm.event.description = coalesce(properties -> message, Message),
-        xdm.source.process.pid = to_integer(coalesce(properties -> processId, ProcessId));
+        xdm.source.process.pid = to_integer(coalesce(properties -> processId, to_string(ProcessId)));
 
 // Azure App Service - "App Service Audit Logs"
 filter category = "AppServiceAuditLogs"

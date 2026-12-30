@@ -1,5 +1,7 @@
 from unittest.mock import Mock, patch
 
+import pytest
+
 from HashiCorpVault import *
 
 
@@ -185,3 +187,180 @@ def test_get_role_id_command(mocker):
     result_call_args = mock_return_results.call_args[0][0]
     assert result_call_args.outputs == expected_outputs
     assert result_call_args.outputs_prefix == "HashiCorp.AppRole"
+
+
+SSH_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----"
+
+
+@pytest.mark.parametrize(
+    "secret_values, expected",
+    [
+        pytest.param(
+            {"username": "admin", "password": "pass1"},
+            {"name": "prod-server", "user": "admin", "password": "pass1", "sshkey": "", "workgroup": ""},
+            id="username and password",
+        ),
+        pytest.param(
+            {"username": "ubuntu", "certificate": SSH_KEY},
+            {"name": "prod-server", "user": "ubuntu", "password": "", "sshkey": SSH_KEY, "workgroup": ""},
+            id="username and certificate",
+        ),
+        pytest.param(
+            {"username": "ubuntu", "password": "pass1", "certificate": SSH_KEY, "workgroup": "WG"},
+            {"name": "prod-server", "user": "ubuntu", "password": "pass1", "sshkey": SSH_KEY, "workgroup": "WG"},
+            id="all fields",
+        ),
+        pytest.param(
+            {"certificate": SSH_KEY},
+            {"name": "prod-server", "user": "", "password": "", "sshkey": SSH_KEY, "workgroup": ""},
+            id="certificate only",
+        ),
+        pytest.param(
+            {"username": "admin", "password": 0, "workgroup": None},
+            {"name": "prod-server", "user": "admin", "password": "0", "sshkey": "", "workgroup": ""},
+            id="non-string and null values",
+        ),
+    ],
+)
+def test_secret_to_credentials_structured(secret_values, expected):
+    """
+    Given:
+        A secret that has at least one of the username, password, certificate or workgroup fields.
+    When:
+        Calling secret_to_credentials with use_structured_secrets enabled.
+    Then:
+        Verify one credential is returned, with the certificate mapped to sshkey and empty strings for missing fields.
+    """
+    result = secret_to_credentials(secret_values, "prod-server", concat_username=False, use_structured_secrets=True)
+
+    assert result == [expected]
+
+
+@pytest.mark.parametrize(
+    "username, expected_name",
+    [
+        pytest.param("ubuntu", "prod-server_ubuntu", id="with username"),
+        pytest.param("", "prod-server", id="without username"),
+    ],
+)
+def test_secret_to_credentials_structured_concat_username(username, expected_name):
+    """
+    Given:
+        A structured secret and concat_username enabled.
+    When:
+        Calling secret_to_credentials with use_structured_secrets enabled.
+    Then:
+        Verify the username is appended to the credential name only when it is not empty.
+    """
+    result = secret_to_credentials(
+        {"username": username, "certificate": SSH_KEY}, "prod-server", concat_username=True, use_structured_secrets=True
+    )
+
+    assert result[0]["name"] == expected_name
+
+
+@pytest.mark.parametrize("use_structured_secrets", [True, False])
+def test_secret_to_credentials_legacy_format(use_structured_secrets):
+    """
+    Given:
+        A secret in the legacy format (each key is a username and its value is the password).
+    When:
+        Calling secret_to_credentials, with use_structured_secrets enabled or disabled.
+    Then:
+        Verify one credential is returned per key, as before.
+    """
+    result = secret_to_credentials(
+        {"admin": "pass1", "deploy": "pass2"}, "app-users", concat_username=True, use_structured_secrets=use_structured_secrets
+    )
+
+    assert result == [
+        {"user": "admin", "password": "pass1", "name": "app-users_admin"},
+        {"user": "deploy", "password": "pass2", "name": "app-users_deploy"},
+    ]
+
+
+def test_secret_to_credentials_structured_secret_when_disabled():
+    """
+    Given:
+        A structured secret and use_structured_secrets disabled.
+    When:
+        Calling secret_to_credentials.
+    Then:
+        Verify the legacy format is used, so existing setups are not affected.
+    """
+    result = secret_to_credentials(
+        {"username": "ubuntu", "password": "pass1"}, "prod-server", concat_username=False, use_structured_secrets=False
+    )
+
+    assert result == [
+        {"user": "username", "password": "ubuntu", "name": "prod-server"},
+        {"user": "password", "password": "pass1", "name": "prod-server"},
+    ]
+
+
+def test_get_kv1_secrets_structured(mocker):
+    """
+    Given:
+        A KV1 engine with one structured secret and one legacy secret.
+    When:
+        Calling get_kv1_secrets with use_structured_secrets enabled.
+    Then:
+        Verify the structured secret becomes one credential and the legacy secret is parsed as before.
+    """
+    mocker.patch(
+        "HashiCorpVault.send_request",
+        side_effect=[
+            {"data": {"keys": ["ssh-secret", "legacy-secret"]}},
+            {"data": {"username": "ubuntu", "certificate": SSH_KEY}},
+            {"data": {"admin": "pass1"}},
+        ],
+    )
+
+    result = get_kv1_secrets("secret/", concat_username_to_cred_name=False, use_structured_secrets=True)
+
+    assert result == [
+        {"name": "ssh-secret", "user": "ubuntu", "password": "", "sshkey": SSH_KEY, "workgroup": ""},
+        {"user": "admin", "password": "pass1", "name": "legacy-secret"},
+    ]
+
+
+def test_get_kv2_secrets_structured(mocker):
+    """
+    Given:
+        A KV2 engine with a structured secret.
+    When:
+        Calling get_kv2_secrets with use_structured_secrets and concat username enabled.
+    Then:
+        Verify one credential is returned with the username appended to its name.
+    """
+    mocker.patch("HashiCorpVault.list_secrets", return_value={"data": {"keys": ["ssh-secret"]}})
+    mocker.patch(
+        "HashiCorpVault.send_request",
+        return_value={"data": {"data": {"username": "centos", "password": "pass1", "workgroup": "WG"}}},
+    )
+
+    result = get_kv2_secrets("kv/", concat_username_to_cred_name=True, use_structured_secrets=True)
+
+    assert result == [{"name": "ssh-secret_centos", "user": "centos", "password": "pass1", "sshkey": "", "workgroup": "WG"}]
+
+
+def test_get_ch_secrets_structured(mocker):
+    """
+    Given:
+        A Cubbyhole engine with a structured secret.
+    When:
+        Calling get_ch_secrets with use_structured_secrets enabled.
+    Then:
+        Verify one credential is returned.
+    """
+    mocker.patch(
+        "HashiCorpVault.send_request",
+        side_effect=[
+            {"data": {"keys": ["ssh-secret"]}},
+            {"data": {"username": "vault-user", "certificate": SSH_KEY}},
+        ],
+    )
+
+    result = get_ch_secrets("cubbyhole/", concat_username_to_cred_name=False, use_structured_secrets=True)
+
+    assert result == [{"name": "ssh-secret", "user": "vault-user", "password": "", "sshkey": SSH_KEY, "workgroup": ""}]

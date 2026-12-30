@@ -1,0 +1,19 @@
+{
+    "reply": {
+        "device_id": "A1B2C3D4",
+        "applet": "wec",
+        "subscription_manager_url": "Server=HTTPS://broker-example-01.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=600,IssuerCA=0000000000000000000000000000000000000000",
+        "min_tls_ver": "1.2",
+        "collected_events": [
+            {
+                "source": "Security",
+                "min_event_level": "Information",
+                "event_ids_group": "Included",
+                "event_ids": [
+                    "4624",
+                    "4625"
+                ]
+            }
+        ]
+    }
+}

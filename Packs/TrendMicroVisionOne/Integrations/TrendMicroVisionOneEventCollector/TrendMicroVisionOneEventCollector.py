@@ -29,6 +29,15 @@ OAT_MAX_TOP = max(OAT_TOP_VALID_VALUES)
 # per the public API schema, /v3.0/search/detections (ase-top) only accepts 50, 100, 500, 1000 or 5000 (default 500).
 SEARCH_DETECTIONS_TOP_VALID_VALUES = (50, 100, 500, 1000, 5000)
 
+# Vision One will not page past 100,000 records in one /v3.0/search/detections query (400 "Unsupported", 6000408),
+# so each Search Detections query covers a bounded time window.
+SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY = 100_000
+SEARCH_DETECTIONS_TARGET_RECORDS_PER_WINDOW = SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY // 2
+SEARCH_DETECTIONS_DEFAULT_WINDOW_MINUTES = 60
+SEARCH_DETECTIONS_MIN_WINDOW_MINUTES = 1
+SEARCH_DETECTIONS_MAX_WINDOW_MINUTES = 24 * 60
+SEARCH_QUERY_LIMIT_ERROR_CODE = "6000408"
+
 
 FETCH_EVENTS_TIMEOUT = 180  # 3 minutes
 
@@ -64,6 +73,16 @@ class LastRunLogsWindowEndTime(Enum):
 
     OBSERVED_ATTACK_TECHNIQUES = "oat_detection_window_end_time"
     SEARCH_DETECTIONS = "search_detection_window_end_time"
+
+
+class LastRunSearchDetectionsWindow(Enum):
+    """
+    Search Detections window sizing: the time span of the next new query, and the number of records received so far
+    in the current pagination chain.
+    """
+
+    WINDOW_MINUTES = "search_detection_window_minutes"
+    FETCHED_COUNT = "search_detection_window_fetched_count"
 
 
 class LastRunTimeCacheTimeFieldNames(Enum):
@@ -454,6 +473,7 @@ def get_datetime_range(
     first_fetch: str,
     log_type_time_field_name: str,
     date_format: str = DATE_FORMAT,
+    max_window_minutes: int | None = None,
 ) -> tuple[str, str]:
     """
     Get a datetime range for any log type.
@@ -463,6 +483,7 @@ def get_datetime_range(
         first_fetch (str): First fetch time.
         log_type_time_field_name (str): the name of the field in the last run for a specific log type.
         date_format (str): The date format.
+        max_window_minutes (int | None): if set, the end time is capped to start time + this many minutes.
 
     Returns:
         Tuple[str, str]: start time and end time
@@ -497,6 +518,17 @@ def get_datetime_range(
         end_time_datetime = min(one_year_from_last_run_time, now)
     else:
         end_time_datetime = now
+
+    if max_window_minutes:
+        window_end_time_datetime: datetime = (
+            last_run_time_datetime + timedelta(minutes=max_window_minutes)  # type: ignore[operator,assignment]
+        )
+        if window_end_time_datetime < end_time_datetime:
+            demisto.debug(
+                f"Capping the end time of {log_type_time_field_name=} to {max_window_minutes=} minutes after the start "
+                f"time: {window_end_time_datetime.strftime(date_format)} instead of {end_time_datetime.strftime(date_format)}"
+            )
+            end_time_datetime = window_end_time_datetime
 
     start_time, end_time = (
         last_run_time_datetime.strftime(date_format),  # type: ignore[union-attr]
@@ -567,7 +599,6 @@ def get_all_latest_logs_ids(
 
     for log in logs:
         if log.get(log_created_time_field_name) == latest_occurred_time_log and (log_id := log.get(log_id_field_name)):
-            demisto.debug(f"adding log with ID {log_id} to latest occurred time logs")
             latest_occurred_time_log_ids.add(log_id)
 
     demisto.debug(f"{latest_occurred_time_log_ids=} for {log_type=}")
@@ -592,16 +623,19 @@ def dedup_fetched_logs(
     last_run_found_logs = set(last_run.get(log_cache_last_run_name_field_name) or [])
 
     un_fetched_logs = []
+    already_fetched_log_ids = []
 
     for log in logs:
         log_id = log.get(log_id_field_name)
-        if log_id not in last_run_found_logs:
-            demisto.debug(f"log with ID {log_id} for {log_type=} has not been fetched.")
-            un_fetched_logs.append(log)
+        if log_id in last_run_found_logs:
+            already_fetched_log_ids.append(log_id)
         else:
-            demisto.debug(f"log with ID {log_id} for {log_type=} has been fetched")
+            un_fetched_logs.append(log)
 
-    demisto.debug(f"{len(un_fetched_logs)=} of {len(logs)} for {log_type=}")
+    demisto.debug(
+        f"{log_type=}: {len(un_fetched_logs)} new logs of {len(logs)}, skipped {len(already_fetched_log_ids)} already "
+        f"fetched logs: {already_fetched_log_ids}"
+    )
     return un_fetched_logs
 
 
@@ -640,6 +674,53 @@ def get_dedup_logs(
     )
 
     return logs, dedup_log_ids, latest_log_time
+
+
+def is_search_query_limit_error(error: Exception) -> bool:
+    """
+    Check whether Vision One rejected a Search Detections page because the query went past its record limit.
+
+    Args:
+        error (Exception): the error raised by the http request.
+
+    Returns:
+        bool: True for the 400 "Unsupported" (6000408) error.
+    """
+    error_text = str(error)
+    return "[400]" in error_text and SEARCH_QUERY_LIMIT_ERROR_CODE in error_text
+
+
+def compute_next_search_detection_window_minutes(window_start_time: str, window_end_time: str, record_count: int) -> int:
+    """
+    Size the next Search Detections window to hold about SEARCH_DETECTIONS_TARGET_RECORDS_PER_WINDOW records, based on
+    the record density of the window that just finished. It grows to at most twice the finished window.
+
+    Args:
+        window_start_time (str): start of the finished window (DATE_FORMAT).
+        window_end_time (str): end of the finished window (DATE_FORMAT).
+        record_count (int): number of records received for the finished window.
+
+    Returns:
+        int: the next window size in minutes, between SEARCH_DETECTIONS_MIN_WINDOW_MINUTES and
+             SEARCH_DETECTIONS_MAX_WINDOW_MINUTES.
+    """
+    window_minutes = (
+        datetime.strptime(window_end_time, DATE_FORMAT) - datetime.strptime(window_start_time, DATE_FORMAT)
+    ).total_seconds() / 60
+    next_window_minutes = int(2 * window_minutes)
+    if record_count > 0:
+        next_window_minutes = min(
+            next_window_minutes, int(SEARCH_DETECTIONS_TARGET_RECORDS_PER_WINDOW * window_minutes / record_count)
+        )
+
+    next_window_minutes = max(
+        SEARCH_DETECTIONS_MIN_WINDOW_MINUTES, min(SEARCH_DETECTIONS_MAX_WINDOW_MINUTES, next_window_minutes)
+    )
+    demisto.info(
+        f"Search detections window [{window_start_time}, {window_end_time}] ({window_minutes:.1f} minutes) had "
+        f"{record_count} records, next window will be {next_window_minutes} minutes"
+    )
+    return next_window_minutes
 
 
 def get_workbench_logs(
@@ -806,7 +887,7 @@ def get_observed_attack_techniques_logs(
         # falling back to the freshly recomputed "now" - doing so would reintroduce the very bug being fixed
         window_end_time = last_run_window_end_time
         demisto.debug(
-            f"Pagination continuation for {observed_attack_technique_log_type}: " f"carrying window_end_time={window_end_time!r}"
+            f"Pagination continuation for {observed_attack_technique_log_type}: carrying window_end_time={window_end_time!r}"
         )
 
     else:
@@ -878,6 +959,61 @@ def get_observed_attack_techniques_logs(
     return observed_attack_techniques_logs, observed_attack_techniques_updated_last_run
 
 
+def get_failed_query_window_minutes(checkpoint: str | None, window_minutes: int, failed_window_end_time: str | None) -> int:
+    """
+    Get the time range, in minutes, that a failed Search Detections query covered. The stored window size is only a
+    maximum: a query that reached "now" covered less.
+
+    Args:
+        checkpoint (str | None): the start of the failed query (DATE_FORMAT).
+        window_minutes (int): the stored window size when the failed query started.
+        failed_window_end_time (str | None): the stored end of the failed query (DATE_FORMAT), if known.
+
+    Returns:
+        int: the minutes the failed query covered, or window_minutes when its end is not known.
+    """
+    if not (checkpoint and failed_window_end_time):
+        return window_minutes
+    failed_query_minutes = (
+        datetime.strptime(failed_window_end_time, DATE_FORMAT) - datetime.strptime(checkpoint, DATE_FORMAT)
+    ).total_seconds() / 60
+    return min(window_minutes, int(failed_query_minutes))
+
+
+def _restart_search_detection_query(
+    client: Client,
+    first_fetch: str,
+    date_format: str,
+    limit: int,
+    checkpoint: str | None,
+    failed_window_minutes: int,
+) -> tuple[list[dict], str | None, str, str, int]:
+    """
+    Start a new Search Detections query from the checkpoint over half the time range of the failed query, after its
+    stored nextLink went past the API's per-query record limit. Events already fetched from the dropped chain are
+    fetched again (duplicates).
+
+    Returns:
+        tuple: the logs and nextLink of the new query, its start and end time, and the new window size in minutes.
+    """
+    new_window_minutes = max(SEARCH_DETECTIONS_MIN_WINDOW_MINUTES, failed_window_minutes // 2)
+    start_time, end_time = get_datetime_range(
+        last_run_time=checkpoint,
+        first_fetch=first_fetch,
+        log_type_time_field_name=LastRunLogsStartTimeFields.SEARCH_DETECTIONS.value,
+        date_format=date_format,
+        max_window_minutes=new_window_minutes,
+    )
+    demisto.info(
+        f"Restarting search detections from checkpoint {checkpoint!r} with the window reduced from {failed_window_minutes} "
+        f"to {new_window_minutes} minutes: [{start_time}, {end_time}]."
+    )
+    search_detection_logs, new_next_link, _ = client.get_search_detection_logs(
+        start_datetime=start_time, end_datetime=end_time, top=limit, limit=limit
+    )
+    return search_detection_logs, new_next_link, start_time, end_time, new_window_minutes
+
+
 def get_search_detection_logs(
     client: Client,
     first_fetch: str,
@@ -945,25 +1081,72 @@ def get_search_detection_logs(
     search_detection_dedup = LastRunTimeCacheTimeFieldNames.SEARCH_DETECTIONS_DEDUP.value
     search_detection_pagination = LastRunTimeCacheTimeFieldNames.SEARCH_DETECTIONS_PAGINATION.value
 
+    search_detection_window_minutes = LastRunSearchDetectionsWindow.WINDOW_MINUTES.value
+    search_detection_window_fetched_count = LastRunSearchDetectionsWindow.FETCHED_COUNT.value
+
+    # a new query pages inside one fetch until it reaches the limit, so the limit must not exceed what the API pages to
+    limit = min(limit, SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY)
+
     last_run_next_link = last_run.get(search_detection_next_link)
     last_run_start_time = last_run.get(search_detection_start_run_time)
     last_run_window_end_time = last_run.get(search_detection_window_end_time)
     dedup_log_ids = last_run.get(search_detection_dedup) or []
     pagination_log_ids = last_run.get(search_detection_pagination) or []
+    window_minutes = last_run.get(search_detection_window_minutes) or SEARCH_DETECTIONS_DEFAULT_WINDOW_MINUTES
+    window_fetched_count = last_run.get(search_detection_window_fetched_count) or 0
 
     start_time, end_time = get_datetime_range(
         last_run_time=last_run_start_time,
         first_fetch=first_fetch,
         log_type_time_field_name=LastRunLogsStartTimeFields.SEARCH_DETECTIONS.value,
         date_format=date_format,
+        max_window_minutes=window_minutes,
     )
 
-    search_detection_logs, new_next_link, is_new_query = client.get_search_detection_logs(
-        start_datetime=start_time,
-        top=limit,
-        next_link=last_run_next_link,
-        limit=limit,
-    )
+    try:
+        search_detection_logs, new_next_link, is_new_query = client.get_search_detection_logs(
+            start_datetime=start_time,
+            end_datetime=end_time,
+            top=limit,
+            next_link=last_run_next_link,
+            limit=limit,
+        )
+    except DemistoException as error:
+        if not (last_run_next_link and is_search_query_limit_error(error)):
+            raise
+        demisto.info(
+            f"{search_detections_log_type} pagination hit the API limit of {SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY} records "
+            f"per query after {window_fetched_count} records ({error}). Dropping the next link {last_run_next_link!r}."
+        )
+        failed_window_minutes = get_failed_query_window_minutes(last_run_start_time, window_minutes, last_run_window_end_time)
+        if last_run_window_end_time and failed_window_minutes <= SEARCH_DETECTIONS_MIN_WINDOW_MINUTES:
+            # halving cannot shrink the window any further, so a restart would fetch the same newest records again
+            # forever and never advance the checkpoint
+            demisto.error(
+                f"{search_detections_log_type}: [{last_run_start_time}, {last_run_window_end_time}] holds more than "
+                f"{SEARCH_DETECTIONS_MAX_RECORDS_PER_QUERY} records in {failed_window_minutes} minute(s). Skipping its "
+                f"unfetched oldest part to keep the collector moving."
+            )
+            return [], {
+                search_detection_start_run_time: last_run_window_end_time,
+                search_detection_dedup: pagination_log_ids,
+                search_detection_pagination: [],
+                search_detection_next_link: "",
+                search_detection_window_end_time: "",
+                search_detection_window_minutes: SEARCH_DETECTIONS_MIN_WINDOW_MINUTES,
+                search_detection_window_fetched_count: 0,
+            }
+        search_detection_logs, new_next_link, start_time, end_time, window_minutes = _restart_search_detection_query(
+            client=client,
+            first_fetch=first_fetch,
+            date_format=date_format,
+            limit=limit,
+            checkpoint=last_run_start_time,
+            failed_window_minutes=failed_window_minutes,
+        )
+        last_run_next_link = ""
+        is_new_query = True
+
     demisto.debug(
         f"Got {len(search_detection_logs)} {search_detections_log_type} logs before deduplication. "
         f"{is_new_query=}, {new_next_link=}"
@@ -972,6 +1155,12 @@ def get_search_detection_logs(
     # nextLink chain is completely drained. `is_pagination_continuation` distinguishes an in-progress
     # chain from a brand new (or expired-token-restarted) query.
     is_pagination_continuation = bool(last_run_next_link) and not is_new_query
+    # count the records the API returned for the current window, before dedup, to size the next window
+    window_fetched_count = (window_fetched_count if is_pagination_continuation else 0) + len(search_detection_logs)
+    demisto.debug(
+        f"{search_detections_log_type}: {window_fetched_count} records received so far for window "
+        f"[{start_time}, {last_run_window_end_time if is_pagination_continuation else end_time}]"
+    )
 
     if is_pagination_continuation:
         demisto.debug(f"Running deduplication in pagination mode on {search_detections_log_type} logs")
@@ -990,9 +1179,7 @@ def get_search_detection_logs(
         # if it wasn't tracked yet (e.g. right after upgrading mid-chain), leave it unknown rather than
         # falling back to the freshly recomputed "now" - doing so would reintroduce the very bug being fixed
         window_end_time = last_run_window_end_time
-        demisto.debug(
-            f"Pagination continuation for {search_detections_log_type}: " f"carrying window_end_time={window_end_time!r}"
-        )
+        demisto.debug(f"Pagination continuation for {search_detections_log_type}: carrying window_end_time={window_end_time!r}")
 
     else:
         demisto.debug(f"Running deduplication in new query mode on {search_detections_log_type} logs")
@@ -1023,8 +1210,7 @@ def get_search_detection_logs(
         # continuation could otherwise skip over older, not-yet-fetched backlog events.
         last_run_start_time = start_time
         demisto.debug(
-            f"Pagination unfinished for {search_detections_log_type}: "
-            f"keeping checkpoint at start_time={last_run_start_time!r}"
+            f"Pagination unfinished for {search_detections_log_type}: keeping checkpoint at start_time={last_run_start_time!r}"
         )
     else:
         if last_run_next_link:
@@ -1038,6 +1224,9 @@ def get_search_detection_logs(
             # the whole [start_time, window_end_time] range has now been fully fetched, safe to advance the
             # checkpoint to the window's real end time (rather than to a log timestamp, which is unreliable
             # since the log source is returned newest-first)
+            window_minutes = compute_next_search_detection_window_minutes(
+                window_start_time=start_time, window_end_time=window_end_time, record_count=window_fetched_count
+            )
             last_run_start_time = window_end_time
         # else: the window's true end time is unknown (e.g. right after upgrading mid-chain) - keep the
         # checkpoint frozen; it will safely advance once a window's end time is tracked end-to-end
@@ -1046,6 +1235,7 @@ def get_search_detection_logs(
             f"advancing checkpoint to window_end_time={window_end_time!r} -> {last_run_start_time!r}"
         )
         window_end_time = ""
+        window_fetched_count = 0
 
     parse_search_detection_logs(search_detection_logs)
 
@@ -1055,6 +1245,8 @@ def get_search_detection_logs(
         search_detection_pagination: pagination_log_ids,
         search_detection_next_link: last_run_next_link,
         search_detection_window_end_time: window_end_time,
+        search_detection_window_minutes: window_minutes,
+        search_detection_window_fetched_count: window_fetched_count,
     }
 
     demisto.debug(f"{len(fetched_search_detection_logs_ids)=}")

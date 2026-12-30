@@ -800,7 +800,7 @@ tasks:
       platformFlags: {}
       policyIds: {}
       reportOnly: {}
-      'reputationApprovalsEnabled ': {}
+      reputationApprovalsEnabled: {}
     separatecontext: false
     view: |-
       {

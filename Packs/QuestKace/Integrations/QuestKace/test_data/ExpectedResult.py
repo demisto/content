@@ -126,7 +126,7 @@ LIST_EXPECTED_AFTER_PARSE = [
 
 DELETE_COMMAND_RESPONSE = {
     "QuestKace.Ticket(val.ID === obj.ID)": {
-        "id": 1,
+        "ID": 1,
         "title": "Corona Alert",
         "summary": "blah blah",
         "modified": "2020-04-12 02:55:51",
