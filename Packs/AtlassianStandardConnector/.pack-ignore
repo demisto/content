@@ -27,3 +27,15 @@ ignore=PR101,BA129
 
 [file:TrelloStandardConnector.yml]
 ignore=PR101,BA129
+
+[file:JiraV3FetchIssuesStandardConnector.yml]
+ignore=PR101,BA129
+
+[file:TrelloFetchIssuesStandardConnector.yml]
+ignore=PR101,BA129
+
+[file:OpsGenieV3FetchIssuesStandardConnector.yml]
+ignore=PR101,BA129
+
+[file:AtlassianConfluenceCloudEventCollectorStandardConnector.yml]
+ignore=PR101,BA129
