@@ -16061,3 +16061,44 @@ def test_compute_subnets_operations_commands_are_registered(command_name, handle
     assert GCPIntegration._registry[command_name] == (getattr(GCP, handler_name), False)
     assert GCPIntegration._resolve_service(command_name) == GCPServices.COMPUTE
     assert COMMAND_REQUIREMENTS[command_name] == (GCPServices.COMPUTE, permissions)
+
+
+# Quick actions whose name does not extend their base command's name.
+QUICK_ACTION_BASE_OVERRIDES = {
+    "gcp-compute-enable-private-ip-access-on-subnet-quick-action": "gcp-compute-subnet-update",
+}
+
+
+def _quick_action_base_pairs() -> list[tuple[str, str]]:
+    """Pair every quick-action command in the YML with its base command.
+
+    The base is the explicit override when one exists; otherwise it is the longest registered
+    command name that the quick-action name starts with.
+    """
+    from GCP import GCPIntegration
+
+    registered = set(GCPIntegration._registry)
+    pairs: list[tuple[str, str]] = []
+    for command in _YML.get("script", {}).get("commands", []):
+        name = command.get("name", "")
+        if not name.endswith(QUICK_ACTION_SUFFIX):
+            continue
+        if name in QUICK_ACTION_BASE_OVERRIDES:
+            pairs.append((name, QUICK_ACTION_BASE_OVERRIDES[name]))
+            continue
+        bases = [base for base in registered if name.startswith(base + "-") and not base.endswith(QUICK_ACTION_SUFFIX)]
+        pairs.append((name, max(bases, key=len) if bases else ""))
+    return pairs
+
+
+@pytest.mark.parametrize("quick_action, base_command", _quick_action_base_pairs())
+def test_quick_actions_share_base_command_permissions(quick_action, base_command):
+    """
+    Given: A quick-action command declared in GCP.yml and the base command it extends.
+    When: Comparing their entries in COMMAND_REQUIREMENTS.
+    Then: The base command is found, and the quick action has the same service and permissions.
+    """
+    from GCP import COMMAND_REQUIREMENTS
+
+    assert base_command, f"No registered base command found for quick action {quick_action}"
+    assert COMMAND_REQUIREMENTS[quick_action] == COMMAND_REQUIREMENTS[base_command]
