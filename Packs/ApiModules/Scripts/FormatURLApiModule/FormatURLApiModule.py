@@ -872,7 +872,8 @@ def _is_valid_cidr(cidr: str) -> bool:
         cidr = cidr[:-1]
 
     try:
-        ipaddress.ip_network(cidr)
+        # strict=False so CIDRs with host bits set (e.g. 10.0.0.1/15) are also treated as CIDRs and not as URLs
+        ipaddress.ip_network(cidr, strict=False)
         return True
     except ValueError:
         return False
