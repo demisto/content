@@ -48,6 +48,12 @@ STATUS_FORBIDDEN = 403
 STATUS_NOT_FOUND = 404
 STATUS_TOO_MANY_REQUESTS = 429
 
+# A transient server error or read timeout is retried within the request, with a short backoff.
+# A rate limit (429) is not retried here: it ends the cycle, and the next cycle starts at that workspace.
+RETRIES = 2
+STATUS_LIST_TO_RETRY = [500, 502, 503, 504]
+BACKOFF_FACTOR = 2
+
 SUPPORTED_PLANS = "Enterprise+, Legacy Enterprise, or Enterprise with the Compliance Management add-on"
 INVALID_WORKSPACE_GID_ERROR = (
     "Invalid workspace GID: {value}. A workspace or organization GID contains digits only, for example 1234567890."
@@ -88,7 +94,7 @@ class Client(BaseClient):
     def list_workspaces(self, offset: str | None = None) -> dict:
         """GET /workspaces - one page of the workspaces the token can access."""
         params = assign_params(limit=PAGE_SIZE, offset=offset, opt_fields="name,is_organization")
-        return self._http_request("GET", "/workspaces", params=params)
+        return self._get("/workspaces", params)
 
     def get_audit_log_events(
         self,
@@ -100,7 +106,18 @@ class Client(BaseClient):
     ) -> dict:
         """GET /workspaces/{workspace_gid}/audit_log_events - one page of audit log events, oldest first."""
         params = assign_params(limit=limit, offset=offset, start_at=start_at, end_at=end_at)
-        return self._http_request("GET", f"/workspaces/{workspace_gid}/audit_log_events", params=params)
+        return self._get(f"/workspaces/{workspace_gid}/audit_log_events", params)
+
+    def _get(self, url_suffix: str, params: dict) -> dict:
+        """GET with retries on transient server errors and read timeouts."""
+        return self._http_request(
+            "GET",
+            url_suffix,
+            params=params,
+            retries=RETRIES,
+            status_list_to_retry=STATUS_LIST_TO_RETRY,
+            backoff_factor=BACKOFF_FACTOR,
+        )
 
 
 # ---------- HELPER FUNCTIONS ----------
@@ -134,6 +151,12 @@ def get_status_code(error: Exception) -> int | None:
     """Return the HTTP status code of a failed request, if the error carries a response."""
     response = getattr(error, "res", None)
     return getattr(response, "status_code", None)
+
+
+def get_retry_after(error: Exception) -> str | None:
+    """Return the Retry-After header of a failed request, if the error carries a response."""
+    response = getattr(error, "res", None)
+    return response.headers.get("Retry-After") if response is not None else None
 
 
 def parse_workspace_gids(value: Any) -> list[str]:
@@ -340,11 +363,24 @@ def fetch_events(client: Client, configured_workspace_gids: list[str], max_event
     A rate-limited request (429) ends the cycle. The next cycle starts at that workspace, so the
     workspaces later in the list are not skipped every time.
 
-    A workspace that fails is reported, and the others are still fetched. The fetch fails only when
-    every workspace fails.
+    A workspace that fails is reported as a fetch error, and the others are still fetched. The fetch
+    fails only when every workspace fails.
     """
+    try:
+        resolved_workspace_gids = resolve_workspaces(client, configured_workspace_gids)
+    except DemistoException as error:
+        if get_status_code(error) != STATUS_TOO_MANY_REQUESTS:
+            raise
+        # Same as a rate limit on the audit log: end the cycle without an error, and try again next cycle.
+        demisto.info(
+            f"Asana rate limit reached while listing workspaces (Retry-After: {get_retry_after(error)}). "
+            "The next fetch tries again."
+        )
+        demisto.updateModuleHealth({"eventsPulled": 0})
+        return 0
+
     workspaces_state: dict[str, dict] = copy.deepcopy(last_run.get("workspaces") or {})
-    workspace_gids = order_workspaces(resolve_workspaces(client, configured_workspace_gids), last_run.get("next_workspace"))
+    workspace_gids = order_workspaces(resolved_workspace_gids, last_run.get("next_workspace"))
     max_calls = get_calls_per_workspace(max_events_per_fetch, len(workspace_gids))
     next_workspace: str | None = None
 
@@ -373,9 +409,8 @@ def fetch_events(client: Client, configured_workspace_gids: list[str], max_event
                 total += fetch_workspace_events(client, workspace_gid, state, max_calls, send, save)
             except DemistoException as error:
                 if get_status_code(error) == STATUS_TOO_MANY_REQUESTS:
-                    retry_after = error.res.headers.get("Retry-After") if error.res is not None else None
                     demisto.info(
-                        f"Asana rate limit reached at workspace {workspace_gid} (Retry-After: {retry_after}). "
+                        f"Asana rate limit reached at workspace {workspace_gid} (Retry-After: {get_retry_after(error)}). "
                         "The next fetch starts at this workspace."
                     )
                     next_workspace = workspace_gid
@@ -394,6 +429,13 @@ def fetch_events(client: Client, configured_workspace_gids: list[str], max_event
     demisto.debug(f"Sent {total} events.")
     if errors and len(errors) == len(workspace_gids):
         raise DemistoException("\n".join(errors.values()))
+    if errors:
+        # Reported after the state and the events-pulled total are saved, so the progress of the other
+        # workspaces is kept and the failed workspace is still visible in the fetch history.
+        failures = "; ".join(f"workspace {workspace_gid}: {message}" for workspace_gid, message in errors.items())
+        demisto.updateModuleHealth(
+            f"[Fetch] Failed to fetch {len(errors)} of {len(workspace_gids)} workspaces: {failures}", is_error=True
+        )
     return total
 
 
@@ -475,7 +517,7 @@ def get_events_command(client: Client, configured_workspace_gids: list[str], arg
 # ---------- MAIN FUNCTION ----------
 
 
-def run_command(command: str, params: dict, args: dict) -> None:  # pragma: no cover
+def run_command(command: str, params: dict, args: dict) -> None:
     """Run the command. The token is brokered by the platform through the connector's connection profile."""
     if not should_use_ucp_auth():
         raise DemistoException(UCP_REQUIRED_ERROR)

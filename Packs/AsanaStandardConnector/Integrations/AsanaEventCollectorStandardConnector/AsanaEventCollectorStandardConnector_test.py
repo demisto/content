@@ -438,7 +438,9 @@ def test_order_workspaces(first_gid, expected):
 
 
 def test_fetch_events_one_workspace_fails(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    """One workspace fails and another succeeds: the events are kept, and the failure is a fetch error."""
     mock_error = mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "error")
+    health = mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "updateModuleHealth")
     requests_mock.get(audit_url("1"), status_code=403, json={"errors": [{"message": "Forbidden"}]})
     requests_mock.get(audit_url("2"), json=page([make_event("a", "2026-12-15T10:00:01.000Z")], "more"))
     last_run = {"workspaces": {"2": {"start_at": "2026-12-15T10:00:00.000Z"}}}
@@ -447,6 +449,11 @@ def test_fetch_events_one_workspace_fails(client, requests_mock, mock_send, mock
 
     assert total == 1
     assert "Access to the audit log of workspace 1 was denied" in mock_error.call_args.args[0]
+    assert mock_set_last_run.call_args.args[0]["workspaces"]["2"]["last_gids"] == ["a"]
+    assert health.call_args_list[0].args == ({"eventsPulled": 1},)
+    error_report = health.call_args_list[1]
+    assert error_report.kwargs == {"is_error": True}
+    assert error_report.args[0].startswith("[Fetch] Failed to fetch 1 of 2 workspaces: workspace 1: Access to the audit log")
 
 
 def test_fetch_events_every_workspace_fails(client, requests_mock, mock_send, mock_set_last_run, mocker):
@@ -572,3 +579,126 @@ def test_get_events_command_pushes_events(client, requests_mock, mock_send):
 
 def test_client_selects_log_collection_capability(client):
     assert client._resolve_ucp_capability() == ("log-collection", None)
+
+
+@pytest.mark.parametrize(
+    ("call", "url_suffix"),
+    [
+        (lambda client: client.list_workspaces(), "/workspaces"),
+        (lambda client: client.get_audit_log_events("1", limit=1), "/workspaces/1/audit_log_events"),
+    ],
+)
+def test_client_requests_retry_transient_errors(client, mocker, call, url_suffix):
+    """Both GET calls retry server errors with a backoff, and do not retry a rate limit (429)."""
+    http_request = mocker.patch.object(client, "_http_request", return_value={})
+
+    call(client)
+
+    assert http_request.call_args.args == ("GET", url_suffix)
+    assert http_request.call_args.kwargs["retries"] == 2
+    assert http_request.call_args.kwargs["status_list_to_retry"] == [500, 502, 503, 504]
+    assert http_request.call_args.kwargs["backoff_factor"] == 2
+
+
+def test_fetch_events_rate_limit_on_list_workspaces_ends_cycle(client, requests_mock, mock_send, mock_set_last_run, mocker):
+    """A 429 on GET /workspaces ends the cycle without an error, like a 429 on the audit log."""
+    health = mocker.patch.object(AsanaEventCollectorStandardConnector.demisto, "updateModuleHealth")
+    requests_mock.get(f"{BASE_URL}/workspaces", status_code=429, headers={"Retry-After": "30"}, json={})
+
+    assert fetch_events(client, [], 1000, {"workspaces": {"1": {"start_at": "2026-12-15T10:00:00.000Z"}}}) == 0
+
+    health.assert_called_once_with({"eventsPulled": 0})
+    mock_set_last_run.assert_not_called()  # The saved state is kept as it is.
+    mock_send.assert_not_called()
+
+
+def test_fetch_events_list_workspaces_other_error_raises(client, requests_mock, mock_send, mock_set_last_run):
+    requests_mock.get(f"{BASE_URL}/workspaces", status_code=500, json={"errors": [{"message": "Server Error"}]})
+    with pytest.raises(DemistoException):
+        fetch_events(client, [], 1000, {})
+
+
+def test_test_module_several_workspaces_one_fails(client, requests_mock):
+    requests_mock.get(audit_url("1"), json=page([make_event("a", "2026-12-15T10:00:01.000Z")], "x"))
+    requests_mock.get(audit_url("2"), status_code=403, json={"errors": [{"message": "Forbidden"}]})
+
+    with pytest.raises(DemistoException, match="workspace 2"):
+        run_test_module(client, ["1", "2"])
+
+
+def test_get_events_command_invalid_start_time(client, requests_mock):
+    with pytest.raises(ValueError, match='Invalid date: "start_time"'):
+        get_events_command(client, ["1"], {"start_time": "not a date"})
+    assert requests_mock.call_count == 0
+
+
+@freeze_time(FROZEN_NOW)
+def test_get_events_command_shares_limit_across_workspaces(client, requests_mock, mock_send):
+    """The limit is the total across workspaces: the next workspace gets only what is left."""
+    requests_mock.get(audit_url("1"), json=page([make_event(f"1-{i}", "2026-12-15T09:30:00.000Z") for i in range(3)]))
+    requests_mock.get(audit_url("2"), json=page([make_event(f"2-{i}", "2026-12-15T09:31:00.000Z") for i in range(2)]))
+    requests_mock.get(audit_url("3"), json=page([]))
+
+    result = get_events_command(client, ["1", "2", "3"], {"limit": "5"})
+
+    assert [event["gid"] for event in result.raw_response] == ["1-0", "1-1", "1-2", "2-0", "2-1"]
+    assert requests_mock.request_history[1].qs["limit"] == ["2"]
+    # The limit is reached after workspace 2, so workspace 3 is not read.
+    assert [request.path.split("/")[4] for request in requests_mock.request_history] == ["1", "2"]
+
+
+# ---------- MAIN ----------
+
+
+@pytest.fixture
+def mock_run_command(mocker):
+    """Patch the command functions and return_results, so run_command is tested for its routing only."""
+    module = AsanaEventCollectorStandardConnector
+    mocker.patch.object(module, "should_use_ucp_auth", return_value=True)
+    mocker.patch.object(module.demisto, "getLastRun", return_value={"workspaces": {}})
+    return {
+        "test_module": mocker.patch.object(module, "test_module", return_value="ok"),
+        "fetch_events": mocker.patch.object(module, "fetch_events", return_value=0),
+        "get_events_command": mocker.patch.object(module, "get_events_command", return_value="result"),
+        "return_results": mocker.patch.object(module, "return_results"),
+    }
+
+
+def test_run_command_requires_the_connector(mocker):
+    mocker.patch.object(AsanaEventCollectorStandardConnector, "should_use_ucp_auth", return_value=False)
+    with pytest.raises(DemistoException, match="runs only through the Asana connector"):
+        AsanaEventCollectorStandardConnector.run_command("test-module", {}, {})
+
+
+def test_run_command_test_module(mock_run_command):
+    AsanaEventCollectorStandardConnector.run_command("test-module", {"workspace_ids": "1,2"}, {})
+
+    client, workspace_gids = mock_run_command["test_module"].call_args.args
+    assert client._base_url == "https://app.asana.com/api/1.0"
+    assert workspace_gids == ["1", "2"]
+    mock_run_command["return_results"].assert_called_once_with("ok")
+
+
+def test_run_command_fetch_events(mock_run_command):
+    params = {"url": "https://asana.example.com/", "workspace_ids": "1", "max_fetch": "5000"}
+
+    AsanaEventCollectorStandardConnector.run_command("fetch-events", params, {})
+
+    client, workspace_gids, max_events_per_fetch, last_run = mock_run_command["fetch_events"].call_args.args
+    assert client._base_url == "https://asana.example.com/api/1.0"
+    assert (workspace_gids, max_events_per_fetch, last_run) == (["1"], 1000, {"workspaces": {}})
+    mock_run_command["return_results"].assert_not_called()
+
+
+def test_run_command_get_events(mock_run_command):
+    args = {"limit": "5"}
+
+    AsanaEventCollectorStandardConnector.run_command("asana-get-events", {}, args)
+
+    assert mock_run_command["get_events_command"].call_args.args[1:] == ([], args)
+    mock_run_command["return_results"].assert_called_once_with("result")
+
+
+def test_run_command_unknown_command(mock_run_command):
+    with pytest.raises(NotImplementedError, match="asana-unknown"):
+        AsanaEventCollectorStandardConnector.run_command("asana-unknown", {}, {})
