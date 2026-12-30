@@ -1,0 +1,117 @@
+{
+  "data": {
+    "alerts": {
+      "totalCount": 1,
+      "edges": [
+        {
+          "node": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "name": "Potential Yurei Ransomware Execution",
+            "description": "Detects potential Yurei ransomware execution by identifying the creation of its characteristic ransom note file '_README_Yurei.txt'. The detection of this specific ransom note filename strongly indicates an active Yurei ransomware infection in progress or recently completed encryption activity.",
+            "severity": "HIGH",
+            "status": "NEW",
+            "result": null,
+            "analystVerdict": "UNDEFINED",
+            "attackSurfaces": [
+              "ENDPOINT"
+            ],
+            "classification": "MANUAL",
+            "confidenceLevel": null,
+            "externalId": "1000000000000000001",
+            "createdAt": "2026-11-30T10:41:29.274Z",
+            "updatedAt": "2026-11-30T10:41:29.274Z",
+            "firstSeenAt": "2026-11-30T10:41:20.448Z",
+            "lastSeenAt": "2026-11-30T10:41:29.267Z",
+            "detectedAt": "2026-11-30T10:41:29.189Z",
+            "noteExists": false,
+            "dataSources": [
+              "SentinelOne"
+            ],
+            "storylineId": "0000000000000001",
+            "ticketId": null,
+            "fileName": "N/A",
+            "fileHash": "N/A",
+            "analytics": {
+              "uid": "1000000000000000002",
+              "name": null,
+              "type": "RULE",
+              "typeValue": "RULE",
+              "category": "Platform Rule"
+            },
+            "assignee": null,
+            "detectionSource": {
+              "product": "STAR",
+              "vendor": "SentinelOne",
+              "engine": null
+            },
+            "asset": {
+              "id": "dummyassetid0000000000000001",
+              "name": "DUMMY-HOST-01",
+              "agentUuid": "00000000000000000000000000000001",
+              "agentVersion": "24.1.1.160",
+              "assetTypeClassifier": "Windows desktop",
+              "category": "Workstation",
+              "subcategory": "Desktop",
+              "type": "UNKNOWN",
+              "connectivityToConsole": "OFFLINE",
+              "osType": "WINDOWS",
+              "osVersion": "Windows 11 Pro 22598",
+              "pendingReboot": false,
+              "lastLoggedInUser": "dummy.user",
+              "policy": null
+            },
+            "detectionTime": {
+              "asset": {
+                "agentVersion": "24.1.1.160",
+                "consoleIpAddress": null,
+                "domain": "WORKGROUP",
+                "ipV4": "192.0.2.10",
+                "ipV6": "2001:db8::10",
+                "lastLoggedInUser": "dummy.user",
+                "osName": "Windows 11 Pro",
+                "osRevision": "22598",
+                "osType": "WINDOWS",
+                "policy": null,
+                "subscriptionTime": null
+              },
+              "attacker": {
+                "host": "DUMMY-HOST-01",
+                "ip": null
+              },
+              "cloud": null,
+              "kubernetes": null,
+              "scope": {
+                "accountId": "100000000000000001",
+                "accountName": "Dummy Account",
+                "groupName": "Dummy Group",
+                "siteName": "Dummy Site"
+              },
+              "targetUser": null
+            },
+            "process": null,
+            "realTime": {
+              "scope": {
+                "account": {
+                  "id": "100000000000000001",
+                  "name": "Dummy Account"
+                },
+                "group": {
+                  "id": "100000000000000003",
+                  "name": "Dummy Group"
+                },
+                "site": {
+                  "id": "100000000000000002",
+                  "name": "Dummy Site"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "ZHVtbXktY3Vyc29y"
+      }
+    }
+  }
+}
