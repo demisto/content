@@ -1,6 +1,5 @@
 from CommonServerPython import *  # noqa
 from CommonServerUserPython import *  # noqa
-from google.oauth2.credentials import Credentials
 import base64
 import io
 import urllib3
@@ -26,7 +25,7 @@ KMS_KEY_TABLE = [
     "labels",
 ]
 
-# The KMS locations the "all locations" listing commands sweep when `all_locations` is set.
+# The KMS locations the "all locations" listing commands sweep when ``all_locations`` is set.
 # Matches the locations documented at
 # https://docs.cloud.google.com/kms/docs/locations.
 KMS_ALL_LOCATIONS = [
@@ -284,10 +283,10 @@ def _delete_all_bucket_objects(storage_client, bucket_name: str) -> int:
     for _ in range(MAX_OBJECT_LIST_PAGES):
         request_params = {"bucket": bucket_name, "versions": True, "pageToken": page_token}
         remove_nulls_from_dictionary(request_params)
-        response = storage_client.objects().list(**request_params).execute()  # pylint: disable=E1101
+        response = storage_client.objects().list(**request_params).execute()
         for obj in response.get("items", []):
             try:
-                storage_client.objects().delete(  # pylint: disable=E1101
+                storage_client.objects().delete(
                     bucket=bucket_name, object=obj["name"], generation=obj.get("generation")
                 ).execute()
                 deleted += 1
@@ -320,7 +319,7 @@ def _delete_all_bucket_objects(storage_client, bucket_name: str) -> int:
 def _is_ubla_enabled(storage_client, bucket_name: str) -> bool:
     """Returns True if Uniform Bucket-Level Access (UBLA) is enabled for the bucket."""
     try:
-        meta = storage_client.buckets().get(bucket=bucket_name, fields="iamConfiguration").execute()  # pylint: disable=E1101
+        meta = storage_client.buckets().get(bucket=bucket_name, fields="iamConfiguration").execute()
         return meta.get("iamConfiguration", {}).get("uniformBucketLevelAccess", {}).get("enabled") is True
     except Exception as e:
         demisto.debug(f"_is_ubla_enabled: failed to fetch bucket metadata for {bucket_name}: {e}")
@@ -384,14 +383,14 @@ def _merge_context_items(
     """
     Merges newly fetched items into the items already stored in the context under the given path.
 
-    Items are identified by `id_key`: an item that already exists in the context is replaced in place,
+    Items are identified by ``id_key``: an item that already exists in the context is replaced in place,
     while a new item is appended to the end of the list. This is useful for paginated commands, where each
     call should extend the previously fetched results instead of overwriting them.
 
     Two layouts are supported:
-        - Flat: `context_path` holds the items themselves (leave `items_key` as None).
-        - Nested: `context_path` holds parent entries, and the items live under the `items_key` key of the
-          parent whose `parent_id_key` equals `parent_id_value` (for example, objects inside a storage bucket).
+        - Flat: ``context_path`` holds the items themselves (leave ``items_key`` as None).
+        - Nested: ``context_path`` holds parent entries, and the items live under the ``items_key`` key of the
+          parent whose ``parent_id_key`` equals ``parent_id_value`` (for example, objects inside a storage bucket).
 
     Args:
         context_path (str): The context path holding the existing data, e.g. "GCP.Storage.Buckets".
@@ -399,7 +398,7 @@ def _merge_context_items(
         id_key (str): The key uniquely identifying an item. Defaults to "name".
         items_key (str | None): The key holding the items inside each parent entry, for a nested layout.
         parent_id_key (str | None): The key uniquely identifying a parent entry, for a nested layout.
-        parent_id_value (Any): The value of `parent_id_key` of the parent entry to merge into.
+        parent_id_value (Any): The value of ``parent_id_key`` of the parent entry to merge into.
 
     Returns:
         list[dict[str, Any]]: The merged list of items.
@@ -461,12 +460,32 @@ def collect_aggregated_items(response: dict[str, Any], items_key: str) -> list[d
 ##########
 
 
-def compute_firewall_patch(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-firewall-patch",
+    permissions=[
+        "compute.firewalls.update",
+        "compute.firewalls.get",
+        "compute.firewalls.list",
+        "compute.networks.updatePolicy",
+        "compute.networks.list",
+    ],
+)
+@GCPIntegration.register(
+    "gcp-compute-firewall-patch-disable-gcp-default-firewall-rule-quick-action",
+    permissions=[
+        "compute.firewalls.update",
+        "compute.firewalls.get",
+        "compute.firewalls.list",
+        "compute.networks.updatePolicy",
+        "compute.networks.list",
+    ],
+)
+def compute_firewall_patch(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Disables a firewall rule in a GCP project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'resource_name'.
 
     Returns:
@@ -505,13 +524,8 @@ def compute_firewall_patch(creds: Credentials, args: dict[str, Any]) -> CommandR
     if disabled := args.get("disabled"):
         config["disabled"] = argToBoolean(disabled)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"Firewall patch config for {resource_name} in project {project_id}: {config}")
-    response = (
-        compute.firewalls()  # pylint: disable=E1101
-        .patch(project=project_id, firewall=resource_name, body=config)
-        .execute()
-    )
+    response = client.firewalls().patch(project=project_id, firewall=resource_name, body=config).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Firewall Rule Update Operation Started Successfully",
@@ -522,12 +536,14 @@ def compute_firewall_patch(creds: Credentials, args: dict[str, Any]) -> CommandR
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def storage_bucket_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-list", permissions=["storage.buckets.list"])
+@GCPIntegration.register("gcp-storage-buckets-list", permissions=["storage.buckets.list"])
+def storage_bucket_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of buckets in the project associated with the client.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including optional project_id, max_results, prefix, page_token.
 
     Returns:
@@ -539,15 +555,13 @@ def storage_bucket_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     page_token = args.get("page_token")
     demisto.debug(f"[GCP: storage_bucket_list] \nMax results: {max_results}, \nPrefix: {prefix}, \nPage token: {page_token}")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # Build request parameters
     request_params = {"project": project_id, "maxResults": max_results, "prefix": prefix, "pageToken": page_token}
 
     remove_nulls_from_dictionary(request_params)
 
     demisto.debug(f"[GCP: storage_bucket_list] Request params: {request_params}")
-    response = storage.buckets().list(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().list(**request_params).execute()
 
     buckets = response.get("items", [])
     demisto.debug(f"[GCP: storage_bucket_list] Buckets returned: {len(buckets)}")
@@ -588,12 +602,13 @@ def storage_bucket_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
         )
 
 
-def storage_bucket_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-get", permissions=["storage.buckets.get"])
+def storage_bucket_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves information about a specific bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name.
 
     Returns:
@@ -601,9 +616,7 @@ def storage_bucket_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     """
     bucket_name = args.get("bucket_name", "")
 
-    storage = GCPServices.STORAGE.build(creds)
-
-    response = storage.buckets().get(bucket=bucket_name).execute()  # pylint: disable=E1101
+    response = client.buckets().get(bucket=bucket_name).execute()
 
     demisto.debug(f"[GCP: storage_bucket_get] \nResponse: \n{response}")
 
@@ -627,12 +640,13 @@ def storage_bucket_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
 
 
-def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-objects-list", permissions=["storage.objects.list"])
+def storage_bucket_objects_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of objects in a bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional filters.
 
     Returns:
@@ -645,8 +659,6 @@ def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> Com
     max_results = arg_to_number(args.get("limit"))
     page_token = args.get("page_token", "")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # Build request parameters
     request_params = {
         "bucket": bucket_name,
@@ -658,7 +670,7 @@ def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> Com
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: storage_bucket_objects_list] Request params: {request_params}")
 
-    response = storage.objects().list(**request_params).execute()  # pylint: disable=E1101
+    response = client.objects().list(**request_params).execute()
     demisto.debug(f" \nResponse: \n{response}")
 
     objects = response.get("items", [])
@@ -701,8 +713,10 @@ def storage_bucket_objects_list(creds: Credentials, args: dict[str, Any]) -> Com
     )
 
 
+@GCPIntegration.register("gcp-storage-bucket-policies-list", permissions=["storage.buckets.getIamPolicy", "storage.buckets.get"])
+@GCPIntegration.register("gcp-storage-bucket-policy-list", permissions=["storage.buckets.getIamPolicy", "storage.buckets.get"])
 def storage_bucket_policy_list(
-    creds: Credentials,
+    client: Resource,
     args: dict[str, Any],
     outputs_prefix: str = "GCP.Storage.BucketPolicies",
     object_name: str = "",
@@ -711,7 +725,7 @@ def storage_bucket_policy_list(
     Retrieves the IAM policy for a bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional requested_policy_version.
 
     Returns:
@@ -719,7 +733,6 @@ def storage_bucket_policy_list(
     """
     bucket_name = args.get("bucket_name", "")
     requested_policy_version = arg_to_number(args.get("requested_policy_version"))
-    storage = GCPServices.STORAGE.build(creds)
 
     # Build request parameters
     request_params = {
@@ -728,7 +741,7 @@ def storage_bucket_policy_list(
     }
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: storage_bucket_policy_list] Request params: {request_params}")
-    response = storage.buckets().getIamPolicy(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().getIamPolicy(**request_params).execute()
 
     policy_summary = {
         "Bucket": bucket_name,
@@ -778,12 +791,13 @@ def storage_bucket_policy_list(
     )
 
 
-def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-policy-set", permissions=["storage.buckets.setIamPolicy"])
+def storage_bucket_policy_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the IAM policy for a bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and policy.
 
     Returns:
@@ -797,14 +811,12 @@ def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> Comma
     except json.JSONDecodeError as e:
         raise DemistoException(f"Invalid JSON format for policy: {str(e)}")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     demisto.debug(f"[GCP: storage_bucket_policy_set] Bucket: {bucket_name}; Policy keys: {list(policy.keys())}")
     add_flag = argToBoolean(args.get("add"))
 
     _validate_bucket_policy_for_set(policy=policy, add_mode=add_flag)
     if add_flag:
-        current = storage.buckets().getIamPolicy(bucket=bucket_name).execute()  # pylint: disable=E1101
+        current = client.buckets().getIamPolicy(bucket=bucket_name).execute()
         current_bindings: list[dict] = current.get("bindings", [])
         provided_bindings: list[dict] = policy.get("bindings", [])
 
@@ -830,9 +842,9 @@ def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> Comma
         # Preserve other top-level fields from current policy if present (e.g., etag/version)
         merged_policy = dict(current)
         merged_policy["bindings"] = merged_bindings
-        response = storage.buckets().setIamPolicy(bucket=bucket_name, body=merged_policy).execute()  # pylint: disable=E1101
+        response = client.buckets().setIamPolicy(bucket=bucket_name, body=merged_policy).execute()
     else:
-        response = storage.buckets().setIamPolicy(bucket=bucket_name, body=policy).execute()  # pylint: disable=E1101
+        response = client.buckets().setIamPolicy(bucket=bucket_name, body=policy).execute()
 
     demisto.debug(f" \nResponse: \n{response}")
 
@@ -854,7 +866,9 @@ def storage_bucket_policy_set(creds: Credentials, args: dict[str, Any]) -> Comma
     )
 
 
-def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-policy-list", permissions=["storage.objects.getIamPolicy"])
+@GCPIntegration.register("gcp-storage-bucket-object-policies-list", permissions=["storage.objects.getIamPolicy"])
+def storage_bucket_object_policy_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists object-level ACLs for a specific object using the GCS ObjectAccessControls API.
 
@@ -862,7 +876,7 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
     disabled and the command returns the bucket-level IAM policy instead for guidance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]):
             - bucket_name (str): Target bucket name.
             - object_name (str): Target object name.
@@ -883,13 +897,11 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
         else "GCP.Storage.BucketObjectPolicies"
     )
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # UBLA short-circuit
-    if _is_ubla_enabled(storage, bucket_name):
+    if _is_ubla_enabled(client, bucket_name):
         demisto.debug(f"Uniform Bucket-Level Access is enabled for {bucket_name} bucket. return the bucket policy")
         return storage_bucket_policy_list(
-            creds=creds,
+            client=client,
             args=args,
             outputs_prefix=output_prefix,
             object_name=object_name,
@@ -901,16 +913,12 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
 
     demisto.debug(f"[GCP: storage_bucket_object_policy_list] Request params: {request_params}")
     try:
-        response = (
-            storage.objectAccessControls()  # pylint: disable=E1101
-            .list(bucket=bucket_name, object=object_name)
-            .execute()
-        )
+        response = client.objectAccessControls().list(bucket=bucket_name, object=object_name).execute()
     except HttpError as e:
         if _is_ubla_error(e):
             demisto.debug(f"Uniform Bucket-Level Access is enabled for {bucket_name} bucket. return the bucket policy")
             return storage_bucket_policy_list(
-                creds=creds,
+                client=client,
                 args=args,
                 outputs_prefix=output_prefix,
                 object_name=object_name,
@@ -930,7 +938,8 @@ def storage_bucket_object_policy_list(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-policy-set", permissions=["storage.objects.setIamPolicy"])
+def storage_bucket_object_policy_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets object-level ACLs using the GCS ObjectAccessControls API.
 
@@ -941,7 +950,7 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
     bucket-level IAM instead.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]):
             - bucket_name (str): Target bucket name.
             - object_name (str): Target object name.
@@ -963,12 +972,10 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
     except json.JSONDecodeError as e:
         raise DemistoException(f"Invalid JSON format for policy: {str(e)}")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # UBLA short-circuit
     ubla_message = f"""Uniform Bucket-Level Access (UBLA) is enabled for the bucket: {bucket_name}.
     Use `gcp-storage-bucket-policy-set` at the bucket level instead."""
-    if _is_ubla_enabled(storage, bucket_name):
+    if _is_ubla_enabled(client, bucket_name):
         return CommandResults(readable_output=ubla_message)
 
     # Interpret policy as one or many ObjectAccessControls entries
@@ -992,7 +999,7 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
         remove_nulls_from_dictionary(update_params)
         try:
             demisto.debug(f"[GCP: storage_bucket_object_policy_set] Updating ACL #{idx + 1} for entity {entity}")
-            resp = storage.objectAccessControls().patch(**update_params).execute()  # pylint: disable=E1101
+            resp = client.objectAccessControls().patch(**update_params).execute()
             results.append(resp)
             continue
         except Exception as e:
@@ -1003,7 +1010,7 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
             try:
                 insert_params = {"bucket": bucket_name, "object": object_name, "body": entry, "generation": generation}
                 remove_nulls_from_dictionary(insert_params)
-                resp = storage.objectAccessControls().insert(**insert_params).execute()  # pylint: disable=E1101
+                resp = client.objectAccessControls().insert(**insert_params).execute()
                 results.append(resp)
             except Exception as ie:
                 if isinstance(ie, HttpError) and _is_ubla_error(ie):
@@ -1026,12 +1033,13 @@ def storage_bucket_object_policy_set(creds: Credentials, args: dict[str, Any]) -
     )
 
 
-def compute_firewall_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-firewall-insert", permissions=["compute.firewalls.create"])
+def compute_firewall_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a new Google Cloud Compute Engine firewall rule.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The ID of the GCP project where the rule will be created.
             - resource_name (str): The name of the firewall rule.
@@ -1052,7 +1060,7 @@ def compute_firewall_insert(creds: Credentials, args: dict[str, Any]) -> Command
 
     Returns:
         CommandResults: Object containing the operation details of the firewall insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     resource_name = args.get("resource_name")
@@ -1087,13 +1095,8 @@ def compute_firewall_insert(creds: Credentials, args: dict[str, Any]) -> Command
     if disabled := args.get("disabled"):
         body["disabled"] = argToBoolean(disabled)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"Firewall insert body for {resource_name} in project {project_id}: {body}")
-    response = (
-        compute.firewalls()  # pylint: disable=E1101
-        .insert(project=project_id, body=body)
-        .execute()
-    )
+    response = client.firewalls().insert(project=project_id, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Firewall Rule Insert Operation Started Successfully",
@@ -1105,12 +1108,14 @@ def compute_firewall_insert(creds: Credentials, args: dict[str, Any]) -> Command
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response, raw_response=response)
 
 
-def compute_firewall_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-firewall-list", permissions=["compute.firewalls.list"])
+@GCPIntegration.register("gcp-compute-firewalls-list", permissions=["compute.firewalls.list"])
+def compute_firewall_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all firewall rules in the specified GCP project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1–500). Defaults to API default.
@@ -1119,7 +1124,7 @@ def compute_firewall_list(creds: Credentials, args: dict[str, Any]) -> CommandRe
 
     Returns:
         CommandResults: Object containing the list of firewall rules in the project,
-        with `GCP.Compute.Firewall` and `GCP.Compute.FirewallNextToken` context outputs.
+        with ``GCP.Compute.Firewall`` and ``GCP.Compute.FirewallNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit"))
@@ -1136,8 +1141,7 @@ def compute_firewall_list(creds: Credentials, args: dict[str, Any]) -> CommandRe
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.firewalls().list(**params).execute()  # pylint: disable=E1101
+    response = client.firewalls().list(**params).execute()
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
     headers = ["name", "id", "direction", "priority", "sourceRanges", "targetTags", "creationTimestamp", "network", "disabled"]
@@ -1168,25 +1172,25 @@ def compute_firewall_list(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def compute_firewall_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-firewall-get", permissions=["compute.firewalls.get"])
+def compute_firewall_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves details of a specific Google Cloud firewall rule.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the firewall rule to retrieve.
 
     Returns:
-        CommandResults: Object containing the firewall rule details under `GCP.Compute.Firewall`.
+        CommandResults: Object containing the firewall rule details under ``GCP.Compute.Firewall``.
         If the firewall rule is not found, returns a human-readable message.
     """
     project_id = args.get("project_id")
     resource_name = args.get("resource_name")
-    compute = GCPServices.COMPUTE.build(creds)
     try:
-        response = compute.firewalls().get(project=project_id, firewall=resource_name).execute()  # pylint: disable=E1101
+        response = client.firewalls().get(project=project_id, firewall=resource_name).execute()
     except HttpError as e:
         reason = e._get_reason()
         if e.resp.status == 404 and ("The resource" and "was not found" in reason):
@@ -1208,24 +1212,24 @@ def compute_firewall_get(creds: Credentials, args: dict[str, Any]) -> CommandRes
     )
 
 
-def compute_firewall_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-firewall-delete", permissions=["compute.firewalls.delete"])
+def compute_firewall_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes a specific Google Cloud firewall rule.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the firewall rule to delete.
 
     Returns:
-        CommandResults: Object containing the delete operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the delete operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.firewalls().delete(project=project_id, firewall=resource_name).execute()  # pylint: disable=E1101
+    response = client.firewalls().delete(project=project_id, firewall=resource_name).execute()
     demisto.debug(
         f"Firewall delete operation for {resource_name} in project {project_id}: "
         f"{response.get('name')=}, {response.get('status')=}"
@@ -1247,12 +1251,13 @@ def compute_firewall_delete(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_snapshots_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshots-list", permissions=["compute.snapshots.list"])
+def compute_snapshots_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all Compute Engine snapshots in a specified GCP project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1–500).
@@ -1260,8 +1265,8 @@ def compute_snapshots_list(creds: Credentials, args: dict[str, Any]) -> CommandR
             - filter (str, optional): Expression for filtering listed snapshots.
 
     Returns:
-        CommandResults: Object containing a list of snapshot details under `GCP.Compute.Snapshot`
-        and pagination token under `GCP.Compute.SnapshotNextToken`.
+        CommandResults: Object containing a list of snapshot details under ``GCP.Compute.Snapshot``
+        and pagination token under ``GCP.Compute.SnapshotNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit"))
@@ -1277,8 +1282,7 @@ def compute_snapshots_list(creds: Credentials, args: dict[str, Any]) -> CommandR
     if flt:
         params["filter"] = flt
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.snapshots().list(**params).execute()  # pylint: disable=E1101
+    response = client.snapshots().list(**params).execute()
     demisto.debug(f"GCP Compute Snapshots \nresponse: \n{response}")
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1304,25 +1308,25 @@ def compute_snapshots_list(creds: Credentials, args: dict[str, Any]) -> CommandR
     return CommandResults(readable_output=hr, outputs=outputs, raw_response=response)
 
 
-def compute_snapshot_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshot-get", permissions=["compute.snapshots.get"])
+def compute_snapshot_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a specific Compute Engine snapshot by name.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the snapshot to retrieve.
 
     Returns:
-        CommandResults: Object containing the snapshot details under `GCP.Compute.Snapshot`.
+        CommandResults: Object containing the snapshot details under ``GCP.Compute.Snapshot``.
         If not found, returns a readable message instead of raising an exception.
     """
     project_id = args.get("project_id")
     resource_name = args.get("resource_name")
-    compute = GCPServices.COMPUTE.build(creds)
     try:
-        response = compute.snapshots().get(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
+        response = client.snapshots().get(project=project_id, snapshot=resource_name).execute()
     except HttpError as e:
         reason = e._get_reason()
         if e.resp.status == 404 and ("The resource" and "was not found" in reason):
@@ -1345,24 +1349,24 @@ def compute_snapshot_get(creds: Credentials, args: dict[str, Any]) -> CommandRes
     )
 
 
-def compute_snapshot_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshot-delete", permissions=["compute.snapshots.delete"])
+def compute_snapshot_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes a specific Compute Engine snapshot.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the snapshot to delete.
 
     Returns:
-        CommandResults: Object containing the delete operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the delete operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.snapshots().delete(project=project_id, snapshot=resource_name).execute()  # pylint: disable=E1101
+    response = client.snapshots().delete(project=project_id, snapshot=resource_name).execute()
     demisto.debug(
         f"Snapshot delete operation for {resource_name} in project {project_id}: "
         f"{response.get('name')=}, {response.get('status')=}"
@@ -1384,12 +1388,13 @@ def compute_snapshot_delete(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-snapshot-labels-set", permissions=["compute.snapshots.setLabels", "compute.snapshots.get"])
+def compute_snapshot_labels_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the labels on a Compute Engine snapshot.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - resource_name (str): The name of the snapshot.
@@ -1400,7 +1405,7 @@ def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> Com
             - add_labels (bool, optional): Whether to add the labels to the existing ones or override them.
 
     Returns:
-        CommandResults: Object containing the setLabels operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the setLabels operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     resource_name = args["resource_name"]
@@ -1413,7 +1418,7 @@ def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> Com
 
     current_labels = {}
     if add_labels:
-        snapshot_result = compute_snapshot_get(creds, args)
+        snapshot_result = compute_snapshot_get(client, args)
         snapshot_info = snapshot_result.outputs
         if not isinstance(snapshot_info, dict):
             # The snapshot was not found, so its "not found" readable output is returned as is.
@@ -1426,12 +1431,7 @@ def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> Com
 
     body = {"labels": current_labels | labels, "labelFingerprint": label_fingerprint}
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.snapshots()  # pylint: disable=E1101
-        .setLabels(project=project_id, resource=resource_name, body=body)
-        .execute()
-    )
+    response = client.snapshots().setLabels(project=project_id, resource=resource_name, body=body).execute()
     demisto.debug(
         f"Snapshot setLabels operation for {resource_name} in project {project_id}: "
         f"{response.get('name')=}, {response.get('status')=}"
@@ -1453,19 +1453,20 @@ def compute_snapshot_labels_set(creds: Credentials, args: dict[str, Any]) -> Com
     )
 
 
-def compute_disks_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disks-list", permissions=["compute.disks.list"])
+def compute_disks_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a list of persistent disks contained within the specified zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'limit', 'filter',
             'order_by' and 'next_token'.
 
     Returns:
-        CommandResults: Object containing the list of disks under `GCP.Compute.Disks`,
-        the pagination token under `GCP.Compute.DisksNextToken` and, when the API returns
-        one, the informational warning under `GCP.Compute.DisksWarning`.
+        CommandResults: Object containing the list of disks under ``GCP.Compute.Disks``,
+        the pagination token under ``GCP.Compute.DisksNextToken`` and, when the API returns
+        one, the informational warning under ``GCP.Compute.DisksWarning``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1483,9 +1484,8 @@ def compute_disks_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing disks with params: {params}")
-    response = compute.disks().list(**params).execute()  # pylint: disable=E1101
+    response = client.disks().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1518,19 +1518,20 @@ def compute_disks_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
 
 
-def compute_disks_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disks-aggregated-list", permissions=["compute.disks.list"])
+def compute_disks_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of persistent disks across all zones in the specified project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'limit', 'filter', 'order_by'
             and 'next_token'.
 
     Returns:
-        CommandResults: Object containing the aggregated list of disks under `GCP.Compute.Disks`,
-        the pagination token under `GCP.Compute.AggregatedDisksNextToken` and, when the API returns
-        one, the informational warning under `GCP.Compute.AggregatedDisksWarning`.
+        CommandResults: Object containing the aggregated list of disks under ``GCP.Compute.Disks``,
+        the pagination token under ``GCP.Compute.AggregatedDisksNextToken`` and, when the API returns
+        one, the informational warning under ``GCP.Compute.AggregatedDisksWarning``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -1546,9 +1547,8 @@ def compute_disks_aggregated_list(creds: Credentials, args: dict[str, Any]) -> C
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing aggregated disks with params: {params}")
-    response = compute.disks().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.disks().aggregatedList(**params).execute()
 
     items = collect_aggregated_items(response, "disks")
 
@@ -1582,24 +1582,24 @@ def compute_disks_aggregated_list(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_disk_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-get", permissions=["compute.disks.get"])
+def compute_disk_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a specified persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
-        CommandResults: Object containing the disk details under `GCP.Compute.Disks`.
+        CommandResults: Object containing the disk details under ``GCP.Compute.Disks``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Getting disk {resource_name} in project {project_id}, zone {zone}")
-    response = compute.disks().get(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
+    response = client.disks().get(project=project_id, zone=zone, disk=resource_name).execute()
     demisto.debug(f"[GCP] Disk get {resource_name}: {response.get('id')=}, {response.get('status')=}")
 
     readable_output = tableToMarkdown(
@@ -1618,18 +1618,19 @@ def compute_disk_get(creds: Credentials, args: dict[str, Any]) -> CommandResults
     )
 
 
-def compute_disk_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-insert", permissions=["compute.disks.create"])
+def compute_disk_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a persistent disk in the specified project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name',
             'disk_type', 'size_gb' and the optional source, encryption key and label arguments.
 
     Returns:
         CommandResults: Object containing the operation details of the disk insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1665,9 +1666,8 @@ def compute_disk_insert(creds: Credentials, args: dict[str, Any]) -> CommandResu
     }
     body = remove_empty_elements(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk insert {resource_name} in project {project_id}, body keys: {list(body.keys())}")
-    response = compute.disks().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
+    response = client.disks().insert(project=project_id, zone=zone, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Insert Operation Started Successfully",
@@ -1685,24 +1685,24 @@ def compute_disk_insert(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def compute_disk_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-delete", permissions=["compute.disks.delete"])
+def compute_disk_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
         CommandResults: Object containing the operation details of the disk delete request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.disks().delete(project=project_id, zone=zone, disk=resource_name).execute()  # pylint: disable=E1101
+    response = client.disks().delete(project=project_id, zone=zone, disk=resource_name).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Delete Operation Started Successfully",
@@ -1720,17 +1720,18 @@ def compute_disk_delete(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def compute_disk_resize(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-resize", permissions=["compute.disks.resize"])
+def compute_disk_resize(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Resizes the specified persistent disk. The disk size can only be increased.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name' and 'size_gb'.
 
     Returns:
         CommandResults: Object containing the operation details of the disk resize request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1738,13 +1739,8 @@ def compute_disk_resize(creds: Credentials, args: dict[str, Any]) -> CommandResu
 
     body = {"sizeGb": arg_to_number(args.get("size_gb"))}
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk resize {resource_name} in project {project_id}: {body.get('sizeGb')=}")
-    response = (
-        compute.disks()  # pylint: disable=E1101
-        .resize(project=project_id, zone=zone, disk=resource_name, body=body)
-        .execute()
-    )
+    response = client.disks().resize(project=project_id, zone=zone, disk=resource_name, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Resize Operation Started Successfully",
@@ -1762,18 +1758,19 @@ def compute_disk_resize(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def compute_disk_labels_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-labels-set", permissions=["compute.disks.setLabels"])
+def compute_disk_labels_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the labels on a persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name', 'labels'
             and the optional 'label_fingerprint'.
 
     Returns:
         CommandResults: Object containing the operation details of the set labels request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1785,13 +1782,8 @@ def compute_disk_labels_set(creds: Credentials, args: dict[str, Any]) -> Command
     }
     remove_nulls_from_dictionary(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk set labels {resource_name} in project {project_id}, body keys: {list(body.keys())}")
-    response = (
-        compute.disks()  # pylint: disable=E1101
-        .setLabels(project=project_id, zone=zone, resource=resource_name, body=body)
-        .execute()
-    )
+    response = client.disks().setLabels(project=project_id, zone=zone, resource=resource_name, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Set Labels Operation Started Successfully",
@@ -1809,18 +1801,21 @@ def compute_disk_labels_set(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_disk_snapshot_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-disk-snapshot-create", permissions=["compute.disks.createSnapshot", "compute.snapshots.create"]
+)
+def compute_disk_snapshot_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a snapshot of a specified persistent disk.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'resource_name',
             'snapshot_name' and the optional description, encryption key and label arguments.
 
     Returns:
         CommandResults: Object containing the operation details of the create snapshot request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1843,13 +1838,8 @@ def compute_disk_snapshot_create(creds: Credentials, args: dict[str, Any]) -> Co
     }
     body = remove_empty_elements(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Disk create snapshot {resource_name} in project {project_id}, body keys: {list(body.keys())}")
-    response = (
-        compute.disks()  # pylint: disable=E1101
-        .createSnapshot(project=project_id, zone=zone, disk=resource_name, body=body)
-        .execute()
-    )
+    response = client.disks().createSnapshot(project=project_id, zone=zone, disk=resource_name, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Compute Disk {resource_name} Create Snapshot Operation Started Successfully",
@@ -1867,19 +1857,20 @@ def compute_disk_snapshot_create(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def compute_disk_types_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-types-list", permissions=["compute.diskTypes.list"])
+def compute_disk_types_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a list of disk types available in the specified zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone', 'limit', 'filter',
             'order_by' and 'next_token'.
 
     Returns:
-        CommandResults: Object containing the list of disk types under `GCP.Compute.DiskTypes`,
-        the pagination token under `GCP.Compute.DiskTypesNextToken` and, when the API returns
-        one, the informational warning under `GCP.Compute.DiskTypesWarning`.
+        CommandResults: Object containing the list of disk types under ``GCP.Compute.DiskTypes``,
+        the pagination token under ``GCP.Compute.DiskTypesNextToken`` and, when the API returns
+        one, the informational warning under ``GCP.Compute.DiskTypesWarning``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -1897,9 +1888,8 @@ def compute_disk_types_list(creds: Credentials, args: dict[str, Any]) -> Command
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing disk types with params: {params}")
-    response = compute.diskTypes().list(**params).execute()  # pylint: disable=E1101
+    response = client.diskTypes().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -1932,19 +1922,20 @@ def compute_disk_types_list(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_disk_types_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-types-aggregated-list", permissions=["compute.diskTypes.list"])
+def compute_disk_types_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of disk types across all zones in the specified project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'limit', 'filter', 'order_by'
             and 'next_token'.
 
     Returns:
         CommandResults: Object containing the aggregated list of disk types under
-        `GCP.Compute.DiskTypes`, the pagination token under `GCP.Compute.AggregatedDiskTypesNextToken`
-        and, when the API returns one, the informational warning under `GCP.Compute.AggregatedDiskTypesWarning`.
+        ``GCP.Compute.DiskTypes``, the pagination token under ``GCP.Compute.AggregatedDiskTypesNextToken``
+        and, when the API returns one, the informational warning under ``GCP.Compute.AggregatedDiskTypesWarning``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -1960,9 +1951,8 @@ def compute_disk_types_aggregated_list(creds: Credentials, args: dict[str, Any])
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Listing aggregated disk types with params: {params}")
-    response = compute.diskTypes().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.diskTypes().aggregatedList(**params).execute()
 
     items = collect_aggregated_items(response, "diskTypes")
 
@@ -1996,28 +1986,24 @@ def compute_disk_types_aggregated_list(creds: Credentials, args: dict[str, Any])
     )
 
 
-def compute_disk_type_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-disk-type-get", permissions=["compute.diskTypes.get"])
+def compute_disk_type_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified disk type.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'zone' and 'resource_name'.
 
     Returns:
-        CommandResults: Object containing the disk type details under `GCP.Compute.DiskTypes`.
+        CommandResults: Object containing the disk type details under ``GCP.Compute.DiskTypes``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Getting disk type {resource_name} in project {project_id}, zone {zone}")
-    response = (
-        compute.diskTypes()  # pylint: disable=E1101
-        .get(project=project_id, zone=zone, diskType=resource_name)
-        .execute()
-    )
+    response = client.diskTypes().get(project=project_id, zone=zone, diskType=resource_name).execute()
     demisto.debug(f"[GCP] Disk type get {resource_name}: {response.get('id')=}, {response.get('validDiskSize')=}")
 
     readable_output = tableToMarkdown(
@@ -2077,12 +2063,13 @@ def _match_instance_by_ip(instance: dict[str, Any], ip_address: str, match_exter
     return (ip_address in internal_ips, "internal" if ip_address in internal_ips else "none")
 
 
-def compute_instances_aggregated_list_by_ip(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instances-aggregated-list-by-ip", permissions=["cloudasset.assets.searchAllResources"])
+def compute_instances_aggregated_list_by_ip(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists Compute Engine instances aggregated across all zones and filters them by IP address.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - ip_address (str): The IP address to match.
@@ -2091,7 +2078,7 @@ def compute_instances_aggregated_list_by_ip(creds: Credentials, args: dict[str, 
             - page_token (str, optional): Token for pagination.
 
     Returns:
-        CommandResults: Object containing matched instances under `GCP.Compute.Instance`,
+        CommandResults: Object containing matched instances under ``GCP.Compute.Instance``,
         including match type and matched IP, along with readable summary table.
     """
     project_id = args.get("project_id")
@@ -2107,8 +2094,7 @@ def compute_instances_aggregated_list_by_ip(creds: Credentials, args: dict[str, 
     if page_token:
         params["pageToken"] = page_token
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.instances().aggregatedList(**params).execute()
     demisto.debug(f"Instances aggregated list response for {project_id}: \n{response}")
 
     matched: list[dict[str, Any]] = []
@@ -2151,12 +2137,13 @@ def compute_instances_aggregated_list_by_ip(creds: Credentials, args: dict[str, 
     )
 
 
-def compute_network_tag_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-network-tag-set", permissions=["compute.instances.setTags"])
+def compute_network_tag_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Adds or updates network tags for a Compute Engine VM instance.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - zone (str): The zone of the instance (e.g., "us-central1-a").
@@ -2167,7 +2154,7 @@ def compute_network_tag_set(creds: Credentials, args: dict[str, Any]) -> Command
               required for updates.
 
     Returns:
-        CommandResults: Object containing operation details under `GCP.Compute.Operations`,
+        CommandResults: Object containing operation details under ``GCP.Compute.Operations``,
         and a readable message confirming tag update.
     """
     project_id = args.get("project_id")
@@ -2176,11 +2163,10 @@ def compute_network_tag_set(creds: Credentials, args: dict[str, Any]) -> Command
     tags = argToList(args.get("tag"))
     add_tag = argToBoolean(args.get("add_tag", "true"))
 
-    compute = GCPServices.COMPUTE.build(creds)
     fingerprint = args.get("tags_fingerprint", "")
 
     if add_tag:
-        instance = compute.instances().get(project=project_id, zone=zone, instance=resource_name).execute()  # pylint: disable=E1101
+        instance = client.instances().get(project=project_id, zone=zone, instance=resource_name).execute()
         demisto.debug(f"Instance get response for {project_id}: \n{instance}")
         tags_obj = instance.get("tags", {})
         items = tags_obj.get("items", []) or []
@@ -2189,11 +2175,7 @@ def compute_network_tag_set(creds: Credentials, args: dict[str, Any]) -> Command
 
     body = {"items": tags, "fingerprint": fingerprint}
 
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .setTags(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setTags(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     demisto.debug(f"Add network tag response for {project_id}: \n{response}")
     new_tag = args.get("tag")
@@ -2208,12 +2190,26 @@ def compute_network_tag_set(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def storage_bucket_policy_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS = ["storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"]
+
+
+@GCPIntegration.register("gcp-storage-bucket-policy-delete", permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS)
+@GCPIntegration.register(
+    "gcp-storage-bucket-policy-delete-remove-allusers-access-quick-action", permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS
+)
+@GCPIntegration.register(
+    "gcp-storage-bucket-policy-delete-remove-AllAuthenticatedUser-access-quick-action",
+    permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS,
+)
+@GCPIntegration.register(
+    "gcp-storage-bucket-policy-delete-make-gcp-bucket-private-quick-action", permissions=STORAGE_BUCKET_POLICY_DELETE_PERMISSIONS
+)
+def storage_bucket_policy_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes public IAM policy bindings from a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name' (bucket name) and optional 'entity'.
 
     Returns:
@@ -2222,8 +2218,7 @@ def storage_bucket_policy_delete(creds: Credentials, args: dict[str, Any]) -> Co
     bucket = args.get("resource_name")
     entities_to_remove = set(argToList(args.get("entity", "allUsers")))
 
-    storage = GCPServices.STORAGE.build(creds)
-    policy = storage.buckets().getIamPolicy(bucket=bucket).execute()  # pylint: disable=E1101
+    policy = client.buckets().getIamPolicy(bucket=bucket).execute()
 
     modified = False
     updated_bindings = []
@@ -2241,7 +2236,7 @@ def storage_bucket_policy_delete(creds: Credentials, args: dict[str, Any]) -> Co
 
     if modified:
         policy["bindings"] = updated_bindings
-        storage.buckets().setIamPolicy(bucket=bucket, body=policy).execute()  # pylint: disable=E1101
+        client.buckets().setIamPolicy(bucket=bucket, body=policy).execute()
         hr = (
             f"Access permissions for {', '.join(f'`{e}`' for e in entities_to_remove)} were successfully "
             f"revoked from bucket **{bucket}**"
@@ -2251,12 +2246,39 @@ def storage_bucket_policy_delete(creds: Credentials, args: dict[str, Any]) -> Co
     return CommandResults(readable_output=hr)
 
 
-def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-subnet-update",
+    permissions=[
+        "compute.subnetworks.setPrivateIpGoogleAccess",
+        "compute.subnetworks.update",
+        "compute.subnetworks.get",
+        "compute.subnetworks.list",
+    ],
+)
+@GCPIntegration.register(
+    "gcp-compute-enable-private-ip-access-on-subnet-quick-action",
+    permissions=[
+        "compute.subnetworks.setPrivateIpGoogleAccess",
+        "compute.subnetworks.update",
+        "compute.subnetworks.get",
+        "compute.subnetworks.list",
+    ],
+)
+@GCPIntegration.register(
+    "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action",
+    permissions=[
+        "compute.subnetworks.setPrivateIpGoogleAccess",
+        "compute.subnetworks.update",
+        "compute.subnetworks.get",
+        "compute.subnetworks.list",
+    ],
+)
+def compute_subnet_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates subnet properties such as flow logs and private Google access.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'resource_name',
         and optional flow log and private access flags.
 
@@ -2267,24 +2289,17 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
     region = args.get("region")
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
     hr, response_patch, response_set = "", {}, {}
     patch_body = {}
     if enable_flow_logs := args.get("enable_flow_logs"):
         patch_body["enableFlowLogs"] = argToBoolean(enable_flow_logs)
-        subnetwork = (
-            compute.subnetworks()  # pylint: disable=E1101
-            .get(project=project_id, region=region, subnetwork=resource_name)
-            .execute()
-        )
+        subnetwork = client.subnetworks().get(project=project_id, region=region, subnetwork=resource_name).execute()
         fingerprint = subnetwork.get("fingerprint")
         if not fingerprint:
             raise DemistoException("Fingerprint for the subnetwork is missing.")
         patch_body["fingerprint"] = fingerprint
         response_patch = (
-            compute.subnetworks()  # pylint: disable=E1101
-            .patch(project=project_id, region=region, subnetwork=resource_name, body=patch_body)
-            .execute()
+            client.subnetworks().patch(project=project_id, region=region, subnetwork=resource_name, body=patch_body).execute()
         )
 
         hr += tableToMarkdown(
@@ -2295,7 +2310,7 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
         )
     if enable_private_access := args.get("enable_private_ip_google_access"):
         response_set = (
-            compute.subnetworks()  # pylint: disable=E1101
+            client.subnetworks()
             .setPrivateIpGoogleAccess(
                 project=project_id,
                 region=region,
@@ -2317,12 +2332,21 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=[response_patch, response_set])
 
 
-# def compute_instance_metadata_add(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+# @GCPIntegration.register(
+#     "gcp-compute-instance-metadata-add",
+#     permissions=[
+#         "compute.instances.setMetadata",
+#         "compute.instances.get",
+#         "compute.instances.list",
+#         "iam.serviceAccounts.actAs",
+#     ],
+# )
+# def compute_instance_metadata_add(client: Resource, args: dict[str, Any]) -> CommandResults:
 #     """
 #     Adds metadata key-value pairs to a GCE instance.
 #
 #     Args:
-#         creds (Credentials): GCP credentials.
+#         client (Resource): Google API client, built by ``GCPIntegration.get_client``.
 #         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name', and 'metadata' in key=value format.
 #
 #     Returns:
@@ -2332,9 +2356,8 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
 #     zone = extract_zone_name(args.get("zone"))
 #     resource_name = args.get("resource_name")
 #     metadata_str: str = args.get("metadata", "")
-#     compute = GCPServices.COMPUTE.build(creds)
 #
-#     instance = compute.instances().get(project=project_id, zone=zone, instance=resource_name).execute()  # pylint: disable=E1101
+#     instance = compute.instances().get(project=project_id, zone=zone, instance=resource_name).execute()
 #     fingerprint = instance.get("metadata", {}).get("fingerprint")
 #     existing_items = instance.get("metadata", {}).get("items", [])
 #     existing_metadata = {item["key"]: item["value"] for item in existing_items}
@@ -2345,7 +2368,7 @@ def compute_subnet_update(creds: Credentials, args: dict[str, Any]) -> CommandRe
 #
 #     body = {"fingerprint": fingerprint, "items": [{"key": k, "value": v} for k, v in existing_metadata.items()]}
 #     response = (
-#         compute.instances()  # pylint: disable=E1101
+#         compute.instances()
 #         .setMetadata(
 #             project=project_id,
 #             zone=zone,
@@ -2392,7 +2415,23 @@ def _container_operation_result(response: dict[str, Any], title: str, outputs_pr
     )
 
 
-def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-container-cluster-security-update",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+@GCPIntegration.register(
+    "gcp-gke-cluster-security-update",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+@GCPIntegration.register(
+    "gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+@GCPIntegration.register(
+    "gcp-container-cluster-security-update-enable-master-authorized-networks-on-gke-quick-action",
+    permissions=["container.clusters.update", "container.clusters.get", "container.clusters.list"],
+)
+def container_cluster_security_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates security-related configurations for a GKE cluster.
 
@@ -2400,7 +2439,7 @@ def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) 
     security flags.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'resource_name' and optional security flags.
             - enable_intra_node_visibility: Whether to enable intra-node visibility.
             - enable_master_authorized_networks: Whether to enable master authorized networks (required if cidrs provided).
@@ -2443,8 +2482,7 @@ def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) 
             "To apply CIDRs, you must enable Master Authorized Networks."
         )
 
-    container = GCPServices.CONTAINER.build(creds)
-    clusters = container.projects().locations().clusters()  # pylint: disable=E1101
+    clusters = client.projects().locations().clusters()
 
     enable_stackdriver = arg_to_bool_or_none(args.get("enable_stackdriver_kubernetes"))
     update_fields: dict[str, Any] = {
@@ -2490,14 +2528,15 @@ def container_cluster_security_update(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gke_cluster_legacy_abac_auth_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-cluster-legacy-abac-auth-set", permissions=["container.clusters.update"])
+def gke_cluster_legacy_abac_auth_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Enables or disables legacy ABAC authorization for a GKE cluster.
 
     Uses the dedicated clusters.setLegacyAbac endpoint (not part of clusters.update).
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'resource_name' and 'enabled'.
 
     Returns:
@@ -2508,9 +2547,8 @@ def gke_cluster_legacy_abac_auth_set(creds: Credentials, args: dict[str, Any]) -
     resource_name = args.get("resource_name")
     cluster_path = f"projects/{project_id}/locations/{region}/clusters/{resource_name}"
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .setLegacyAbac(name=cluster_path, body={"enabled": argToBoolean(args.get("enabled"))})
@@ -2523,12 +2561,13 @@ def gke_cluster_legacy_abac_auth_set(creds: Credentials, args: dict[str, Any]) -
     )
 
 
-def gke_clusters_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-clusters-list", permissions=["container.clusters.list"])
+def gke_clusters_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all GKE clusters owned by a project in a specified location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'region' (location, e.g. "us-central1-c" or "-" for all).
 
     Returns:
@@ -2537,14 +2576,7 @@ def gke_clusters_list(creds: Credentials, args: dict[str, Any]) -> CommandResult
     project_id = args.get("project_id")
     region = args.get("region")
 
-    container = GCPServices.CONTAINER.build(creds)
-    response = (
-        container.projects()  # pylint: disable=E1101
-        .locations()
-        .clusters()
-        .list(parent=f"projects/{project_id}/locations/{region}")
-        .execute()
-    )
+    response = client.projects().locations().clusters().list(parent=f"projects/{project_id}/locations/{region}").execute()
 
     clusters = response.get("clusters", [])
     if not clusters:
@@ -2566,12 +2598,13 @@ def gke_clusters_list(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def gke_cluster_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-cluster-get", permissions=["container.clusters.get"])
+def gke_cluster_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Gets the details of a specific GKE cluster.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'resource_name' (cluster name).
 
     Returns:
@@ -2581,9 +2614,8 @@ def gke_cluster_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     region = args.get("region")
     resource_name = args.get("resource_name")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .get(name=f"projects/{project_id}/locations/{region}/clusters/{resource_name}")
@@ -2606,12 +2638,13 @@ def gke_cluster_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def gke_node_pools_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-node-pools-list", permissions=["container.clusters.get"])
+def gke_node_pools_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the node pools for a GKE cluster.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'cluster' (cluster name).
 
     Returns:
@@ -2621,9 +2654,8 @@ def gke_node_pools_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     region = args.get("region")
     cluster = args.get("cluster")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .nodePools()
@@ -2651,12 +2683,13 @@ def gke_node_pools_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def gke_node_pool_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-node-pool-get", permissions=["container.clusters.get"])
+def gke_node_pool_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Gets the details of a specific node pool in a GKE cluster.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'cluster' and 'node_pool'.
 
     Returns:
@@ -2667,9 +2700,8 @@ def gke_node_pool_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     cluster = args.get("cluster")
     node_pool = args.get("node_pool")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .nodePools()
@@ -2693,12 +2725,13 @@ def gke_node_pool_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def gke_node_pool_management_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-node-pool-management-set", permissions=["container.clusters.update"])
+def gke_node_pool_management_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Enables or disables the auto-repair and/or auto-upgrade management features of a node pool.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region', 'cluster', 'node_pool' and at least one of
             'auto_repair' or 'auto_upgrade'.
 
@@ -2719,9 +2752,8 @@ def gke_node_pool_management_set(creds: Credentials, args: dict[str, Any]) -> Co
     if not management:
         raise DemistoException("You must provide at least one of 'auto_repair' or 'auto_upgrade'.")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .clusters()
         .nodePools()
@@ -2738,12 +2770,13 @@ def gke_node_pool_management_set(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def gke_operations_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-operations-list", permissions=["container.operations.list"])
+def gke_operations_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all GKE operations in a project for a specified location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'region' (location, e.g. "us-central1-c" or "-" for all).
 
     Returns:
@@ -2752,14 +2785,7 @@ def gke_operations_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     project_id = args.get("project_id")
     region = args.get("region")
 
-    container = GCPServices.CONTAINER.build(creds)
-    response = (
-        container.projects()  # pylint: disable=E1101
-        .locations()
-        .operations()
-        .list(parent=f"projects/{project_id}/locations/{region}")
-        .execute()
-    )
+    response = client.projects().locations().operations().list(parent=f"projects/{project_id}/locations/{region}").execute()
 
     operations = response.get("operations", [])
     if not operations:
@@ -2781,12 +2807,13 @@ def gke_operations_list(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def gke_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-operation-get", permissions=["container.operations.get"])
+def gke_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Gets the details of a specific GKE operation.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'operation' (operation name).
 
     Returns:
@@ -2796,9 +2823,8 @@ def gke_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     region = args.get("region")
     operation = args.get("operation")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .operations()
         .get(name=f"projects/{project_id}/locations/{region}/operations/{operation}")
@@ -2821,12 +2847,13 @@ def gke_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def gke_operation_cancel(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-gke-operation-cancel", permissions=["container.operations.update"])
+def gke_operation_cancel(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Cancels a specific GKE operation.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Kubernetes Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'region' and 'operation' (operation name).
 
     Returns:
@@ -2836,9 +2863,8 @@ def gke_operation_cancel(creds: Credentials, args: dict[str, Any]) -> CommandRes
     region = args.get("region")
     operation = args.get("operation")
 
-    container = GCPServices.CONTAINER.build(creds)
     response = (
-        container.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .operations()
         .cancel(name=f"projects/{project_id}/locations/{region}/operations/{operation}")
@@ -2851,12 +2877,19 @@ def gke_operation_cancel(creds: Credentials, args: dict[str, Any]) -> CommandRes
     )
 
 
-def storage_bucket_metadata_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-metadata-update", permissions=["storage.buckets.update"])
+@GCPIntegration.register(
+    "gcp-storage-bucket-metadata-update-enable-GCP-bucket-versioning-quick-action", permissions=["storage.buckets.update"]
+)
+@GCPIntegration.register(
+    "gcp-storage-bucket-metadata-update-set-GCP-bucket-access-to-uniform-quick-action", permissions=["storage.buckets.update"]
+)
+def storage_bucket_metadata_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates metadata configuration for a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name' (bucket name) and optional versioning/uniform access flags.
 
     Returns:
@@ -2864,15 +2897,13 @@ def storage_bucket_metadata_update(creds: Credentials, args: dict[str, Any]) -> 
     """
     bucket = args.get("resource_name")
 
-    storage = GCPServices.STORAGE.build(creds)
-
     body: dict[str, Any] = {}
     if enable_versioning := args.get("enable_versioning"):
         body["versioning"] = {"enabled": argToBoolean(enable_versioning)}
     if enable_uniform_access := args.get("enable_uniform_access"):
         body.setdefault("iamConfiguration", {})["uniformBucketLevelAccess"] = {"enabled": argToBoolean(enable_uniform_access)}
 
-    response = storage.buckets().patch(bucket=bucket, body=body).execute()  # pylint: disable=E1101
+    response = client.buckets().patch(bucket=bucket, body=body).execute()
     data_res = {
         "name": response.get("name"),
         "id": response.get("id"),
@@ -2888,12 +2919,13 @@ def storage_bucket_metadata_update(creds: Credentials, args: dict[str, Any]) -> 
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Storage.Buckets", outputs=response, outputs_key_field="name")
 
 
-def storage_bucket_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-create", permissions=["storage.buckets.create"])
+def storage_bucket_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a new Google Cloud Storage (GCS) bucket in the given project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and project_id,
             optional location, bucket_acl (predefined), default_object_acl (predefined), and
             uniform_bucket_level_access.
@@ -2923,9 +2955,8 @@ def storage_bucket_create(creds: Credentials, args: dict[str, Any]) -> CommandRe
         }
     )
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_create] Request params keys: {list(request_params.keys())}")
-    response = storage.buckets().insert(**request_params).execute()  # pylint: disable=E1101
+    response = client.buckets().insert(**request_params).execute()
 
     bucket_info = {
         "Name": response.get("name"),
@@ -2945,12 +2976,15 @@ def storage_bucket_create(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def storage_bucket_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-storage-bucket-delete", permissions=["storage.buckets.delete", "storage.objects.list", "storage.objects.delete"]
+)
+def storage_bucket_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes a Google Cloud Storage (GCS) bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional force,
             which deletes all objects in the bucket before deleting the bucket itself.
 
@@ -2960,14 +2994,13 @@ def storage_bucket_delete(creds: Credentials, args: dict[str, Any]) -> CommandRe
     bucket_name = args["bucket_name"]
     force = argToBoolean(args.get("force", False))
 
-    storage = GCPServices.STORAGE.build(creds)
     deleted_objects = 0
     if force:
-        deleted_objects = _delete_all_bucket_objects(storage, bucket_name)
+        deleted_objects = _delete_all_bucket_objects(client, bucket_name)
         demisto.debug(f"[GCP: storage_bucket_delete] Force deleted {deleted_objects} objects from bucket {bucket_name}")
 
     demisto.debug(f"[GCP: storage_bucket_delete] Deleting bucket {bucket_name}")
-    storage.buckets().delete(bucket=bucket_name).execute()  # pylint: disable=E1101
+    client.buckets().delete(bucket=bucket_name).execute()
 
     readable_output = f"Bucket {bucket_name} was deleted successfully."
     if deleted_objects:
@@ -2975,12 +3008,15 @@ def storage_bucket_delete(creds: Credentials, args: dict[str, Any]) -> CommandRe
     return CommandResults(readable_output=readable_output)
 
 
-def storage_bucket_public_access_block(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-storage-bucket-public-access-block", permissions=["storage.buckets.update", "storage.buckets.setIamPolicy"]
+)
+def storage_bucket_public_access_block(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the public access prevention configuration on a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and optional
             public_access_prevention ('enforced' or 'inherited').
 
@@ -2992,9 +3028,8 @@ def storage_bucket_public_access_block(creds: Credentials, args: dict[str, Any])
 
     body = {"iamConfiguration": {"publicAccessPrevention": public_access_prevention}}
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_public_access_block] Setting public access prevention to {public_access_prevention}")
-    response = storage.buckets().patch(bucket=bucket_name, body=body).execute()  # pylint: disable=E1101
+    response = client.buckets().patch(bucket=bucket_name, body=body).execute()
 
     return CommandResults(
         readable_output=f"Public access prevention is set to {public_access_prevention} for {bucket_name}.",
@@ -3005,12 +3040,13 @@ def storage_bucket_public_access_block(creds: Credentials, args: dict[str, Any])
     )
 
 
-def storage_bucket_object_upload(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-upload", permissions=["storage.objects.create"])
+def storage_bucket_object_upload(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Uploads a War Room file (by entry ID) to a GCS bucket as an object.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name, object_name, and
             entry_id, and optional object_acl (predefined ACL).
 
@@ -3041,9 +3077,8 @@ def storage_bucket_object_upload(creds: Credentials, args: dict[str, Any]) -> Co
     }
     remove_nulls_from_dictionary(request_params)
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_object_upload] Uploading {file_name} to bucket {bucket_name} as {object_name}")
-    response = storage.objects().insert(**request_params).execute()  # pylint: disable=E1101
+    response = client.objects().insert(**request_params).execute()
 
     outputs = {
         "GCP.Storage.Buckets(val.name && val.name == obj.name)": {
@@ -3065,14 +3100,15 @@ def storage_bucket_object_upload(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def storage_bucket_object_download(creds: Credentials, args: dict[str, Any]) -> dict[str, Any]:
+@GCPIntegration.register("gcp-storage-bucket-object-download", permissions=["storage.objects.get"])
+def storage_bucket_object_download(client: Resource, args: dict[str, Any]) -> dict[str, Any]:
     """
     Downloads an object from a GCS bucket and returns it as a War Room file.
 
     The object is streamed in chunks into an in-memory buffer and returned via fileResult.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and object_name,
             and optional saved_file_name.
 
@@ -3089,9 +3125,8 @@ def storage_bucket_object_download(creds: Credentials, args: dict[str, Any]) -> 
     # created War Room file name (for example "../../etc/passwd").
     saved_file_name = os.path.basename(requested_file_name.replace("\\", "/").rstrip("/")) or demisto.uniqueFile()
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_object_download] Downloading {object_name} from bucket {bucket_name}")
-    request = storage.objects().get_media(bucket=bucket_name, object=object_name)  # pylint: disable=E1101
+    request = client.objects().get_media(bucket=bucket_name, object=object_name)
 
     file_buffer = io.BytesIO()
     downloader = MediaIoBaseDownload(file_buffer, request)
@@ -3110,12 +3145,13 @@ def storage_bucket_object_download(creds: Credentials, args: dict[str, Any]) -> 
     return fileResult(saved_file_name, file_buffer.getvalue())
 
 
-def storage_bucket_object_copy(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-copy", permissions=["storage.objects.get", "storage.objects.create"])
+def storage_bucket_object_copy(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Copies an object from a source bucket to a destination bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required source_bucket_name,
             source_object_name, and destination_bucket_name, and optional destination_object_name
             (defaults to source_object_name).
@@ -3128,13 +3164,12 @@ def storage_bucket_object_copy(creds: Credentials, args: dict[str, Any]) -> Comm
     destination_bucket_name = args["destination_bucket_name"]
     destination_object_name = args.get("destination_object_name") or source_object_name
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(
         f"[GCP: storage_bucket_object_copy] Copying {source_object_name} from {source_bucket_name} "
         f"to {destination_bucket_name} as {destination_object_name}"
     )
     response = (
-        storage.objects()  # pylint: disable=E1101
+        client.objects()
         .copy(
             sourceBucket=source_bucket_name,
             sourceObject=source_object_name,
@@ -3165,12 +3200,13 @@ def storage_bucket_object_copy(creds: Credentials, args: dict[str, Any]) -> Comm
     )
 
 
-def storage_bucket_object_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-delete", permissions=["storage.objects.delete"])
+def storage_bucket_object_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes an object from a GCS bucket.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name and object_name,
             and optional generation.
 
@@ -3184,14 +3220,14 @@ def storage_bucket_object_delete(creds: Credentials, args: dict[str, Any]) -> Co
     request_params = {"bucket": bucket_name, "object": object_name, "generation": generation}
     remove_nulls_from_dictionary(request_params)
 
-    storage = GCPServices.STORAGE.build(creds)
     demisto.debug(f"[GCP: storage_bucket_object_delete] Deleting {object_name} from bucket {bucket_name}")
-    storage.objects().delete(**request_params).execute()  # pylint: disable=E1101
+    client.objects().delete(**request_params).execute()
 
     return CommandResults(readable_output=f"File {object_name} was successfully deleted from bucket {bucket_name}.")
 
 
-def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-storage-bucket-object-policy-delete", permissions=["storage.objects.get", "storage.objects.update"])
+def storage_bucket_object_policy_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes an ACL entry (entity) from a GCS object's ObjectAccessControls.
 
@@ -3199,7 +3235,7 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
     disabled and the command returns guidance to use bucket-level IAM instead.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Storage API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including required bucket_name, object_name, and
             entity, and optional generation.
 
@@ -3211,12 +3247,10 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
     entity = args["entity"]
     generation = arg_to_number(args.get("generation"))
 
-    storage = GCPServices.STORAGE.build(creds)
-
     # UBLA short-circuit
     ubla_message = f"""Uniform Bucket-Level Access (UBLA) is enabled for the bucket: {bucket_name}.
     Use `gcp-storage-bucket-policy-delete` at the bucket level instead."""
-    if _is_ubla_enabled(storage, bucket_name):
+    if _is_ubla_enabled(client, bucket_name):
         demisto.debug(f"[GCP: storage_bucket_object_policy_delete] UBLA is enabled for bucket {bucket_name}")
         return CommandResults(readable_output=ubla_message)
 
@@ -3225,7 +3259,7 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
 
     demisto.debug(f"[GCP: storage_bucket_object_policy_delete] Removing entity {entity} from object {object_name}")
     try:
-        storage.objectAccessControls().delete(**request_params).execute()  # pylint: disable=E1101
+        client.objectAccessControls().delete(**request_params).execute()
     except HttpError as e:
         if _is_ubla_error(e):
             demisto.debug(f"[GCP: storage_bucket_object_policy_delete] UBLA error for bucket {bucket_name}")
@@ -3235,12 +3269,16 @@ def storage_bucket_object_policy_delete(creds: Credentials, args: dict[str, Any]
     return CommandResults(readable_output=f"Removed entity {entity} from ACL of object {object_name} in bucket {bucket_name}.")
 
 
-def iam_project_policy_binding_remove(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-iam-project-policy-binding-remove",
+    permissions=["resourcemanager.projects.getIamPolicy", "resourcemanager.projects.setIamPolicy"],
+)
+def iam_project_policy_binding_remove(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes specified IAM role bindings from a GCP project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'member', and 'role'.
                               'member' can be a single member or a comma-separated list.
 
@@ -3251,9 +3289,7 @@ def iam_project_policy_binding_remove(creds: Credentials, args: dict[str, Any]) 
     entities_to_remove = set(argToList(args.get("member")))
     role = args.get("role")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-
-    policy_request = resource_manager.projects().getIamPolicy(resource=f"projects/{project_id}")  # pylint: disable=E1101
+    policy_request = client.projects().getIamPolicy(resource=f"projects/{project_id}")
     policy = policy_request.execute()
 
     modified = False
@@ -3278,9 +3314,7 @@ def iam_project_policy_binding_remove(creds: Credentials, args: dict[str, Any]) 
 
     if modified:
         policy["bindings"] = updated_bindings
-        set_policy_request = resource_manager.projects().setIamPolicy(  # pylint: disable=E1101
-            resource=f"projects/{project_id}", body={"policy": policy}
-        )
+        set_policy_request = client.projects().setIamPolicy(resource=f"projects/{project_id}", body={"policy": policy})
         set_policy_request.execute()
 
         hr = (
@@ -3301,12 +3335,13 @@ PROJECT_TABLE_HEADERS = ["displayName", "projectId", "name", "state", "createTim
 ORGANIZATION_TABLE_HEADERS = ["name", "displayName", "state", "directoryCustomerId", "createTime"]
 
 
-def resource_manager_project_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-create", permissions=["resourcemanager.projects.create"])
+def resource_manager_project_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a new GCP project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'parent'. May include 'display_name' and 'labels'.
 
     Returns:
@@ -3321,9 +3356,8 @@ def resource_manager_project_create(creds: Credentials, args: dict[str, Any]) ->
         }
     )
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
     demisto.debug(f"Creating GCP project with body keys: {list(body.keys())}")
-    operation = resource_manager.projects().create(body=body).execute()  # pylint: disable=E1101
+    operation = client.projects().create(body=body).execute()
 
     readable_output = tableToMarkdown("The creation of the new project was initiated successfully", operation)
     return CommandResults(
@@ -3335,12 +3369,13 @@ def resource_manager_project_create(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-get", permissions=["resourcemanager.projects.get"])
+def resource_manager_project_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a GCP project by its project ID.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'.
 
     Returns:
@@ -3348,8 +3383,7 @@ def resource_manager_project_get(creds: Credentials, args: dict[str, Any]) -> Co
     """
     project_id = args.get("project_id")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    project = resource_manager.projects().get(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
+    project = client.projects().get(name=f"projects/{project_id}").execute()
 
     readable_output = tableToMarkdown(
         f"Google Cloud Project {project_id}",
@@ -3367,12 +3401,13 @@ def resource_manager_project_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def resource_manager_project_search(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-search", permissions=["resourcemanager.projects.get"])
+def resource_manager_project_search(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Searches for GCP projects that are visible to the caller and match an optional query.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): May include 'identifier', 'query', 'limit', and 'next_token'.
 
     Returns:
@@ -3383,12 +3418,7 @@ def resource_manager_project_search(creds: Credentials, args: dict[str, Any]) ->
     limit = arg_to_number(args.get("limit"))
     validate_limit(limit)
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    response = (
-        resource_manager.projects()  # pylint: disable=E1101
-        .search(query=query, pageSize=limit, pageToken=next_token)
-        .execute()
-    )
+    response = client.projects().search(query=query, pageSize=limit, pageToken=next_token).execute()
     projects = response.get("projects", [])
 
     if not projects:
@@ -3416,12 +3446,13 @@ def resource_manager_project_search(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-update", permissions=["resourcemanager.projects.update"])
+def resource_manager_project_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Updates the display name and/or labels of an existing GCP project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'. May include 'display_name' and 'labels'.
 
     Returns:
@@ -3441,11 +3472,8 @@ def resource_manager_project_update(creds: Credentials, args: dict[str, Any]) ->
     if not update_mask_fields:
         raise ValueError("At least one of 'display_name' or 'labels' must be provided to update a project.")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
     operation = (
-        resource_manager.projects()  # pylint: disable=E1101
-        .patch(name=f"projects/{project_id}", updateMask=",".join(update_mask_fields), body=body)
-        .execute()
+        client.projects().patch(name=f"projects/{project_id}", updateMask=",".join(update_mask_fields), body=body).execute()
     )
 
     readable_output = tableToMarkdown(f"The update of project {project_id} was initiated successfully", operation)
@@ -3458,12 +3486,13 @@ def resource_manager_project_update(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-delete", permissions=["resourcemanager.projects.delete"])
+def resource_manager_project_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Marks a GCP project for deletion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'.
 
     Returns:
@@ -3471,8 +3500,7 @@ def resource_manager_project_delete(creds: Credentials, args: dict[str, Any]) ->
     """
     project_id = args.get("project_id")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    operation = resource_manager.projects().delete(name=f"projects/{project_id}").execute()  # pylint: disable=E1101
+    operation = client.projects().delete(name=f"projects/{project_id}").execute()
 
     readable_output = tableToMarkdown(f"The deletion of project {project_id} was initiated successfully", operation)
     return CommandResults(
@@ -3484,12 +3512,13 @@ def resource_manager_project_delete(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def resource_manager_project_undelete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-project-undelete", permissions=["resourcemanager.projects.undelete"])
+def resource_manager_project_undelete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Restores a GCP project that was previously marked for deletion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'.
 
     Returns:
@@ -3497,8 +3526,7 @@ def resource_manager_project_undelete(creds: Credentials, args: dict[str, Any]) 
     """
     project_id = args.get("project_id")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    operation = resource_manager.projects().undelete(name=f"projects/{project_id}", body={}).execute()  # pylint: disable=E1101
+    operation = client.projects().undelete(name=f"projects/{project_id}", body={}).execute()
 
     readable_output = tableToMarkdown(f"The restoration of project {project_id} was initiated successfully", operation)
     return CommandResults(
@@ -3510,12 +3538,13 @@ def resource_manager_project_undelete(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def resource_manager_organization_search(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-organization-search", permissions=["resourcemanager.organizations.get"])
+def resource_manager_organization_search(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Searches for GCP organizations that are visible to the caller and match an optional query.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): May include 'identifier', 'query', 'limit', and 'next_token'.
 
     Returns:
@@ -3526,12 +3555,7 @@ def resource_manager_organization_search(creds: Credentials, args: dict[str, Any
     limit = arg_to_number(args.get("limit"))
     validate_limit(limit)
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    response = (
-        resource_manager.organizations()  # pylint: disable=E1101
-        .search(query=query, pageSize=limit, pageToken=next_token)
-        .execute()
-    )
+    response = client.organizations().search(query=query, pageSize=limit, pageToken=next_token).execute()
     organizations = response.get("organizations", [])
 
     if not organizations:
@@ -3559,12 +3583,13 @@ def resource_manager_organization_search(creds: Credentials, args: dict[str, Any
     )
 
 
-def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-resource-manager-organization-get", permissions=["resourcemanager.organizations.get"])
+def resource_manager_organization_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a GCP organization by its resource name.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud Resource Manager API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'name' (e.g. "organizations/1234").
 
     Returns:
@@ -3572,8 +3597,7 @@ def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) 
     """
     name = args.get("name")
 
-    resource_manager = GCPServices.RESOURCE_MANAGER.build(creds)
-    organization = resource_manager.organizations().get(name=name).execute()  # pylint: disable=E1101
+    organization = client.organizations().get(name=name).execute()
 
     readable_output = tableToMarkdown(
         f"Google Cloud Organization {name}",
@@ -3592,12 +3616,13 @@ def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) 
 
 
 # The command is currently unsupported.
-# def iam_project_deny_policy_create(creds, args: dict[str, Any]) -> CommandResults:
+# @GCPIntegration.register("gcp-iam-project-deny-policy-create", permissions=["iam.denypolicies.create"])
+# def iam_project_deny_policy_create(client: Resource, args: dict[str, Any]) -> CommandResults:
 #     """
 #     Creates an IAM deny policy to explicitly block access to specific resources.
 #
 #     Args:
-#         creds: GCP credentials.
+#         client (Resource): Google API client, built by ``GCPIntegration.get_client``.
 #         args (dict[str, Any]):
 #             - project_id (str): GCP project ID.
 #             - policy_id (str): Deny policy identifier.
@@ -3615,7 +3640,6 @@ def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) 
 #     denied_principals = argToList(args.get("denied_principals"))
 #     denied_permissions = argToList(args.get("denied_permissions"))
 #
-#     iam = GCPServices.IAM_V2.build(creds)
 #     attachment_point = f"cloudresourcemanager.googleapis.com%2Fprojects%2F{project_id}"
 #     parent = f"policies/{attachment_point}/denypolicies"
 #
@@ -3631,9 +3655,9 @@ def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) 
 #         ],
 #     }
 #
-#     response = iam.policies().createPolicy(parent=parent, policyId=policy_id, body=policy).execute()  # pylint: disable=E1101
+#     response = iam.policies().createPolicy(parent=parent, policyId=policy_id, body=policy).execute()
 #
-#     readable_output = f"Deny policy `{policy_id}` was successfully created and attached to `{project_id}`."
+#     readable_output = f"Deny policy ``{policy_id}`` was successfully created and attached to ``{project_id}``."
 #     return CommandResults(
 #         readable_output=readable_output,
 #         outputs_prefix="GCP.IAM.DenyPolicy",
@@ -3641,12 +3665,15 @@ def resource_manager_organization_get(creds: Credentials, args: dict[str, Any]) 
 #     )
 
 
-def compute_instance_service_account_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-instance-service-account-set", permissions=["compute.instances.setServiceAccount", "compute.instances.get"]
+)
+def compute_instance_service_account_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the service account for a GCP Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name',
                               and optional 'service_account' and 'scopes'.
 
@@ -3659,15 +3686,9 @@ def compute_instance_service_account_set(creds: Credentials, args: dict[str, Any
     service_account_email = args.get("service_account_email", "")
     scopes = argToList(args.get("scopes", []))
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     body = {"email": service_account_email, "scopes": scopes}
 
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"Service Account Updated Operation Started Successfully for VM Instance {resource_name} in project {project_id}.",
@@ -3678,12 +3699,15 @@ def compute_instance_service_account_set(creds: Credentials, args: dict[str, Any
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def compute_instance_service_account_remove(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-compute-instance-service-account-remove", permissions=["compute.instances.setServiceAccount", "compute.instances.get"]
+)
+def compute_instance_service_account_remove(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes a service account from a GCP Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3693,14 +3717,8 @@ def compute_instance_service_account_remove(creds: Credentials, args: dict[str, 
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     body = {"email": "", "scopes": []}
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setServiceAccount(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"Service Account Removed Operation Started Successfully for VM Instance {resource_name} in project {project_id}.",
@@ -3712,12 +3730,13 @@ def compute_instance_service_account_remove(creds: Credentials, args: dict[str, 
 
 
 # The command is currently unsupported.
-# def iam_group_membership_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+# @GCPIntegration.register("gcp-iam-group-membership-delete", permissions=["cloudidentity.groups.memberships.delete"])
+# def iam_group_membership_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
 #     """
 #     Removes a user or service account from a Google Cloud Identity group.
 #
 #     Args:
-#         creds (Credentials): GCP credentials.
+#         client (Resource): Google API client, built by ``GCPIntegration.get_client``.
 #         args (dict[str, Any]): Must include 'group_id' and 'membership_id'.
 #
 #     Returns:
@@ -3726,21 +3745,21 @@ def compute_instance_service_account_remove(creds: Credentials, args: dict[str, 
 #     group_id = args.get("group_id")
 #     membership_id = args.get("membership_id")
 #
-#     cloud_identity = GCPServices.CLOUD_IDENTITY.build(creds)
 #     membership_name = f"groups/{group_id}/memberships/{membership_id}"
-#     cloud_identity.groups().memberships().delete(name=membership_name).execute()  # pylint: disable=E1101
+#     cloud_identity.groups().memberships().delete(name=membership_name).execute()
 #
 #     hr = f"Membership {membership_id} was deleted from group {group_id} successfully."
 #
 #     return CommandResults(readable_output=hr)
 
 # The command is currently unsupported.
-# def iam_service_account_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+# @GCPIntegration.register("gcp-iam-service-account-delete", permissions=["iam.serviceAccounts.delete"])
+# def iam_service_account_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
 #     """
 #     Deletes a GCP IAM service account.
 #
 #     Args:
-#         creds (Credentials): GCP credentials.
+#         client (Resource): Google API client, built by ``GCPIntegration.get_client``.
 #         args (dict[str, Any]): Must include 'project_id' and 'service_account_email'.
 #
 #     Returns:
@@ -3749,21 +3768,21 @@ def compute_instance_service_account_remove(creds: Credentials, args: dict[str, 
 #     project_id = args.get("project_id")
 #     service_account_email = args.get("service_account_email")
 #
-#     iam = GCPServices.IAM_V1.build(creds)
 #
 #     name = f"projects/{project_id}/serviceAccounts/{service_account_email}"
 #
-#     iam.projects().serviceAccounts().delete(name=name).execute()  # pylint: disable=E1101
+#     iam.projects().serviceAccounts().delete(name=name).execute()
 #     hr = f"Service account {service_account_email} was successfully deleted from project {project_id}."
 #     return CommandResults(readable_output=hr)
 
 
-def compute_instance_start(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-start", permissions=["compute.instances.start"])
+def compute_instance_start(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Starts a stopped Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3773,13 +3792,7 @@ def compute_instance_start(creds: Credentials, args: dict[str, Any]) -> CommandR
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .start(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().start(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} was started in project {project_id}",
@@ -3791,12 +3804,13 @@ def compute_instance_start(creds: Credentials, args: dict[str, Any]) -> CommandR
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def compute_instance_stop(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-stop", permissions=["compute.instances.stop"])
+def compute_instance_stop(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Stops a running Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3806,13 +3820,7 @@ def compute_instance_stop(creds: Credentials, args: dict[str, Any]) -> CommandRe
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .stop(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().stop(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} was stopped in project {project_id}",
@@ -3824,12 +3832,13 @@ def compute_instance_stop(creds: Credentials, args: dict[str, Any]) -> CommandRe
     return CommandResults(readable_output=hr, outputs_prefix="GCP.Compute.Operations", outputs=response)
 
 
-def compute_instance_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-insert", permissions=["compute.instances.create"])
+def compute_instance_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a Compute Engine VM instance in the specified zone.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'name', and 'machine_type'.
 
     Returns:
@@ -3901,8 +3910,7 @@ def compute_instance_insert(creds: Credentials, args: dict[str, Any]) -> Command
         }
     )
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().insert(project=project_id, zone=zone, body=body).execute()  # pylint: disable=E1101
+    response = client.instances().insert(project=project_id, zone=zone, body=body).execute()
 
     hr = tableToMarkdown(
         f"VM instance {args.get('name')} is being created in project {project_id}",
@@ -3921,12 +3929,13 @@ def compute_instance_insert(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_instance_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-delete", permissions=["compute.instances.delete"])
+def compute_instance_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3936,12 +3945,7 @@ def compute_instance_delete(creds: Credentials, args: dict[str, Any]) -> Command
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .delete(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().delete(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} is being deleted in project {project_id}",
@@ -3960,12 +3964,13 @@ def compute_instance_delete(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def compute_instance_reset(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-reset", permissions=["compute.instances.reset"])
+def compute_instance_reset(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Performs a hard reset on the specified Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', and 'resource_name'.
 
     Returns:
@@ -3975,12 +3980,7 @@ def compute_instance_reset(creds: Credentials, args: dict[str, Any]) -> CommandR
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .reset(project=project_id, zone=zone, instance=resource_name)
-        .execute()
-    )
+    response = client.instances().reset(project=project_id, zone=zone, instance=resource_name).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} is being reset in project {project_id}",
@@ -3999,7 +3999,8 @@ def compute_instance_reset(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-metadata-set", permissions=["compute.instances.setMetadata"])
+def compute_instance_metadata_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets metadata for the specified Compute Engine VM instance.
 
@@ -4007,7 +4008,7 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
     so any key absent from 'metadata_items' is removed from the instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name', and
             'metadata_items'.
 
@@ -4026,18 +4027,12 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
     zone = extract_zone_name(args.get("zone"))
     resource_name = args.get("resource_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     body: dict[str, Any] = {}
     metadata_fingerprint = args.get("metadata_fingerprint")
     if not metadata_fingerprint:
         # GCP's setMetadata API requires the current metadata fingerprint for optimistic
         # locking. When the caller does not supply one, fetch it from the current instance.
-        instance = (
-            compute.instances()  # pylint: disable=E1101
-            .get(project=project_id, zone=zone, instance=resource_name)
-            .execute()
-        )
+        instance = client.instances().get(project=project_id, zone=zone, instance=resource_name).execute()
         metadata_fingerprint = instance.get("metadata", {}).get("fingerprint")
     if metadata_fingerprint:
         body["fingerprint"] = metadata_fingerprint
@@ -4046,11 +4041,7 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
 
     demisto.debug(f"[GCP: compute_instance_metadata_set] Body for {resource_name}: {body}")
 
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .setMetadata(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setMetadata(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} metadata is being updated in project {project_id}",
@@ -4069,12 +4060,13 @@ def compute_instance_metadata_set(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_instance_machine_type_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-machine-type-set", permissions=["compute.instances.setMachineType"])
+def compute_instance_machine_type_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Changes the machine type of a stopped Compute Engine VM instance.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id', 'zone', 'resource_name', and 'machine_type'.
 
     Returns:
@@ -4092,12 +4084,7 @@ def compute_instance_machine_type_set(creds: Credentials, args: dict[str, Any]) 
 
     body = {"machineType": machine_type}
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instances()  # pylint: disable=E1101
-        .setMachineType(project=project_id, zone=zone, instance=resource_name, body=body)
-        .execute()
-    )
+    response = client.instances().setMachineType(project=project_id, zone=zone, instance=resource_name, body=body).execute()
 
     hr = tableToMarkdown(
         f"VM instance {resource_name} machine type is being updated in project {project_id}",
@@ -4116,12 +4103,13 @@ def compute_instance_machine_type_set(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instances-aggregated-list", permissions=["compute.instances.list"])
+def compute_instances_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of Compute Engine VM instances across all zones in the project.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id'. Supports 'filter', 'order_by',
             'limit' (1-500, defaults to 50), and 'next_token'.
 
@@ -4146,8 +4134,7 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: compute_instances_aggregated_list] Request params: {request_params}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().aggregatedList(**request_params).execute()  # pylint: disable=E1101
+    response = client.instances().aggregatedList(**request_params).execute()
 
     instances: list[dict[str, Any]] = []
     for scope_name, scope in response.get("items", {}).items():
@@ -4194,12 +4181,13 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 
 
 # The command is currently unsupported.
-# def admin_user_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+# @GCPIntegration.register("gcp-admin-user-update", permissions=[])  # TODO: permissions not recorded for this command
+# def admin_user_update(client: Resource, args: dict[str, Any]) -> CommandResults:
 #     """
 #     Updates user account fields in GSuite, such as names, org unit, or status.
 #
 #     Args:
-#         creds (Credentials): GCP credentials with admin directory scopes.
+#         client (Resource): Google API client, built by ``GCPIntegration.get_client``.
 #         args (dict[str, Any]): Must include 'user_key' and 'update_fields'.
 #
 #     Returns:
@@ -4208,10 +4196,9 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 #     user_key = args.get("user_key")
 #     update_fields = json.loads(args.get("update_fields", "{}"))
 #
-#     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
 #
 #     try:
-#         response = directory.users().update(userKey=user_key, body=update_fields).execute()  # pylint: disable=E1101
+#         response = directory.users().update(userKey=user_key, body=update_fields).execute()
 #         hr = f"GSuite user {user_key} was successfully updated."
 #     except Exception as e:
 #         raise DemistoException(f"Failed to update user: {str(e)}") from e
@@ -4219,12 +4206,13 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 #     return CommandResults(readable_output=hr, outputs_prefix="GCP.GSuite.User", outputs=response)
 
 # The command is currently unsupported.
-# def admin_user_password_reset(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+# @GCPIntegration.register("gcp-admin-user-password-reset", permissions=[])  # TODO: permissions not recorded for this command
+# def admin_user_password_reset(client: Resource, args: dict[str, Any]) -> CommandResults:
 #     """
 #     Resets the password for a GSuite user account.
 #
 #     Args:
-#         creds (Credentials): GCP credentials with admin directory security scope.
+#         client (Resource): Google API client, built by ``GCPIntegration.get_client``.
 #         args (dict[str, Any]): Must include 'user_key' and 'new_password'.
 #
 #     Returns:
@@ -4233,13 +4221,12 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 #     user_key = args.get("user_key")
 #     new_password = args.get("new_password")
 #
-#     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
 #
 #     try:
 #         # Create password update body
 #         password_update = {"password": new_password}
 #
-#         response = directory.users().update(userKey=user_key, body=password_update).execute()  # pylint: disable=E1101
+#         response = directory.users().update(userKey=user_key, body=password_update).execute()
 #         hr = f"Password for GSuite user {user_key} was successfully reset."
 #     except Exception as e:
 #         raise DemistoException(f"Failed to reset password: {str(e)}") from e
@@ -4247,12 +4234,13 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 #     return CommandResults(readable_output=hr, outputs_prefix="GCP.GSuite.User.Password", outputs=response)
 
 # The command is currently unsupported.
-# def admin_user_signout(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+# @GCPIntegration.register("gcp-admin-user-signout", permissions=[])  # TODO: permissions not recorded for this command
+# def admin_user_signout(client: Resource, args: dict[str, Any]) -> CommandResults:
 #     """
 #     Invalidates all active sessions for a GSuite user, forcing them to sign in again.
 #
 #     Args:
-#         creds (Credentials): GCP credentials with admin directory security scope.
+#         client (Resource): Google API client, built by ``GCPIntegration.get_client``.
 #         args (dict[str, Any]): Must include 'user_key'.
 #
 #     Returns:
@@ -4260,10 +4248,9 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 #     """
 #     user_key = args.get("user_key")
 #
-#     directory = GCPServices.ADMIN_DIRECTORY.build(creds)
 #
 #     try:
-#         directory.users().signOut(userKey=user_key).execute()  # pylint: disable=E1101
+#         directory.users().signOut(userKey=user_key).execute()
 #         hr = f"All active sessions for GSuite user {user_key} were successfully signed out."
 #     except Exception as e:
 #         raise DemistoException(f"Failed to sign out user: {str(e)}") from e
@@ -4271,11 +4258,12 @@ def compute_instances_aggregated_list(creds: Credentials, args: dict[str, Any]) 
 #     return CommandResults(readable_output=hr)
 
 
-def gcp_compute_instances_list_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instances-list", permissions=["compute.instances.list"])
+def gcp_compute_instances_list_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of instances contained within the specified zone.
     Args:
-        creds (Credentials): GCP credentials with admin directory security scope.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name'.
 
     Returns:
@@ -4290,9 +4278,8 @@ def gcp_compute_instances_list_command(creds: Credentials, args: dict[str, Any])
 
     validate_limit(limit)
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instances()
+        client.instances()
         .list(project=project_id, zone=zone, filter=filters, maxResults=limit, orderBy=order_by, pageToken=page_token)
         .execute()
     )
@@ -4352,11 +4339,12 @@ def gcp_compute_instances_list_command(creds: Credentials, args: dict[str, Any])
     )
 
 
-def gcp_compute_instance_get_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-get", permissions=["compute.instances.get"])
+def gcp_compute_instance_get_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified Instance resource.
     Args:
-        creds (Credentials): GCP credentials with admin directory security scope.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name'.
 
     Returns:
@@ -4366,8 +4354,7 @@ def gcp_compute_instance_get_command(creds: Credentials, args: dict[str, Any]) -
     zone = extract_zone_name(args.get("zone"))
     instance = args.get("instance")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().get(project=project_id, zone=zone, instance=instance).execute()
+    response = client.instances().get(project=project_id, zone=zone, instance=instance).execute()
 
     hr_data = {
         "id": response.get("id"),
@@ -4396,11 +4383,12 @@ def gcp_compute_instance_get_command(creds: Credentials, args: dict[str, Any]) -
     )
 
 
-def gcp_compute_instance_label_set_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-labels-set", permissions=["compute.instances.setLabels"])
+def gcp_compute_instance_label_set_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets labels on an instance.
     Args:
-        creds (Credentials): GCP credentials with admin directory security scope.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'resource_name'.
 
     Returns:
@@ -4416,15 +4404,14 @@ def gcp_compute_instance_label_set_command(creds: Credentials, args: dict[str, A
 
     current_labels = {}
     if add_labels:
-        instance_info = gcp_compute_instance_get_command(creds, args).outputs
+        instance_info = gcp_compute_instance_get_command(client, args).outputs
         if isinstance(instance_info, dict):
             current_labels = instance_info.get("labels", {})
             demisto.debug(f"Adding the new labels {labels=} to the current ones {current_labels}")
 
     body = {"labels": current_labels | labels, "labelFingerprint": label_fingerprint}
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instances().setLabels(project=project_id, zone=zone, instance=instance, body=body).execute()
+    response = client.instances().setLabels(project=project_id, zone=zone, instance=instance, body=body).execute()
 
     data_res = {
         "status": response.get("status"),
@@ -4448,12 +4435,21 @@ def gcp_compute_instance_label_set_command(creds: Credentials, args: dict[str, A
     )
 
 
-def bq_dataset_policy_remove_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-bq-dataset-policy-remove",
+    permissions=[
+        "bigquery.datasets.update",
+        "bigquery.datasets.get",
+        "bigquery.datasets.getIamPolicy",
+        "bigquery.datasets.setIamPolicy",
+    ],
+)
+def bq_dataset_policy_remove_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes an email from the dataset access list.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): BigQuery API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'project_id' and 'dataset_id'.
 
     Returns:
@@ -4464,10 +4460,8 @@ def bq_dataset_policy_remove_command(creds: Credentials, args: dict[str, Any]) -
     email = args.get("email", "")
     body: dict[str, Any] = {}
 
-    bigquery = GCPServices.BIGQUERY.build(creds)
-
     # First, get the current dataset to retrieve the access list
-    current_dataset = bigquery.datasets().get(projectId=project_id, datasetId=dataset_id).execute()
+    current_dataset = client.datasets().get(projectId=project_id, datasetId=dataset_id).execute()
     demisto.debug(f"[GCP] {current_dataset=}")
     current_dataset_access = current_dataset.get("access", [])
 
@@ -4487,7 +4481,7 @@ def bq_dataset_policy_remove_command(creds: Credentials, args: dict[str, Any]) -
         demisto.debug(f"[GCP] Removed an email from access list for dataset {dataset_id}, {new_access=}")
 
     demisto.debug(f"BigQuery dataset policy update body for {dataset_id} in project {project_id}: {body}")
-    response = bigquery.datasets().patch(projectId=project_id, datasetId=dataset_id, body=body).execute()
+    response = client.datasets().patch(projectId=project_id, datasetId=dataset_id, body=body).execute()
 
     hr = tableToMarkdown(
         f"BigQuery Dataset {dataset_id} Updated Successfully",
@@ -4530,7 +4524,7 @@ def _kms_resolve_version_name(kms_client, project_id: str, location: str, key_ri
         return f"{key_name}/cryptoKeyVersions/{version}"
 
     # No explicit version: fall back to the CryptoKey's primary CryptoKeyVersion.
-    key = kms_client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()  # pylint: disable=E1101
+    key = kms_client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()
     primary_name = key.get("primary", {}).get("name")
     if not primary_name:
         raise DemistoException(
@@ -4695,7 +4689,7 @@ def _kms_resolve_ciphertext(ciphertext: str | None, entry_id: str | None) -> byt
 
     if entry_id:
         # A ciphertext file holds the raw encrypted bytes (as written by, for example,
-        # `gcloud kms encrypt --ciphertext-file`), so it must not be base64-decoded.
+        # ``gcloud kms encrypt --ciphertext-file``), so it must not be base64-decoded.
         return _kms_read_entry_file(entry_id)
 
     raise ValueError("No object to decrypt. Provide one of 'ciphertext' or 'entry_id'.")
@@ -4719,7 +4713,7 @@ def _kms_decode_plaintext(raw_plaintext: bytes) -> str | None:
 
 
 def _kms_set_key_version_state(
-    creds: Credentials,
+    client: Resource,
     project_id: str,
     location: str,
     key_ring: str,
@@ -4730,7 +4724,7 @@ def _kms_set_key_version_state(
     """Sets the state of a CryptoKeyVersion (used by the enable and disable commands).
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         project_id (str): The GCP project ID.
         location (str): The KMS location.
         key_ring (str): The KeyRing ID.
@@ -4741,12 +4735,11 @@ def _kms_set_key_version_state(
     Returns:
         CommandResults: The updated CryptoKeyVersion.
     """
-    kms_client = GCPServices.KMS.build(creds)
-    version_name = _kms_resolve_version_name(kms_client, project_id, location, key_ring, crypto_key, crypto_key_version)
+    version_name = _kms_resolve_version_name(client, project_id, location, key_ring, crypto_key, crypto_key_version)
     demisto.debug(f"[GCP: _kms_set_key_version_state] Setting {version_name} to {state}")
 
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -4764,11 +4757,12 @@ def _kms_set_key_version_state(
     )
 
 
-def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-rings-list", permissions=["cloudkms.keyRings.list"])
+def kms_key_rings_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Lists the KeyRings available in a location, or across every location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, all_locations,
             limit and page_token.
 
@@ -4783,7 +4777,6 @@ def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     all_locations = argToBoolean(args.get("all_locations", False))
     locations = KMS_ALL_LOCATIONS if all_locations else [args.get("location", "global")]
 
-    kms_client = GCPServices.KMS.build(creds)
     key_rings: list[dict[str, Any]] = []
     next_page_token = None
     truncated = False
@@ -4798,10 +4791,10 @@ def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
         }
         remove_nulls_from_dictionary(request_params)
         demisto.debug(f"[GCP: kms_key_rings_list] Request params: {request_params}")
-        response = kms_client.projects().locations().keyRings().list(**request_params).execute()  # pylint: disable=E1101
+        response = client.projects().locations().keyRings().list(**request_params).execute()
         key_rings.extend(_kms_key_ring_to_context(key_ring, project_id, location) for key_ring in response.get("keyRings", []))
         if all_locations:
-            # Each location is capped at `limit` and its page token cannot be forwarded
+            # Each location is capped at ``limit`` and its page token cannot be forwarded
             # across the sweep, so record that results were omitted.
             truncated = truncated or bool(response.get("nextPageToken"))
         else:
@@ -4837,11 +4830,12 @@ def kms_key_rings_list(creds: Credentials, args: dict[str, Any]) -> CommandResul
     return CommandResults(readable_output=hr, outputs=remove_empty_elements(outputs), raw_response=key_rings)
 
 
-def kms_keys_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-keys-list", permissions=["cloudkms.cryptoKeys.list"])
+def kms_keys_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Lists the CryptoKeys of a single KeyRing.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and key_state.
 
     Returns:
@@ -4854,7 +4848,7 @@ def kms_keys_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     validate_limit(limit)
 
     # The KMS list filter uses dot syntax on the CryptoKey's primary version, so a
-    # key state is filtered as `primary.state=<STATE>`. See
+    # key state is filtered as ``primary.state=<STATE>``. See
     # https://docs.cloud.google.com/kms/docs/sorting-and-filtering.
     key_state = args.get("key_state")
     request_params = {
@@ -4866,10 +4860,7 @@ def kms_keys_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     remove_nulls_from_dictionary(request_params)
     demisto.debug(f"[GCP: kms_keys_list] Request params: {request_params}")
 
-    kms_client = GCPServices.KMS.build(creds)
-    response = (
-        kms_client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()  # pylint: disable=E1101
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()
 
     keys = [_kms_key_to_context(key, project_id, location, key_ring) for key in response.get("cryptoKeys", [])]
     demisto.debug(f"[GCP: kms_keys_list] CryptoKeys returned: {len(keys)}")
@@ -4887,11 +4878,12 @@ def kms_keys_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     return CommandResults(readable_output=hr, outputs=remove_empty_elements(outputs), raw_response=response)
 
 
-def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-keys-list-all", permissions=["cloudkms.keyRings.list", "cloudkms.cryptoKeys.list"])
+def kms_keys_list_all(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Lists every CryptoKey across all KeyRings in a location, or across every location.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, all_locations,
             key_state and limit.
 
@@ -4905,13 +4897,12 @@ def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResult
 
     locations = KMS_ALL_LOCATIONS if argToBoolean(args.get("all_locations", False)) else [args.get("location", "global")]
 
-    kms_client = GCPServices.KMS.build(creds)
     keys: list[dict[str, Any]] = []
     truncated = False
 
     for location in locations:
         key_rings_response = (
-            kms_client.projects()  # pylint: disable=E1101
+            client.projects()
             .locations()
             .keyRings()
             .list(parent=f"projects/{project_id}/locations/{location}", pageSize=limit)
@@ -4924,14 +4915,7 @@ def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResult
             key_ring_id = key_ring_name.rsplit("/", 1)[-1]
             request_params = {"parent": key_ring_name, "pageSize": limit, "filter": key_state}
             remove_nulls_from_dictionary(request_params)
-            keys_response = (
-                kms_client.projects()  # pylint: disable=E1101
-                .locations()
-                .keyRings()
-                .cryptoKeys()
-                .list(**request_params)
-                .execute()
-            )
+            keys_response = client.projects().locations().keyRings().cryptoKeys().list(**request_params).execute()
             truncated = truncated or bool(keys_response.get("nextPageToken"))
             keys.extend(
                 _kms_key_to_context(key, project_id, location, key_ring_id) for key in keys_response.get("cryptoKeys", [])
@@ -4969,11 +4953,12 @@ def kms_keys_list_all(creds: Credentials, args: dict[str, Any]) -> CommandResult
     )
 
 
-def kms_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-get", permissions=["cloudkms.cryptoKeys.get"])
+def kms_key_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Retrieves the metadata of a single CryptoKey.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -4984,11 +4969,10 @@ def kms_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     key_ring = args.get("key_ring", "")
     crypto_key = args.get("crypto_key", "")
 
-    kms_client = GCPServices.KMS.build(creds)
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_key_get] Fetching {key_name}")
 
-    response = kms_client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()  # pylint: disable=E1101
+    response = client.projects().locations().keyRings().cryptoKeys().get(name=key_name).execute()
 
     key_context = _kms_key_to_context(response, project_id, location, key_ring)
     hr = tableToMarkdown(
@@ -5004,11 +4988,12 @@ def kms_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def kms_key_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-create", permissions=["cloudkms.cryptoKeys.create"])
+def kms_key_create(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Creates a new CryptoKey within a KeyRing.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key and purpose.
 
     Returns:
@@ -5041,10 +5026,7 @@ def kms_key_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     }
     demisto.debug(f"[GCP: kms_key_create] Request params: {request_params}")
 
-    kms_client = GCPServices.KMS.build(creds)
-    response = (
-        kms_client.projects().locations().keyRings().cryptoKeys().create(**request_params).execute()  # pylint: disable=E1101
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().create(**request_params).execute()
 
     key_context = _kms_key_to_context(response, project_id, location, key_ring)
     hr = tableToMarkdown(
@@ -5064,13 +5046,14 @@ def kms_key_create(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def kms_key_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-key-update", permissions=["cloudkms.cryptoKeys.update"])
+def kms_key_update(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Updates the mutable fields of a CryptoKey.
 
     Only the fields supplied as arguments are sent, and the matching updateMask is derived from them.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -5112,9 +5095,8 @@ def kms_key_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_key_update] Updating {key_name} with mask {update_mask}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5140,18 +5122,21 @@ def kms_key_update(creds: Credentials, args: dict[str, Any]) -> CommandResults:
     )
 
 
-def kms_key_version_enable(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-enable", permissions=["cloudkms.cryptoKeyVersions.update", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_enable(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Enables a CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
         CommandResults: The enabled CryptoKeyVersion.
     """
     return _kms_set_key_version_state(
-        creds,
+        client,
         args.get("project_id", ""),
         args.get("location", "global"),
         args.get("key_ring", ""),
@@ -5161,18 +5146,21 @@ def kms_key_version_enable(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def kms_key_version_disable(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-disable", permissions=["cloudkms.cryptoKeyVersions.update", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_disable(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Disables a CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
         CommandResults: The disabled CryptoKeyVersion.
     """
     return _kms_set_key_version_state(
-        creds,
+        client,
         args.get("project_id", ""),
         args.get("location", "global"),
         args.get("key_ring", ""),
@@ -5182,11 +5170,14 @@ def kms_key_version_disable(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def kms_key_version_destroy(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-destroy", permissions=["cloudkms.cryptoKeyVersions.destroy", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_destroy(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Schedules a CryptoKeyVersion for destruction.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -5198,18 +5189,11 @@ def kms_key_version_destroy(creds: Credentials, args: dict[str, Any]) -> Command
     crypto_key = args.get("crypto_key", "")
     crypto_key_version = args.get("crypto_key_version", "default")
 
-    kms_client = GCPServices.KMS.build(creds)
-    version_name = _kms_resolve_version_name(kms_client, project_id, location, key_ring, crypto_key, crypto_key_version)
+    version_name = _kms_resolve_version_name(client, project_id, location, key_ring, crypto_key, crypto_key_version)
     demisto.debug(f"[GCP: kms_key_version_destroy] Destroying {version_name}")
 
     response = (
-        kms_client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .destroy(name=version_name, body={})
-        .execute()
+        client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().destroy(name=version_name, body={}).execute()
     )
 
     return CommandResults(
@@ -5223,11 +5207,14 @@ def kms_key_version_destroy(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def kms_key_version_restore(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register(
+    "gcp-kms-key-version-restore", permissions=["cloudkms.cryptoKeyVersions.restore", "cloudkms.cryptoKeys.get"]
+)
+def kms_key_version_restore(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Restores a CryptoKeyVersion that is scheduled for destruction.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring and crypto_key.
 
     Returns:
@@ -5239,18 +5226,11 @@ def kms_key_version_restore(creds: Credentials, args: dict[str, Any]) -> Command
     crypto_key = args.get("crypto_key", "")
     crypto_key_version = args.get("crypto_key_version", "default")
 
-    kms_client = GCPServices.KMS.build(creds)
-    version_name = _kms_resolve_version_name(kms_client, project_id, location, key_ring, crypto_key, crypto_key_version)
+    version_name = _kms_resolve_version_name(client, project_id, location, key_ring, crypto_key, crypto_key_version)
     demisto.debug(f"[GCP: kms_key_version_restore] Restoring {version_name}")
 
     response = (
-        kms_client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .restore(name=version_name, body={})
-        .execute()
+        client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().restore(name=version_name, body={}).execute()
     )
 
     return CommandResults(
@@ -5262,11 +5242,12 @@ def kms_key_version_restore(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def kms_public_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-public-key-get", permissions=["cloudkms.cryptoKeyVersions.viewPublicKey"])
+def kms_public_key_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Retrieves the public key of an asymmetric CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key
             and crypto_key_version.
 
@@ -5285,16 +5266,7 @@ def kms_public_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
     demisto.debug(f"[GCP: kms_public_key_get] Fetching public key of {version_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
-    response = (
-        kms_client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .getPublicKey(name=version_name)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().getPublicKey(name=version_name).execute()
 
     response["CryptoKey"] = crypto_key
     response["CryptoKeyVersion"] = version_name
@@ -5308,11 +5280,12 @@ def kms_public_key_get(creds: Credentials, args: dict[str, Any]) -> CommandResul
     )
 
 
-def kms_symmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-symmetric-encrypt", permissions=["cloudkms.cryptoKeyVersions.useToEncrypt"])
+def kms_symmetric_encrypt(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Encrypts data using a symmetric CryptoKey.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key
             and one of plaintext / base64_plaintext / entry_id.
 
@@ -5335,15 +5308,7 @@ def kms_symmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_symmetric_encrypt] Encrypting with {key_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
-    response = (
-        kms_client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .encrypt(name=key_name, body=body)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().encrypt(name=key_name, body=body).execute()
 
     ciphertext = response.get("ciphertext", "")
     response["CryptoKey"] = crypto_key
@@ -5358,11 +5323,12 @@ def kms_symmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def kms_symmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults | list:
+@GCPIntegration.register("gcp-kms-symmetric-decrypt", permissions=["cloudkms.cryptoKeyVersions.useToDecrypt"])
+def kms_symmetric_decrypt(client: Resource, args: dict[str, Any]) -> CommandResults | list:
     """Decrypts data that was encrypted with a symmetric CryptoKey.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key
             and one of ciphertext / entry_id.
 
@@ -5386,15 +5352,7 @@ def kms_symmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     key_name = f"projects/{project_id}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}"
     demisto.debug(f"[GCP: kms_symmetric_decrypt] Decrypting with {key_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
-    response = (
-        kms_client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .decrypt(name=key_name, body=body)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().decrypt(name=key_name, body=body).execute()
 
     raw_plaintext = base64.b64decode(response.get("plaintext", ""))
     plaintext = _kms_decode_plaintext(raw_plaintext)
@@ -5428,14 +5386,15 @@ def kms_symmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def kms_asymmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-kms-asymmetric-encrypt", permissions=["cloudkms.cryptoKeyVersions.viewPublicKey"])
+def kms_asymmetric_encrypt(client: Resource, args: dict[str, Any]) -> CommandResults:
     """Encrypts data locally using the public key of an asymmetric CryptoKeyVersion.
 
     Cloud KMS does not expose a server-side asymmetric encrypt endpoint, so the public key is
     fetched and the RSA-OAEP encryption is performed locally, matching the legacy behavior.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key,
             crypto_key_version and one of plaintext / base64_plaintext / entry_id.
 
@@ -5457,16 +5416,7 @@ def kms_asymmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
         f"/cryptoKeys/{crypto_key}/cryptoKeyVersions/{crypto_key_version}"
     )
 
-    kms_client = GCPServices.KMS.build(creds)
-    response = (
-        kms_client.projects()  # pylint: disable=E1101
-        .locations()
-        .keyRings()
-        .cryptoKeys()
-        .cryptoKeyVersions()
-        .getPublicKey(name=version_name)
-        .execute()
-    )
+    response = client.projects().locations().keyRings().cryptoKeys().cryptoKeyVersions().getPublicKey(name=version_name).execute()
 
     algorithm = response.get("algorithm", "")
     if "DECRYPT" not in algorithm:
@@ -5490,11 +5440,12 @@ def kms_asymmetric_encrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def kms_asymmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandResults | list:
+@GCPIntegration.register("gcp-kms-asymmetric-decrypt", permissions=["cloudkms.cryptoKeyVersions.useToDecrypt"])
+def kms_asymmetric_decrypt(client: Resource, args: dict[str, Any]) -> CommandResults | list:
     """Decrypts data using an asymmetric CryptoKeyVersion.
 
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Cloud KMS API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, location, key_ring, crypto_key,
             crypto_key_version and one of ciphertext / entry_id.
 
@@ -5515,9 +5466,8 @@ def kms_asymmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
     demisto.debug(f"[GCP: kms_asymmetric_decrypt] Decrypting with {version_name}")
 
-    kms_client = GCPServices.KMS.build(creds)
     response = (
-        kms_client.projects()  # pylint: disable=E1101
+        client.projects()
         .locations()
         .keyRings()
         .cryptoKeys()
@@ -5555,12 +5505,13 @@ def kms_asymmetric_decrypt(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def logging_log_entries_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-logging-log-entries-list", permissions=["logging.logEntries.list"])
+def logging_log_entries_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists log entries from one or more parent resources (project/organization/billing account/folder).
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Logging API.
+        client (Resource): Cloud Logging API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str, optional): The GCP project to read log entries from.
             - organization_names (str, optional): Comma-separated organization IDs to read log entries from.
@@ -5572,8 +5523,8 @@ def logging_log_entries_list(creds: Credentials, args: dict[str, Any]) -> Comman
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: The log entries under `GCP.Logging.LogEntries` and the continuation
-        token under `GCP.Logging(true).LogEntriesNextToken`.
+        CommandResults: The log entries under ``GCP.Logging.LogEntries`` and the continuation
+        token under ``GCP.Logging(true).LogEntriesNextToken``.
 
     Raises:
         DemistoException: If none of the parent resource arguments are provided.
@@ -5606,8 +5557,7 @@ def logging_log_entries_list(creds: Credentials, args: dict[str, Any]) -> Comman
     }
     remove_nulls_from_dictionary(request_body)
 
-    logging_service = GCPServices.LOGGING.build(creds)
-    response = logging_service.entries().list(body=request_body).execute()  # pylint: disable=E1101
+    response = client.entries().list(body=request_body).execute()
     entries = response.get("entries", [])
     next_token = response.get("nextPageToken")
 
@@ -5647,11 +5597,12 @@ def validate_limit(limit):
         )
 
 
-def gcp_compute_network_get_command(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-network-get", permissions=["compute.networks.get"])
+def gcp_compute_network_get_command(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified network.
     Args:
-        creds (Credentials): GCP credentials with admin directory security scope.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): _description_
     Returns:
         CommandResults: _description_
@@ -5659,8 +5610,7 @@ def gcp_compute_network_get_command(creds: Credentials, args: dict[str, Any]) ->
     project = args.get("project_id")
     network = args.get("network")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.networks().get(project=project, network=network).execute()
+    response = client.networks().get(project=project, network=network).execute()
 
     data_res = {
         "name": response.get("name"),
@@ -5684,11 +5634,12 @@ def gcp_compute_network_get_command(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def gcp_compute_image_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-get", permissions=["compute.images.get"])
+def gcp_compute_image_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified image.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): _description_
     Returns:
         CommandResults: _description_
@@ -5696,8 +5647,7 @@ def gcp_compute_image_get(creds: Credentials, args: dict[str, Any]) -> CommandRe
     project = args.get("project_id")
     image = args.get("image")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().get(project=project, image=image).execute()
+    response = client.images().get(project=project, image=image).execute()
 
     data_res = {
         "id": response.get("id"),
@@ -5720,22 +5670,22 @@ def gcp_compute_image_get(creds: Credentials, args: dict[str, Any]) -> CommandRe
     )
 
 
-def gcp_compute_image_get_from_family(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-get-from-family", permissions=["compute.images.get"])
+def gcp_compute_image_get_from_family(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the latest image that is part of an image family and is not deprecated.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id' and 'family'.
 
     Returns:
-        CommandResults: Object containing the image details under `GCP.Compute.Images`.
+        CommandResults: Object containing the image details under ``GCP.Compute.Images``.
     """
     project_id = args.get("project_id")
     family = args.get("family")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().getFromFamily(project=project_id, family=family).execute()  # pylint: disable=E1101
+    response = client.images().getFromFamily(project=project_id, family=family).execute()
 
     data_res = {
         "id": response.get("id"),
@@ -5759,12 +5709,13 @@ def gcp_compute_image_get_from_family(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gcp_compute_images_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-images-list", permissions=["compute.images.list"])
+def gcp_compute_images_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all Compute Engine images in a specified GCP project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500).
@@ -5773,8 +5724,8 @@ def gcp_compute_images_list(creds: Credentials, args: dict[str, Any]) -> Command
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing a list of image details under `GCP.Compute.Images`
-        and pagination token under `GCP.Compute.ImagesNextToken`.
+        CommandResults: Object containing a list of image details under ``GCP.Compute.Images``
+        and pagination token under ``GCP.Compute.ImagesNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -5792,8 +5743,7 @@ def gcp_compute_images_list(creds: Credentials, args: dict[str, Any]) -> Command
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().list(**params).execute()  # pylint: disable=E1101
+    response = client.images().list(**params).execute()
     items = response.get("items", [])
     next_page_token = response.get("nextPageToken")
     headers = ["name", "id", "family", "status", "creationTimestamp"]
@@ -5812,12 +5762,13 @@ def gcp_compute_images_list(creds: Credentials, args: dict[str, Any]) -> Command
     return CommandResults(readable_output=readable_output, outputs=outputs, raw_response=response)
 
 
-def gcp_compute_image_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-delete", permissions=["compute.images.delete"])
+def gcp_compute_image_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified image.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id' and 'image'.
 
     Returns:
@@ -5826,8 +5777,7 @@ def gcp_compute_image_delete(creds: Credentials, args: dict[str, Any]) -> Comman
     project_id = args.get("project_id")
     image = args.get("image")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().delete(project=project_id, image=image).execute()  # pylint: disable=E1101
+    response = client.images().delete(project=project_id, image=image).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Image Delete Operation Started Successfully",
@@ -5842,17 +5792,18 @@ def gcp_compute_image_delete(creds: Credentials, args: dict[str, Any]) -> Comman
     )
 
 
-def gcp_compute_image_labels_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-labels-set", permissions=["compute.images.setLabels"])
+def gcp_compute_image_labels_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the labels on an image.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'image', 'labels', and 'label_fingerprint'.
 
     Returns:
         CommandResults: Object containing the operation details of the setLabels request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     image = args.get("image")
@@ -5862,8 +5813,7 @@ def gcp_compute_image_labels_set(creds: Credentials, args: dict[str, Any]) -> Co
 
     body = {"labels": labels, "labelFingerprint": label_fingerprint}
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.images().setLabels(project=project_id, resource=image, body=body).execute()  # pylint: disable=E1101
+    response = client.images().setLabels(project=project_id, resource=image, body=body).execute()
 
     hr = tableToMarkdown(
         f"Google Cloud Compute Image {image} Labels Update Operation Started Successfully",
@@ -5881,18 +5831,19 @@ def gcp_compute_image_labels_set(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def gcp_compute_image_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-image-insert", permissions=["compute.images.create"])
+def gcp_compute_image_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates an image in the specified project using the data included in the request.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including 'project_id', 'name', and the various optional
             image source and encryption fields.
 
     Returns:
         CommandResults: Object containing the operation details of the insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     force_create = argToBoolean(args.get("force_create", False))
@@ -5943,13 +5894,8 @@ def gcp_compute_image_insert(creds: Credentials, args: dict[str, Any]) -> Comman
         }
     )
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"Image insert body keys for project {project_id}: {list(body.keys()) if isinstance(body, dict) else []}")
-    response = (
-        compute.images()  # pylint: disable=E1101
-        .insert(project=project_id, forceCreate=force_create, body=body)
-        .execute()
-    )
+    response = client.images().insert(project=project_id, forceCreate=force_create, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Image Insert Operation Started Successfully",
@@ -5967,11 +5913,12 @@ def gcp_compute_image_insert(creds: Credentials, args: dict[str, Any]) -> Comman
     )
 
 
-def gcp_compute_region_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-region-get", permissions=["compute.regions.get"])
+def gcp_compute_region_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Get a specified region resource.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): _description_
     Returns:
         CommandResults: _description_
@@ -5979,8 +5926,7 @@ def gcp_compute_region_get(creds: Credentials, args: dict[str, Any]) -> CommandR
     project = args.get("project_id")
     region = args.get("region")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.regions().get(project=project, region=region).execute()
+    response = client.regions().get(project=project, region=region).execute()
 
     data_res = {"id": response.get("id"), "name": response.get("name"), "status": response.get("status")}
     headers = ["id", "name", "status"]
@@ -6013,8 +5959,8 @@ def gcp_compute_regions_list(client: Resource, args: dict[str, Any]) -> CommandR
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: Object containing the list of regions under `GCP.Compute.Regions`
-        and the pagination token under `GCP.Compute.RegionsNextToken`.
+        CommandResults: Object containing the list of regions under ``GCP.Compute.Regions``
+        and the pagination token under ``GCP.Compute.RegionsNextToken``.
     """
     project = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or DEFAULT_LIST_LIMIT
@@ -6030,7 +5976,7 @@ def gcp_compute_regions_list(client: Resource, args: dict[str, Any]) -> CommandR
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: gcp_compute_regions_list] Request params: {params}")
 
-    response = client.regions().list(**params).execute()  # pylint: disable=E1101
+    response = client.regions().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -6058,11 +6004,12 @@ def gcp_compute_regions_list(client: Resource, args: dict[str, Any]) -> CommandR
     )
 
 
-def gcp_compute_instance_group_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-get", permissions=["compute.instanceGroups.get"])
+def gcp_compute_instance_group_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified instance group.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): _description_
     Returns:
         CommandResults: _description_
@@ -6071,8 +6018,7 @@ def gcp_compute_instance_group_get(creds: Credentials, args: dict[str, Any]) -> 
     instance_group = args.get("instance_group")
     zone = args.get("zone")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.instanceGroups().get(project=project, zone=zone, instanceGroup=instance_group).execute()
+    response = client.instanceGroups().get(project=project, zone=zone, instanceGroup=instance_group).execute()
 
     data_res = {
         "id": response.get("id"),
@@ -6095,17 +6041,18 @@ def gcp_compute_instance_group_get(creds: Credentials, args: dict[str, Any]) -> 
     )
 
 
-def gcp_compute_instance_groups_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-groups-list", permissions=["compute.instanceGroups.list"])
+def gcp_compute_instance_groups_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of instance groups that are located in the specified project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, limit, filter, order_by and next_token.
 
     Returns:
         CommandResults: The instance groups located in the specified zone and, when the API returns one,
-        the informational warning under `GCP.Compute.InstanceGroupsWarning`.
+        the informational warning under ``GCP.Compute.InstanceGroupsWarning``.
     """
     zone = extract_zone_name(args["zone"])
     limit = (arg_to_number(args.get("limit"))) or 50
@@ -6124,12 +6071,7 @@ def gcp_compute_instance_groups_list(creds: Credentials, args: dict[str, Any]) -
     )
     demisto.debug(f"[GCP: gcp_compute_instance_groups_list] Request params: {request_params}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .list(**request_params)
-        .execute()
-    )
+    response = client.instanceGroups().list(**request_params).execute()
 
     next_page_token = response.get("nextPageToken")
     instance_groups = response.get("items", [])
@@ -6165,17 +6107,18 @@ def gcp_compute_instance_groups_list(creds: Credentials, args: dict[str, Any]) -
     )
 
 
-def gcp_compute_instance_groups_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-groups-aggregated-list", permissions=["compute.instanceGroups.list"])
+def gcp_compute_instance_groups_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of instance groups in the specified project across all zones.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, limit, filter, order_by and next_token.
 
     Returns:
         CommandResults: The instance groups aggregated by zone and, when the API returns one,
-        the informational warning under `GCP.Compute.AggregatedInstanceGroupsWarning`.
+        the informational warning under ``GCP.Compute.AggregatedInstanceGroupsWarning``.
     """
     limit = (arg_to_number(args.get("limit"))) or 50
 
@@ -6192,12 +6135,7 @@ def gcp_compute_instance_groups_aggregated_list(creds: Credentials, args: dict[s
     )
     demisto.debug(f"[GCP: gcp_compute_instance_groups_aggregated_list] Request params: {request_params}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .aggregatedList(**request_params)
-        .execute()
-    )
+    response = client.instanceGroups().aggregatedList(**request_params).execute()
 
     instance_groups = collect_aggregated_items(response, "instanceGroups")
 
@@ -6234,12 +6172,13 @@ def gcp_compute_instance_groups_aggregated_list(creds: Credentials, args: dict[s
     )
 
 
-def gcp_compute_instance_group_instances_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-instances-list", permissions=["compute.instanceGroups.list"])
+def gcp_compute_instance_group_instances_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the instances in the specified instance group.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group, instance_state, limit,
             filter, order_by and next_token.
 
@@ -6266,12 +6205,7 @@ def gcp_compute_instance_group_instances_list(creds: Credentials, args: dict[str
     )
     demisto.debug(f"[GCP: gcp_compute_instance_group_instances_list] Request params: {request_params}, body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .listInstances(**request_params, body=body)
-        .execute()
-    )
+    response = client.instanceGroups().listInstances(**request_params, body=body).execute()
 
     instances = response.get("items", [])
     next_page_token = response.get("nextPageToken")
@@ -6305,12 +6239,13 @@ def gcp_compute_instance_group_instances_list(creds: Credentials, args: dict[str
     )
 
 
-def gcp_compute_instance_group_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-insert", permissions=["compute.instanceGroups.create"])
+def gcp_compute_instance_group_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates an instance group in the specified project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, name, description, named_ports and network.
 
     Returns:
@@ -6331,12 +6266,7 @@ def gcp_compute_instance_group_insert(creds: Credentials, args: dict[str, Any]) 
     )
     demisto.debug(f"Instance group insert body for project {project_id} in zone {zone}: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .insert(project=project_id, zone=zone, body=body)
-        .execute()
-    )
+    response = client.instanceGroups().insert(project=project_id, zone=zone, body=body).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Instance Group {name} Insert Operation Started Successfully",
@@ -6354,12 +6284,13 @@ def gcp_compute_instance_group_insert(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gcp_compute_instance_group_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-delete", permissions=["compute.instanceGroups.delete"])
+def gcp_compute_instance_group_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified instance group. The instances in the group are not deleted.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone and instance_group.
 
     Returns:
@@ -6370,12 +6301,7 @@ def gcp_compute_instance_group_delete(creds: Credentials, args: dict[str, Any]) 
     instance_group = args["instance_group"]
     demisto.debug(f"Deleting instance group {instance_group} in project {project_id} and zone {zone}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .delete(project=project_id, zone=zone, instanceGroup=instance_group)
-        .execute()
-    )
+    response = client.instanceGroups().delete(project=project_id, zone=zone, instanceGroup=instance_group).execute()
 
     readable_output = tableToMarkdown(
         f"GCP Instance Group {instance_group} Delete Operation Started Successfully",
@@ -6393,13 +6319,14 @@ def gcp_compute_instance_group_delete(creds: Credentials, args: dict[str, Any]) 
     )
 
 
-def gcp_compute_instance_group_instances_add(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-instances-add", permissions=["compute.instanceGroups.update"])
+def gcp_compute_instance_group_instances_add(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Adds a list of instances to the specified instance group.
     All of the instances in the instance group must be in the same network or subnetwork.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group and instances.
 
     Returns:
@@ -6413,11 +6340,8 @@ def gcp_compute_instance_group_instances_add(creds: Credentials, args: dict[str,
     body = {"instances": [{"instance": instance} for instance in instances]}
     demisto.debug(f"Instance group {instance_group} add instances body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .addInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
-        .execute()
+        client.instanceGroups().addInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body).execute()
     )
 
     readable_output = tableToMarkdown(
@@ -6436,12 +6360,13 @@ def gcp_compute_instance_group_instances_add(creds: Credentials, args: dict[str,
     )
 
 
-def gcp_compute_instance_group_instances_remove(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-instances-remove", permissions=["compute.instanceGroups.update"])
+def gcp_compute_instance_group_instances_remove(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes one or more instances from the specified instance group, but does not delete those instances.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group and instances.
 
     Returns:
@@ -6455,11 +6380,8 @@ def gcp_compute_instance_group_instances_remove(creds: Credentials, args: dict[s
     body = {"instances": [{"instance": instance} for instance in instances]}
     demisto.debug(f"Instance group {instance_group} remove instances body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .removeInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
-        .execute()
+        client.instanceGroups().removeInstances(project=project_id, zone=zone, instanceGroup=instance_group, body=body).execute()
     )
 
     readable_output = tableToMarkdown(
@@ -6478,12 +6400,13 @@ def gcp_compute_instance_group_instances_remove(creds: Credentials, args: dict[s
     )
 
 
-def gcp_compute_instance_group_named_ports_set(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-instance-group-named-ports-set", permissions=["compute.instanceGroups.update"])
+def gcp_compute_instance_group_named_ports_set(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Sets the named ports for the specified instance group.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Command arguments including project_id, zone, instance_group, named_ports and fingerprint.
 
     Returns:
@@ -6502,11 +6425,8 @@ def gcp_compute_instance_group_named_ports_set(creds: Credentials, args: dict[st
     )
     demisto.debug(f"Instance group {instance_group} set named ports body: {body}")
 
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.instanceGroups()  # pylint: disable=E1101
-        .setNamedPorts(project=project_id, zone=zone, instanceGroup=instance_group, body=body)
-        .execute()
+        client.instanceGroups().setNamedPorts(project=project_id, zone=zone, instanceGroup=instance_group, body=body).execute()
     )
 
     readable_output = tableToMarkdown(
@@ -6525,19 +6445,19 @@ def gcp_compute_instance_group_named_ports_set(creds: Credentials, args: dict[st
     )
 
 
-def gcp_compute_zone_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zone-get", permissions=["compute.zones.get"])
+def gcp_compute_zone_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Get a specified zone resource.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): _description_
     Returns:
         CommandResults: _description_
     """
     project = args.get("project_id")
     zone = args.get("zone")
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.zones().get(project=project, zone=zone).execute()
+    response = client.zones().get(project=project, zone=zone).execute()
     data_res = {
         "status": response.get("status"),
         "name": response.get("name"),
@@ -6641,20 +6561,21 @@ def _compute_operation_poll_result(
     )
 
 
+@GCPIntegration.register("gcp-compute-zone-operation-wait", polling=True, permissions=["compute.zoneOperations.get"])
 @polling_function(
     name="gcp-compute-zone-operation-wait",
     interval=arg_to_number(demisto.args().get("interval_in_seconds")) or DEFAULT_INTERVAL_IN_SECONDS,
     timeout=arg_to_number(demisto.args().get("polling_timeout")) or DEFAULT_TIMEOUT_POLLING_COMMAND,
     requires_polling_arg=False,
 )
-def gcp_compute_zone_operation_wait(args: dict[str, Any], creds: Credentials) -> PollResult:
+def gcp_compute_zone_operation_wait(args: dict[str, Any], client: Resource) -> PollResult:
     """
     Waits for a zonal Compute Engine operation to reach the DONE status.
 
     Args:
         args (dict[str, Any]): Must include 'project_id', 'zone' and 'operation_name', and optionally
             'interval_in_seconds' and 'polling_timeout'.
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
 
     Returns:
         PollResult: The completed operation, or an indication to poll again.
@@ -6665,30 +6586,29 @@ def gcp_compute_zone_operation_wait(args: dict[str, Any], creds: Credentials) ->
     zone = extract_zone_name(args.get("zone"))
     operation_name = args.get("operation_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     return _compute_operation_poll_result(
-        operations_resource=compute.zoneOperations(),  # pylint: disable=E1101
+        operations_resource=client.zoneOperations(),
         request_kwargs={"project": project_id, "zone": zone, "operation": operation_name},
         command_name="gcp-compute-zone-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
     )
 
 
+@GCPIntegration.register("gcp-compute-region-operation-wait", polling=True, permissions=["compute.regionOperations.get"])
 @polling_function(
     name="gcp-compute-region-operation-wait",
     interval=arg_to_number(demisto.args().get("interval_in_seconds")) or DEFAULT_INTERVAL_IN_SECONDS,
     timeout=arg_to_number(demisto.args().get("polling_timeout")) or DEFAULT_TIMEOUT_POLLING_COMMAND,
     requires_polling_arg=False,
 )
-def gcp_compute_region_operation_wait(args: dict[str, Any], creds: Credentials) -> PollResult:
+def gcp_compute_region_operation_wait(args: dict[str, Any], client: Resource) -> PollResult:
     """
     Waits for a regional Compute Engine operation to reach the DONE status.
 
     Args:
         args (dict[str, Any]): Must include 'project_id', 'region' and 'operation_name', and optionally
             'interval_in_seconds' and 'polling_timeout'.
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
 
     Returns:
         PollResult: The completed operation, or an indication to poll again.
@@ -6699,30 +6619,29 @@ def gcp_compute_region_operation_wait(args: dict[str, Any], creds: Credentials) 
     region = extract_region_name(args.get("region"))
     operation_name = args.get("operation_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     return _compute_operation_poll_result(
-        operations_resource=compute.regionOperations(),  # pylint: disable=E1101
+        operations_resource=client.regionOperations(),
         request_kwargs={"project": project_id, "region": region, "operation": operation_name},
         command_name="gcp-compute-region-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
     )
 
 
+@GCPIntegration.register("gcp-compute-global-operation-wait", polling=True, permissions=["compute.globalOperations.get"])
 @polling_function(
     name="gcp-compute-global-operation-wait",
     interval=arg_to_number(demisto.args().get("interval_in_seconds")) or DEFAULT_INTERVAL_IN_SECONDS,
     timeout=arg_to_number(demisto.args().get("polling_timeout")) or DEFAULT_TIMEOUT_POLLING_COMMAND,
     requires_polling_arg=False,
 )
-def gcp_compute_global_operation_wait(args: dict[str, Any], creds: Credentials) -> PollResult:
+def gcp_compute_global_operation_wait(args: dict[str, Any], client: Resource) -> PollResult:
     """
     Waits for a global Compute Engine operation to reach the DONE status.
 
     Args:
         args (dict[str, Any]): Must include 'project_id' and 'operation_name', and optionally
             'interval_in_seconds' and 'polling_timeout'.
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
 
     Returns:
         PollResult: The completed operation, or an indication to poll again.
@@ -6732,22 +6651,21 @@ def gcp_compute_global_operation_wait(args: dict[str, Any], creds: Credentials) 
     project_id = args.get("project_id")
     operation_name = args.get("operation_name")
 
-    compute = GCPServices.COMPUTE.build(creds)
-
     return _compute_operation_poll_result(
-        operations_resource=compute.globalOperations(),  # pylint: disable=E1101
+        operations_resource=client.globalOperations(),
         request_kwargs={"project": project_id, "operation": operation_name},
         command_name="gcp-compute-global-operation-wait",
         outputs_prefix="GCP.Compute.Operations",
     )
 
 
-def gcp_compute_zones_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zones-list", permissions=["compute.zones.list"])
+def gcp_compute_zones_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of zone resources available to the specified project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500). Defaults to 50.
@@ -6756,8 +6674,8 @@ def gcp_compute_zones_list(creds: Credentials, args: dict[str, Any]) -> CommandR
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: Object containing the list of zones under `GCP.Compute.Zones`
-        and the pagination token under `GCP.Compute.ZonesNextToken`.
+        CommandResults: Object containing the list of zones under ``GCP.Compute.Zones``
+        and the pagination token under ``GCP.Compute.ZonesNextToken``.
     """
     project = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or DEFAULT_LIST_LIMIT
@@ -6773,8 +6691,7 @@ def gcp_compute_zones_list(creds: Credentials, args: dict[str, Any]) -> CommandR
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: gcp_compute_zones_list] Request params: {params}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.zones().list(**params).execute()  # pylint: disable=E1101
+    response = client.zones().list(**params).execute()
 
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
@@ -6802,11 +6719,12 @@ def gcp_compute_zones_list(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def gcp_compute_network_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-network-insert", permissions=["compute.networks.create"])
+def gcp_compute_network_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a subnet-mode network in the specified project using the data provided.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Arguments including:
             - name: Name of the network
             - description: Optional description
@@ -6842,10 +6760,9 @@ def gcp_compute_network_insert(creds: Credentials, args: dict[str, Any]) -> Comm
     # Project ID
     project = args.get("project_id")
     # Build the compute service
-    compute = GCPServices.COMPUTE.build(creds)
 
     # Execute the insert network request
-    response = compute.networks().insert(project=project, body=config).execute()
+    response = client.networks().insert(project=project, body=config).execute()
 
     # Prepare output
     data_res = {
@@ -6871,11 +6788,12 @@ def gcp_compute_network_insert(creds: Credentials, args: dict[str, Any]) -> Comm
     )
 
 
-def gcp_compute_network_peering_add(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-network-peering-add", permissions=["compute.networks.addPeering"])
+def gcp_compute_network_peering_add(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Adds a peering to the specified network.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Arguments including 'network' and the peering configuration.
     Returns:
         CommandResults: The result of the add peering operation.
@@ -6893,9 +6811,8 @@ def gcp_compute_network_peering_add(creds: Credentials, args: dict[str, Any]) ->
         }
     )
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Add peering config for network {network} in project {project}: {config}")
-    response = compute.networks().addPeering(project=project, network=network, body=config).execute()  # pylint: disable=E1101
+    response = client.networks().addPeering(project=project, network=network, body=config).execute()
 
     readable_output = tableToMarkdown(
         "Google Cloud Compute Operations", response, headers=OPERATION_TABLE, removeNull=True, headerTransform=pascalToSpace
@@ -6910,11 +6827,12 @@ def gcp_compute_network_peering_add(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def gcp_compute_network_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-network-delete", permissions=["compute.networks.delete"])
+def gcp_compute_network_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified network.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Arguments including 'network', the name of the network to delete.
     Returns:
         CommandResults: The result of the delete network operation.
@@ -6922,9 +6840,8 @@ def gcp_compute_network_delete(creds: Credentials, args: dict[str, Any]) -> Comm
     project = args.get("project_id")
     network = args.get("network")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Deleting network {network} in project {project}")
-    response = compute.networks().delete(project=project, network=network).execute()  # pylint: disable=E1101
+    response = client.networks().delete(project=project, network=network).execute()
 
     readable_output = tableToMarkdown(
         "Google Cloud Compute Operations", response, headers=OPERATION_TABLE, removeNull=True, headerTransform=pascalToSpace
@@ -6939,11 +6856,12 @@ def gcp_compute_network_delete(creds: Credentials, args: dict[str, Any]) -> Comm
     )
 
 
-def gcp_compute_network_peering_remove(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-network-peering-remove", permissions=["compute.networks.removePeering"])
+def gcp_compute_network_peering_remove(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Removes a peering from the specified network.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Arguments including 'network' and 'name', the name of the peering to remove.
     Returns:
         CommandResults: The result of the remove peering operation.
@@ -6953,9 +6871,8 @@ def gcp_compute_network_peering_remove(creds: Credentials, args: dict[str, Any])
 
     config: dict[str, Any] = {"name": args.get("name")}
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP] Remove peering config for network {network} in project {project}: {config}")
-    response = compute.networks().removePeering(project=project, network=network, body=config).execute()  # pylint: disable=E1101
+    response = client.networks().removePeering(project=project, network=network, body=config).execute()
 
     readable_output = tableToMarkdown(
         "Google Cloud Compute Operations", response, headers=OPERATION_TABLE, removeNull=True, headerTransform=pascalToSpace
@@ -6970,9 +6887,17 @@ def gcp_compute_network_peering_remove(creds: Credentials, args: dict[str, Any])
     )
 
 
-def gcp_compute_networks_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-networks-list", permissions=["compute.networks.list"])
+def gcp_compute_networks_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of networks available to the specified project.
+
+    Args:
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
+        args (dict[str, Any]): Command arguments including project_id, limit, filters, order_by and page_token.
+
+    Returns:
+        CommandResults: The networks under ``GCP.Compute.Networks`` and the pagination token in ``GCP.Compute``.
     """
     project = args.get("project_id")
     limit = (arg_to_number(args.get("limit")) or 50) if args.get("limit", "50") != "0" else 0
@@ -6983,9 +6908,8 @@ def gcp_compute_networks_list(creds: Credentials, args: dict[str, Any]) -> Comma
     validate_limit(limit)
 
     data_res = []
-    compute = GCPServices.COMPUTE.build(creds)
     response = (
-        compute.networks()
+        client.networks()
         .list(
             project=project,
             filter=filters,
@@ -7051,27 +6975,27 @@ def gcp_compute_networks_list(creds: Credentials, args: dict[str, Any]) -> Comma
     )
 
 
-def compute_address_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-address-get", permissions=["compute.addresses.get"])
+def compute_address_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified regional address resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): Name of the region for this request.
             - address (str): Name of the address resource to return.
 
     Returns:
-        CommandResults: Object containing the address details under `GCP.Compute.Addresses`.
+        CommandResults: Object containing the address details under ``GCP.Compute.Addresses``.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     address = args.get("address")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP: compute_address_get] Request params: {project_id=}, {region=}, {address=}")
-    response = compute.addresses().get(project=project_id, region=region, address=address).execute()  # pylint: disable=E1101
+    response = client.addresses().get(project=project_id, region=region, address=address).execute()
 
     hr = tableToMarkdown(
         f"GCP Compute Address: {address}",
@@ -7088,12 +7012,13 @@ def compute_address_get(creds: Credentials, args: dict[str, Any]) -> CommandResu
     )
 
 
-def compute_address_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-address-list", permissions=["compute.addresses.list"])
+def compute_address_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of regional address resources in the specified region.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): Name of the region for this request.
@@ -7104,7 +7029,7 @@ def compute_address_list(creds: Credentials, args: dict[str, Any]) -> CommandRes
 
     Returns:
         CommandResults: Object containing the list of addresses,
-        with `GCP.Compute.Addresses` and `GCP.Compute.AddressesNextToken` context outputs.
+        with ``GCP.Compute.Addresses`` and ``GCP.Compute.AddressesNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7124,9 +7049,8 @@ def compute_address_list(creds: Credentials, args: dict[str, Any]) -> CommandRes
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP: compute_address_list] Request params: {params}")
-    response = compute.addresses().list(**params).execute()  # pylint: disable=E1101
+    response = client.addresses().list(**params).execute()
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
 
@@ -7156,12 +7080,13 @@ def compute_address_list(creds: Credentials, args: dict[str, Any]) -> CommandRes
     )
 
 
-def compute_address_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-address-aggregated-list", permissions=["compute.addresses.list"])
+def compute_address_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of regional address resources across all regions.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500). Defaults to 50.
@@ -7171,7 +7096,7 @@ def compute_address_aggregated_list(creds: Credentials, args: dict[str, Any]) ->
 
     Returns:
         CommandResults: Object containing the aggregated list of addresses,
-        with `GCP.Compute.Addresses` and `GCP.Compute.AggregatedAddressesNextToken` context outputs.
+        with ``GCP.Compute.Addresses`` and ``GCP.Compute.AggregatedAddressesNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -7189,9 +7114,8 @@ def compute_address_aggregated_list(creds: Credentials, args: dict[str, Any]) ->
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP: compute_address_aggregated_list] Request params: {params}")
-    response = compute.addresses().aggregatedList(**params).execute()  # pylint: disable=E1101
+    response = client.addresses().aggregatedList(**params).execute()
     next_token = response.get("nextPageToken")
 
     items: list[dict[str, Any]] = []
@@ -7224,12 +7148,13 @@ def compute_address_aggregated_list(creds: Credentials, args: dict[str, Any]) ->
     )
 
 
-def compute_address_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-address-insert", permissions=["compute.addresses.create"])
+def compute_address_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a regional address resource in the specified project using the data included in the request.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): Name of the region for this request.
@@ -7245,7 +7170,7 @@ def compute_address_insert(creds: Credentials, args: dict[str, Any]) -> CommandR
 
     Returns:
         CommandResults: Object containing the operation details of the address insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7264,9 +7189,8 @@ def compute_address_insert(creds: Credentials, args: dict[str, Any]) -> CommandR
     }
     remove_nulls_from_dictionary(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"Address insert body for {name} in project {project_id}: {body}")
-    response = compute.addresses().insert(project=project_id, region=region, body=body).execute()  # pylint: disable=E1101
+    response = client.addresses().insert(project=project_id, region=region, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Address Insert Operation Started Successfully",
@@ -7284,12 +7208,13 @@ def compute_address_insert(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def compute_address_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-address-delete", permissions=["compute.addresses.delete"])
+def compute_address_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified regional address resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): Name of the region for this request.
@@ -7297,15 +7222,14 @@ def compute_address_delete(creds: Credentials, args: dict[str, Any]) -> CommandR
 
     Returns:
         CommandResults: Object containing the operation details of the address delete request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     address = args.get("address")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP: compute_address_delete] Request params: {project_id=}, {region=}, {address=}")
-    response = compute.addresses().delete(project=project_id, region=region, address=address).execute()  # pylint: disable=E1101
+    response = client.addresses().delete(project=project_id, region=region, address=address).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Address Delete Operation Started Successfully",
@@ -7323,25 +7247,25 @@ def compute_address_delete(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def compute_global_address_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-address-get", permissions=["compute.globalAddresses.get"])
+def compute_global_address_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified global address resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - address (str): Name of the address resource to return.
 
     Returns:
-        CommandResults: Object containing the address details under `GCP.Compute.Addresses`.
+        CommandResults: Object containing the address details under ``GCP.Compute.Addresses``.
     """
     project_id = args.get("project_id")
     address = args.get("address")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP: compute_global_address_get] Request params: {project_id=}, {address=}")
-    response = compute.globalAddresses().get(project=project_id, address=address).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().get(project=project_id, address=address).execute()
 
     hr = tableToMarkdown(
         f"GCP Compute Global Address: {address}",
@@ -7358,12 +7282,13 @@ def compute_global_address_get(creds: Credentials, args: dict[str, Any]) -> Comm
     )
 
 
-def compute_global_address_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-address-list", permissions=["compute.globalAddresses.list"])
+def compute_global_address_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the list of global address resources.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500). Defaults to 50.
@@ -7373,7 +7298,7 @@ def compute_global_address_list(creds: Credentials, args: dict[str, Any]) -> Com
 
     Returns:
         CommandResults: Object containing the list of global addresses,
-        with `GCP.Compute.Addresses` and `GCP.Compute.GlobalAddressesNextToken` context outputs.
+        with ``GCP.Compute.Addresses`` and ``GCP.Compute.GlobalAddressesNextToken`` context outputs.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -7391,9 +7316,8 @@ def compute_global_address_list(creds: Credentials, args: dict[str, Any]) -> Com
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP: compute_global_address_list] Request params: {params}")
-    response = compute.globalAddresses().list(**params).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().list(**params).execute()
     items = response.get("items", [])
     next_token = response.get("nextPageToken")
 
@@ -7423,12 +7347,13 @@ def compute_global_address_list(creds: Credentials, args: dict[str, Any]) -> Com
     )
 
 
-def compute_global_address_insert(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-address-insert", permissions=["compute.globalAddresses.create"])
+def compute_global_address_insert(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Creates a global address resource in the specified project using the data included in the request.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - name (str): Name of the address resource to create.
@@ -7444,7 +7369,7 @@ def compute_global_address_insert(creds: Credentials, args: dict[str, Any]) -> C
 
     Returns:
         CommandResults: Object containing the operation details of the global address insert request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     name = args.get("name")
@@ -7463,9 +7388,8 @@ def compute_global_address_insert(creds: Credentials, args: dict[str, Any]) -> C
     }
     remove_nulls_from_dictionary(body)
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"Global address insert body for {name} in project {project_id}: {body}")
-    response = compute.globalAddresses().insert(project=project_id, body=body).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().insert(project=project_id, body=body).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Global Address Insert Operation Started Successfully",
@@ -7483,26 +7407,26 @@ def compute_global_address_insert(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_global_address_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-address-delete", permissions=["compute.globalAddresses.delete"])
+def compute_global_address_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified global address resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - address (str): Name of the address resource to delete.
 
     Returns:
         CommandResults: Object containing the operation details of the global address delete request,
-        with `GCP.Compute.Operations` context output.
+        with ``GCP.Compute.Operations`` context output.
     """
     project_id = args.get("project_id")
     address = args.get("address")
 
-    compute = GCPServices.COMPUTE.build(creds)
     demisto.debug(f"[GCP: compute_global_address_delete] Request params: {project_id=}, {address=}")
-    response = compute.globalAddresses().delete(project=project_id, address=address).execute()  # pylint: disable=E1101
+    response = client.globalAddresses().delete(project=project_id, address=address).execute()
 
     hr = tableToMarkdown(
         "Google Cloud Compute Global Address Delete Operation Started Successfully",
@@ -7520,11 +7444,12 @@ def compute_global_address_delete(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def gcp_compute_machine_type_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-machine-type-get", permissions=["compute.machineTypes.get"])
+def gcp_compute_machine_type_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Returns the specified machine type.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'machine_type' and 'zone'.
 
     Returns:
@@ -7534,10 +7459,7 @@ def gcp_compute_machine_type_get(creds: Credentials, args: dict[str, Any]) -> Co
     zone = extract_zone_name(args.get("zone"))
     machine_type = args.get("machine_type")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = (
-        compute.machineTypes().get(project=project_id, zone=zone, machineType=machine_type).execute()  # pylint: disable=E1101
-    )
+    response = client.machineTypes().get(project=project_id, zone=zone, machineType=machine_type).execute()
     demisto.debug(f"GCP Compute machine type get response for {project_id}: retrieved machine type {response.get('name')}")
 
     readable_output = tableToMarkdown(
@@ -7557,11 +7479,12 @@ def gcp_compute_machine_type_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def gcp_compute_machine_types_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-machine-types-list", permissions=["compute.machineTypes.list"])
+def gcp_compute_machine_types_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves a list of machine types available in the specified zone.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): Must include 'zone'. May include 'limit', 'filter', 'order_by' and 'next_token'.
 
     Returns:
@@ -7582,8 +7505,7 @@ def gcp_compute_machine_types_list(creds: Credentials, args: dict[str, Any]) -> 
     )
     demisto.debug(f"GCP Compute machine types list request arguments: {kwargs}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.machineTypes().list(**kwargs).execute()  # pylint: disable=E1101
+    response = client.machineTypes().list(**kwargs).execute()
     machine_types = response.get("items", [])
     next_page_token = response.get("nextPageToken")
     demisto.debug(
@@ -7610,11 +7532,12 @@ def gcp_compute_machine_types_list(creds: Credentials, args: dict[str, Any]) -> 
     )
 
 
-def gcp_compute_machine_types_aggregated_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-machine-types-aggregated-list", permissions=["compute.machineTypes.list"])
+def gcp_compute_machine_types_aggregated_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves an aggregated list of machine types across all zones of the specified project.
     Args:
-        creds (Credentials): GCP credentials.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict[str, Any]): May include 'limit', 'filter', 'order_by' and 'next_token'.
 
     Returns:
@@ -7634,8 +7557,7 @@ def gcp_compute_machine_types_aggregated_list(creds: Credentials, args: dict[str
     )
     demisto.debug(f"GCP Compute machine types aggregated list request arguments: {kwargs}")
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.machineTypes().aggregatedList(**kwargs).execute()  # pylint: disable=E1101
+    response = client.machineTypes().aggregatedList(**kwargs).execute()
     machine_types: list[dict[str, Any]] = []
     for scope, scoped_list in response.get("items", {}).items():
         if warning := scoped_list.get("warning"):
@@ -7668,23 +7590,23 @@ def gcp_compute_machine_types_aggregated_list(creds: Credentials, args: dict[str
     )
 
 
-def compute_global_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-operation-get", permissions=["compute.globalOperations.get"])
+def compute_global_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified global Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - operation (str): The name of the Operations resource to return.
 
     Returns:
-        CommandResults: Object containing the operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.globalOperations().get(project=project_id, operation=operation).execute()  # pylint: disable=E1101
+    response = client.globalOperations().get(project=project_id, operation=operation).execute()
     demisto.debug(f"[GCP] Retrieved global operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Global Operation: {operation}",
@@ -7702,25 +7624,25 @@ def compute_global_operation_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def compute_zone_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zone-operation-get", permissions=["compute.zoneOperations.get"])
+def compute_zone_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified zone-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - zone (str): The name of the zone for this request.
             - operation (str): The name of the Operations resource to return.
 
     Returns:
-        CommandResults: Object containing the operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.zoneOperations().get(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
+    response = client.zoneOperations().get(project=project_id, zone=zone, operation=operation).execute()
     demisto.debug(f"[GCP] Retrieved zone operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Zone Operation: {operation}",
@@ -7738,25 +7660,25 @@ def compute_zone_operation_get(creds: Credentials, args: dict[str, Any]) -> Comm
     )
 
 
-def compute_region_operation_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-region-operation-get", permissions=["compute.regionOperations.get"])
+def compute_region_operation_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the specified region-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The name of the region for this request.
             - operation (str): The name of the Operations resource to return.
 
     Returns:
-        CommandResults: Object containing the operation details under `GCP.Compute.Operations`.
+        CommandResults: Object containing the operation details under ``GCP.Compute.Operations``.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.regionOperations().get(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
+    response = client.regionOperations().get(project=project_id, region=region, operation=operation).execute()
     demisto.debug(f"[GCP] Retrieved region operation {response.get('name')} with status {response.get('status')}.")
     hr = tableToMarkdown(
         f"GCP Compute Region Operation: {operation}",
@@ -7774,12 +7696,13 @@ def compute_region_operation_get(creds: Credentials, args: dict[str, Any]) -> Co
     )
 
 
-def compute_global_operation_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-operation-list", permissions=["compute.globalOperations.list"])
+def compute_global_operation_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the global Operations resources in the specified GCP project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500).
@@ -7788,8 +7711,8 @@ def compute_global_operation_list(creds: Credentials, args: dict[str, Any]) -> C
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing the list of operations under `GCP.Compute.Operations`
-        and pagination token under `GCP.Compute.GlobalOperationsNextToken`.
+        CommandResults: Object containing the list of operations under ``GCP.Compute.Operations``
+        and pagination token under ``GCP.Compute.GlobalOperationsNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit")) or 50
@@ -7807,8 +7730,7 @@ def compute_global_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.globalOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.globalOperations().list(**params).execute()
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} global operations for project {project_id}.")
     if not items:
@@ -7832,12 +7754,13 @@ def compute_global_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_zone_operation_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zone-operation-list", permissions=["compute.zoneOperations.list"])
+def compute_zone_operation_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the zone-specific Operations resources in the specified GCP project and zone.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - zone (str): The name of the zone for this request.
@@ -7847,8 +7770,8 @@ def compute_zone_operation_list(creds: Credentials, args: dict[str, Any]) -> Com
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing the list of operations under `GCP.Compute.Operations`
-        and pagination token under `GCP.Compute.ZoneOperationsNextToken`.
+        CommandResults: Object containing the list of operations under ``GCP.Compute.Operations``
+        and pagination token under ``GCP.Compute.ZoneOperationsNextToken``.
     """
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
@@ -7868,8 +7791,7 @@ def compute_zone_operation_list(creds: Credentials, args: dict[str, Any]) -> Com
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.zoneOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.zoneOperations().list(**params).execute()
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} zone operations for project {project_id} in zone {zone}.")
     if not items:
@@ -7893,12 +7815,13 @@ def compute_zone_operation_list(creds: Credentials, args: dict[str, Any]) -> Com
     )
 
 
-def compute_region_operation_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-region-operation-list", permissions=["compute.regionOperations.list"])
+def compute_region_operation_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists the region-specific Operations resources in the specified GCP project and region.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The name of the region for this request.
@@ -7908,8 +7831,8 @@ def compute_region_operation_list(creds: Credentials, args: dict[str, Any]) -> C
             - order_by (str, optional): Sorts list results by a certain order.
 
     Returns:
-        CommandResults: Object containing the list of operations under `GCP.Compute.Operations`
-        and pagination token under `GCP.Compute.RegionOperationsNextToken`.
+        CommandResults: Object containing the list of operations under ``GCP.Compute.Operations``
+        and pagination token under ``GCP.Compute.RegionOperationsNextToken``.
     """
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
@@ -7929,8 +7852,7 @@ def compute_region_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     }
     remove_nulls_from_dictionary(params)
 
-    compute = GCPServices.COMPUTE.build(creds)
-    response = compute.regionOperations().list(**params).execute()  # pylint: disable=E1101
+    response = client.regionOperations().list(**params).execute()
     items = response.get("items", [])
     demisto.debug(f"[GCP] Retrieved {len(items)} region operations for project {project_id} in region {region}.")
     if not items:
@@ -7954,12 +7876,13 @@ def compute_region_operation_list(creds: Credentials, args: dict[str, Any]) -> C
     )
 
 
-def compute_global_operation_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-global-operation-delete", permissions=["compute.globalOperations.delete"])
+def compute_global_operation_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified global Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - operation (str): The name of the Operations resource to delete.
@@ -7969,17 +7892,17 @@ def compute_global_operation_delete(creds: Credentials, args: dict[str, Any]) ->
     """
     project_id = args.get("project_id")
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    compute.globalOperations().delete(project=project_id, operation=operation).execute()  # pylint: disable=E1101
+    client.globalOperations().delete(project=project_id, operation=operation).execute()
     return CommandResults(readable_output=f"Global operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
-def compute_zone_operation_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-zone-operation-delete", permissions=["compute.zoneOperations.delete"])
+def compute_zone_operation_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified zone-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - zone (str): The name of the zone for this request.
@@ -7991,17 +7914,17 @@ def compute_zone_operation_delete(creds: Credentials, args: dict[str, Any]) -> C
     project_id = args.get("project_id")
     zone = extract_zone_name(args.get("zone"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    compute.zoneOperations().delete(project=project_id, zone=zone, operation=operation).execute()  # pylint: disable=E1101
+    client.zoneOperations().delete(project=project_id, zone=zone, operation=operation).execute()
     return CommandResults(readable_output=f"Zone operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
-def compute_region_operation_delete(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-compute-region-operation-delete", permissions=["compute.regionOperations.delete"])
+def compute_region_operation_delete(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Deletes the specified region-specific Operations resource.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Compute Engine API.
+        client (Resource): Compute Engine API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The name of the region for this request.
@@ -8013,17 +7936,17 @@ def compute_region_operation_delete(creds: Credentials, args: dict[str, Any]) ->
     project_id = args.get("project_id")
     region = extract_region_name(args.get("region"))
     operation = args.get("operation")
-    compute = GCPServices.COMPUTE.build(creds)
-    compute.regionOperations().delete(project=project_id, region=region, operation=operation).execute()  # pylint: disable=E1101
+    client.regionOperations().delete(project=project_id, region=region, operation=operation).execute()
     return CommandResults(readable_output=f"Region operation '{operation}' was successfully deleted from project '{project_id}'.")
 
 
-def cloud_run_function_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudrun-functions-list", permissions=["cloudfunctions.functions.list"])
+def cloud_run_function_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists Google Cloud Run functions in the specified project and region.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str, optional): The region of the functions. Defaults to all regions ("-").
@@ -8033,8 +7956,8 @@ def cloud_run_function_list(creds: Credentials, args: dict[str, Any]) -> Command
             - order_by (str, optional): The sort order of the returned functions.
 
     Returns:
-        CommandResults: Object containing the list of Cloud Functions under `GCP.CloudRun.Functions`,
-        with the continuation token under `GCP.CloudRun.FunctionsNextToken`.
+        CommandResults: Object containing the list of Cloud Functions under ``GCP.CloudRun.Functions``,
+        with the continuation token under ``GCP.CloudRun.FunctionsNextToken``.
     """
     project_id = args.get("project_id")
     # "-" is the API's wildcard for "every location".
@@ -8053,8 +7976,7 @@ def cloud_run_function_list(creds: Credentials, args: dict[str, Any]) -> Command
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: cloud_run_function_list] Listing functions with params: {params}")
 
-    service = GCPServices.CLOUD_FUNCTIONS.build(creds)
-    response = service.projects().locations().functions().list(**params).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().list(**params).execute()
     functions = response.get("functions", [])
     if not functions:
         return CommandResults(readable_output="No functions found.", raw_response=response)
@@ -8085,20 +8007,21 @@ def cloud_run_function_list(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def cloud_run_location_list(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudrun-locations-list", permissions=["cloudfunctions.locations.list"])
+def cloud_run_location_list(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Lists all locations (regions) available for Google Cloud Run functions in the project.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - limit (int, optional): Maximum number of results to return (1-500).
             - next_token (str, optional): Token to retrieve the next page of results.
 
     Returns:
-        CommandResults: Object containing the list of locations under `GCP.CloudRun.Locations`,
-        with the continuation token under `GCP.CloudRun.LocationsNextToken`.
+        CommandResults: Object containing the list of locations under ``GCP.CloudRun.Locations``,
+        with the continuation token under ``GCP.CloudRun.LocationsNextToken``.
     """
     project_id = args.get("project_id")
     limit = arg_to_number(args.get("limit"))
@@ -8113,8 +8036,7 @@ def cloud_run_location_list(creds: Credentials, args: dict[str, Any]) -> Command
     remove_nulls_from_dictionary(params)
     demisto.debug(f"[GCP: cloud_run_location_list] Listing locations with params: {params}")
 
-    service = GCPServices.CLOUD_FUNCTIONS.build(creds)
-    response = service.projects().locations().list(**params).execute()  # pylint: disable=E1101
+    response = client.projects().locations().list(**params).execute()
     locations = response.get("locations", [])
     if not locations:
         return CommandResults(readable_output="No locations found.", raw_response=response)
@@ -8138,19 +8060,20 @@ def cloud_run_location_list(creds: Credentials, args: dict[str, Any]) -> Command
     )
 
 
-def cloud_run_function_get(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudrun-function-get", permissions=["cloudfunctions.functions.get"])
+def cloud_run_function_get(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Retrieves the details of a specific Google Cloud Run function.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The region of the function.
             - function_name (str): The name of the function to retrieve.
 
     Returns:
-        CommandResults: Object containing the function details under `GCP.CloudRun.Functions`.
+        CommandResults: Object containing the function details under ``GCP.CloudRun.Functions``.
     """
     project_id = args.get("project_id")
     region = args.get("region")
@@ -8158,8 +8081,7 @@ def cloud_run_function_get(creds: Credentials, args: dict[str, Any]) -> CommandR
     name = f"projects/{project_id}/locations/{region}/functions/{function_name}"
     demisto.debug(f"[GCP: cloud_run_function_get] Getting function: {name}")
 
-    service = GCPServices.CLOUD_FUNCTIONS.build(creds)
-    response = service.projects().locations().functions().get(name=name).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().get(name=name).execute()
     readable_output = tableToMarkdown(
         f"GCP Cloud Function: {function_name}",
         response,
@@ -8175,12 +8097,13 @@ def cloud_run_function_get(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-def cloud_function_execute(creds: Credentials, args: dict[str, Any]) -> CommandResults:
+@GCPIntegration.register("gcp-cloudfunctions-function-execute", permissions=["cloudfunctions.functions.call"])
+def cloud_function_execute(client: Resource, args: dict[str, Any]) -> CommandResults:
     """
     Synchronously invokes a deployed Google Cloud (1st Gen) function and returns its execution result.
 
     Args:
-        creds (Credentials): Authorized GCP credentials used to access the Cloud Functions API.
+        client (Resource): Cloud Functions (v1) API client, built by ``GCPIntegration.get_client``.
         args (dict): Command arguments including:
             - project_id (str): The GCP project ID.
             - region (str): The region of the function.
@@ -8188,7 +8111,7 @@ def cloud_function_execute(creds: Credentials, args: dict[str, Any]) -> CommandR
             - data (str, optional): The input data passed to the function, as a JSON-encoded string.
 
     Returns:
-        CommandResults: Object containing the execution result under `GCP.CloudFunctions.Execution`.
+        CommandResults: Object containing the execution result under ``GCP.CloudFunctions.Execution``.
     """
     project_id = args.get("project_id")
     region = args.get("region")
@@ -8198,8 +8121,7 @@ def cloud_function_execute(creds: Credentials, args: dict[str, Any]) -> CommandR
     demisto.debug(f"[GCP: cloud_function_execute] Executing function: {name}")
 
     # functions().call (synchronous invocation) is only exposed by the v1 Cloud Functions API.
-    service = GCPServices.CLOUD_FUNCTIONS_V1.build(creds)
-    response = service.projects().locations().functions().call(name=name, body={"data": data}).execute()  # pylint: disable=E1101
+    response = client.projects().locations().functions().call(name=name, body={"data": data}).execute()
     readable_output = tableToMarkdown(
         f"GCP Cloud Function Execution: {function_name}",
         response,
@@ -8215,195 +8137,9 @@ def cloud_function_execute(creds: Credentials, args: dict[str, Any]) -> CommandR
     )
 
 
-# Existing handlers take (creds, args), except polling handlers (see POLLING_COMMANDS) which take (args, creds).
-# New commands should register with @GCPIntegration.register instead of being added here.
-COMMANDS_MAPPING: dict[str, Callable] = {
-    # Compute Engine commands
-    "gcp-compute-firewall-patch": compute_firewall_patch,
-    "gcp-compute-firewall-insert": compute_firewall_insert,
-    "gcp-compute-firewall-list": compute_firewall_list,
-    "gcp-compute-firewalls-list": compute_firewall_list,
-    "gcp-compute-firewall-get": compute_firewall_get,
-    "gcp-compute-firewall-delete": compute_firewall_delete,
-    "gcp-compute-address-get": compute_address_get,
-    "gcp-compute-address-list": compute_address_list,
-    "gcp-compute-address-aggregated-list": compute_address_aggregated_list,
-    "gcp-compute-address-insert": compute_address_insert,
-    "gcp-compute-address-delete": compute_address_delete,
-    "gcp-compute-global-address-get": compute_global_address_get,
-    "gcp-compute-global-address-list": compute_global_address_list,
-    "gcp-compute-global-address-insert": compute_global_address_insert,
-    "gcp-compute-global-address-delete": compute_global_address_delete,
-    "gcp-compute-snapshots-list": compute_snapshots_list,
-    "gcp-compute-snapshot-get": compute_snapshot_get,
-    "gcp-compute-snapshot-delete": compute_snapshot_delete,
-    "gcp-compute-snapshot-labels-set": compute_snapshot_labels_set,
-    "gcp-compute-disks-list": compute_disks_list,
-    "gcp-compute-disks-aggregated-list": compute_disks_aggregated_list,
-    "gcp-compute-disk-get": compute_disk_get,
-    "gcp-compute-disk-insert": compute_disk_insert,
-    "gcp-compute-disk-delete": compute_disk_delete,
-    "gcp-compute-disk-resize": compute_disk_resize,
-    "gcp-compute-disk-labels-set": compute_disk_labels_set,
-    "gcp-compute-disk-snapshot-create": compute_disk_snapshot_create,
-    "gcp-compute-disk-types-list": compute_disk_types_list,
-    "gcp-compute-disk-types-aggregated-list": compute_disk_types_aggregated_list,
-    "gcp-compute-disk-type-get": compute_disk_type_get,
-    "gcp-compute-instances-aggregated-list-by-ip": compute_instances_aggregated_list_by_ip,
-    "gcp-compute-network-tag-set": compute_network_tag_set,
-    "gcp-compute-subnet-update": compute_subnet_update,
-    "gcp-compute-instance-service-account-set": compute_instance_service_account_set,
-    "gcp-compute-instance-service-account-remove": compute_instance_service_account_remove,
-    "gcp-compute-instance-start": compute_instance_start,
-    "gcp-compute-instance-stop": compute_instance_stop,
-    "gcp-compute-instance-insert": compute_instance_insert,
-    "gcp-compute-instance-delete": compute_instance_delete,
-    "gcp-compute-instance-reset": compute_instance_reset,
-    "gcp-compute-instance-metadata-set": compute_instance_metadata_set,
-    "gcp-compute-instance-machine-type-set": compute_instance_machine_type_set,
-    "gcp-compute-instances-aggregated-list": compute_instances_aggregated_list,
-    "gcp-compute-instances-list": gcp_compute_instances_list_command,
-    "gcp-compute-instance-get": gcp_compute_instance_get_command,
-    "gcp-compute-instance-labels-set": gcp_compute_instance_label_set_command,
-    "gcp-compute-network-get": gcp_compute_network_get_command,
-    "gcp-compute-image-get": gcp_compute_image_get,
-    "gcp-compute-image-get-from-family": gcp_compute_image_get_from_family,
-    "gcp-compute-images-list": gcp_compute_images_list,
-    "gcp-compute-image-delete": gcp_compute_image_delete,
-    "gcp-compute-image-labels-set": gcp_compute_image_labels_set,
-    "gcp-compute-image-insert": gcp_compute_image_insert,
-    "gcp-compute-instance-group-get": gcp_compute_instance_group_get,
-    "gcp-compute-instance-groups-list": gcp_compute_instance_groups_list,
-    "gcp-compute-instance-groups-aggregated-list": gcp_compute_instance_groups_aggregated_list,
-    "gcp-compute-instance-group-instances-list": gcp_compute_instance_group_instances_list,
-    "gcp-compute-instance-group-insert": gcp_compute_instance_group_insert,
-    "gcp-compute-instance-group-delete": gcp_compute_instance_group_delete,
-    "gcp-compute-instance-group-instances-add": gcp_compute_instance_group_instances_add,
-    "gcp-compute-instance-group-instances-remove": gcp_compute_instance_group_instances_remove,
-    "gcp-compute-instance-group-named-ports-set": gcp_compute_instance_group_named_ports_set,
-    "gcp-compute-region-get": gcp_compute_region_get,
-    "gcp-compute-zone-get": gcp_compute_zone_get,
-    "gcp-compute-zones-list": gcp_compute_zones_list,
-    "gcp-compute-zone-operation-wait": gcp_compute_zone_operation_wait,
-    "gcp-compute-region-operation-wait": gcp_compute_region_operation_wait,
-    "gcp-compute-global-operation-wait": gcp_compute_global_operation_wait,
-    "gcp-compute-networks-list": gcp_compute_networks_list,
-    "gcp-compute-network-insert": gcp_compute_network_insert,
-    "gcp-compute-network-peering-add": gcp_compute_network_peering_add,
-    "gcp-compute-network-delete": gcp_compute_network_delete,
-    "gcp-compute-network-peering-remove": gcp_compute_network_peering_remove,
-    "gcp-compute-machine-type-get": gcp_compute_machine_type_get,
-    "gcp-compute-machine-types-list": gcp_compute_machine_types_list,
-    "gcp-compute-machine-types-aggregated-list": gcp_compute_machine_types_aggregated_list,
-    "gcp-compute-global-operation-get": compute_global_operation_get,
-    "gcp-compute-zone-operation-get": compute_zone_operation_get,
-    "gcp-compute-region-operation-get": compute_region_operation_get,
-    "gcp-compute-global-operation-list": compute_global_operation_list,
-    "gcp-compute-zone-operation-list": compute_zone_operation_list,
-    "gcp-compute-region-operation-list": compute_region_operation_list,
-    "gcp-compute-global-operation-delete": compute_global_operation_delete,
-    "gcp-compute-zone-operation-delete": compute_zone_operation_delete,
-    "gcp-compute-region-operation-delete": compute_region_operation_delete,
-    # Storage commands
-    "gcp-storage-bucket-list": storage_bucket_list,
-    "gcp-storage-buckets-list": storage_bucket_list,
-    "gcp-storage-bucket-get": storage_bucket_get,
-    "gcp-storage-bucket-objects-list": storage_bucket_objects_list,
-    "gcp-storage-bucket-policy-list": storage_bucket_policy_list,
-    "gcp-storage-bucket-policies-list": storage_bucket_policy_list,
-    "gcp-storage-bucket-policy-set": storage_bucket_policy_set,
-    "gcp-storage-bucket-object-policy-list": storage_bucket_object_policy_list,
-    "gcp-storage-bucket-object-policies-list": storage_bucket_object_policy_list,
-    "gcp-storage-bucket-object-policy-set": storage_bucket_object_policy_set,
-    "gcp-storage-bucket-policy-delete": storage_bucket_policy_delete,
-    "gcp-storage-bucket-metadata-update": storage_bucket_metadata_update,
-    "gcp-storage-bucket-create": storage_bucket_create,
-    "gcp-storage-bucket-delete": storage_bucket_delete,
-    "gcp-storage-bucket-public-access-block": storage_bucket_public_access_block,
-    "gcp-storage-bucket-object-upload": storage_bucket_object_upload,
-    "gcp-storage-bucket-object-download": storage_bucket_object_download,
-    "gcp-storage-bucket-object-copy": storage_bucket_object_copy,
-    "gcp-storage-bucket-object-delete": storage_bucket_object_delete,
-    "gcp-storage-bucket-object-policy-delete": storage_bucket_object_policy_delete,
-    # Container (GKE) commands
-    "gcp-container-cluster-security-update": container_cluster_security_update,
-    "gcp-gke-cluster-legacy-abac-auth-set": gke_cluster_legacy_abac_auth_set,
-    "gcp-gke-clusters-list": gke_clusters_list,
-    "gcp-gke-cluster-get": gke_cluster_get,
-    "gcp-gke-node-pools-list": gke_node_pools_list,
-    "gcp-gke-node-pool-get": gke_node_pool_get,
-    "gcp-gke-node-pool-management-set": gke_node_pool_management_set,
-    "gcp-gke-operations-list": gke_operations_list,
-    "gcp-gke-operation-get": gke_operation_get,
-    "gcp-gke-operation-cancel": gke_operation_cancel,
-    "gcp-gke-cluster-security-update": container_cluster_security_update,
-    # IAM commands
-    "gcp-iam-project-policy-binding-remove": iam_project_policy_binding_remove,
-    # Resource Manager commands
-    "gcp-resource-manager-project-create": resource_manager_project_create,
-    "gcp-resource-manager-project-get": resource_manager_project_get,
-    "gcp-resource-manager-project-search": resource_manager_project_search,
-    "gcp-resource-manager-project-update": resource_manager_project_update,
-    "gcp-resource-manager-project-delete": resource_manager_project_delete,
-    "gcp-resource-manager-project-undelete": resource_manager_project_undelete,
-    "gcp-resource-manager-organization-search": resource_manager_organization_search,
-    "gcp-resource-manager-organization-get": resource_manager_organization_get,
-    # BigQuery commands
-    "gcp-bq-dataset-policy-remove": bq_dataset_policy_remove_command,
-    # Cloud Run functions commands
-    "gcp-cloudrun-functions-list": cloud_run_function_list,
-    "gcp-cloudrun-locations-list": cloud_run_location_list,
-    "gcp-cloudrun-function-get": cloud_run_function_get,
-    "gcp-cloudfunctions-function-execute": cloud_function_execute,
-    # KMS commands
-    "gcp-kms-key-rings-list": kms_key_rings_list,
-    "gcp-kms-keys-list": kms_keys_list,
-    "gcp-kms-keys-list-all": kms_keys_list_all,
-    "gcp-kms-key-get": kms_key_get,
-    "gcp-kms-key-create": kms_key_create,
-    "gcp-kms-key-update": kms_key_update,
-    "gcp-kms-key-version-enable": kms_key_version_enable,
-    "gcp-kms-key-version-disable": kms_key_version_disable,
-    "gcp-kms-key-version-destroy": kms_key_version_destroy,
-    "gcp-kms-key-version-restore": kms_key_version_restore,
-    "gcp-kms-public-key-get": kms_public_key_get,
-    "gcp-kms-symmetric-encrypt": kms_symmetric_encrypt,
-    "gcp-kms-symmetric-decrypt": kms_symmetric_decrypt,
-    "gcp-kms-asymmetric-encrypt": kms_asymmetric_encrypt,
-    "gcp-kms-asymmetric-decrypt": kms_asymmetric_decrypt,
-    # Logging commands
-    "gcp-logging-log-entries-list": logging_log_entries_list,
-    # Quick Actions - Firewall
-    "gcp-compute-firewall-patch-disable-gcp-default-firewall-rule-quick-action": compute_firewall_patch,
-    # Quick Actions - Storage Bucket Policy
-    "gcp-storage-bucket-policy-delete-remove-allusers-access-quick-action": storage_bucket_policy_delete,
-    "gcp-storage-bucket-policy-delete-remove-AllAuthenticatedUser-access-quick-action": storage_bucket_policy_delete,
-    "gcp-storage-bucket-policy-delete-make-gcp-bucket-private-quick-action": storage_bucket_policy_delete,
-    # Quick Actions - Subnet Update
-    "gcp-compute-subnet-update-enable-gcp-subnet-flow-logs-quick-action": compute_subnet_update,
-    "gcp-compute-enable-private-ip-access-on-subnet-quick-action": compute_subnet_update,
-    # Quick Actions - Container Cluster Security
-    "gcp-container-cluster-security-update-enable-gke-cluster-intra-node-visibility-quick-action": container_cluster_security_update,  # noqa E501
-    "gcp-container-cluster-security-update-enable-master-authorized-networks-on-gke-quick-action": container_cluster_security_update,  # noqa E501
-    # Quick Actions - Storage Bucket Metadata
-    "gcp-storage-bucket-metadata-update-enable-GCP-bucket-versioning-quick-action": storage_bucket_metadata_update,
-    "gcp-storage-bucket-metadata-update-set-GCP-bucket-access-to-uniform-quick-action": storage_bucket_metadata_update,
-    # The following commands are currently unsupported:
-    # # Compute Engine commands
-    # "gcp-compute-instance-metadata-add": compute_instance_metadata_add,
-    # "gcp-iam-project-deny-policy-create": iam_project_deny_policy_create,
-    # "gcp-iam-service-account-delete": iam_service_account_delete,
-    # "gcp-iam-group-membership-delete": iam_group_membership_delete,
-    # # Admin Directory commands
-    # "gcp-admin-user-update": admin_user_update,
-    # "gcp-admin-user-password-reset": admin_user_password_reset,
-    # "gcp-admin-user-signout": admin_user_signout,
-}
-
-
 def main():  # pragma: no cover
     try:
-        GCPIntegration(demisto.command(), demisto.args(), demisto.params()).run(COMMANDS_MAPPING)
+        GCPIntegration(demisto.command(), demisto.args(), demisto.params()).run({})
     except Exception as e:
         demisto.error(traceback.format_exc())
         return_error(f"Failed to execute {demisto.command()} command.\nError:\n{e!s}", error=e)

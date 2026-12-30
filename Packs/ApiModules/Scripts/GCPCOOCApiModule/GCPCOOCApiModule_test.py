@@ -122,38 +122,8 @@ def test_resolve_service_command_without_dash_raises():
 
 
 # ---------------------------------------------------------------------------
-# execute_mapped_command / get_client
+# get_client
 # ---------------------------------------------------------------------------
-
-
-def test_execute_mapped_command_regular_command_passes_creds_first(mocker):
-    """
-    Given: A regular command.
-    When: execute_mapped_command is called.
-    Then: The handler is called with (creds, args).
-    """
-    integration = build_integration(mocker, args={"project_id": "p1"})
-    creds = MagicMock()
-    mocker.patch.object(GCPIntegration, "_get_google_credentials", return_value=creds)
-    handler = MagicMock(return_value="result")
-
-    assert integration.execute_mapped_command(handler) == "result"
-    handler.assert_called_once_with(creds, {"project_id": "p1"})
-
-
-def test_execute_mapped_command_polling_command_passes_args_first(mocker):
-    """
-    Given: A polling command.
-    When: execute_mapped_command is called.
-    Then: The handler is called with (args, creds).
-    """
-    integration = build_integration(mocker, command="gcp-compute-zone-operation-wait", args={"project_id": "p1"})
-    creds = MagicMock()
-    mocker.patch.object(GCPIntegration, "_get_google_credentials", return_value=creds)
-    handler = MagicMock(return_value="result")
-
-    assert integration.execute_mapped_command(handler) == "result"
-    handler.assert_called_once_with({"project_id": "p1"}, creds)
 
 
 def test_get_client_builds_client_for_command_service(mocker):
@@ -594,6 +564,10 @@ def test_handle_permission_error_reports_matching_permission(mocker):
     Then: The matching permission is reported through return_multiple_permissions_error.
     """
     report = mocker.patch("GCPCOOCApiModule.return_multiple_permissions_error")
+    mocker.patch.dict(
+        "GCPCOOCApiModule.COMMAND_REQUIREMENTS",
+        {"gcp-compute-instances-list": (GCPServices.COMPUTE, ["compute.instances.list"])},
+    )
     content = json.dumps({"error": {"message": "Required 'compute.instances.list' permission"}}).encode()
 
     GCPIntegration.handle_permission_error(build_http_error(403, content), "p1", "gcp-compute-instances-list")
