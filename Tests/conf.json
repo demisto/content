@@ -5974,6 +5974,8 @@
         "servicenow_test_v2": "Fails in nightly - CIAC-15495",
         "ServiceNow_OAuth_Test": "Fails in nightly - CIAC-12320",
         "Create ServiceNow Ticket and State Polling Test": "Fails in nightly - ServiceNow test playbooks skipped",
+        "Create ServiceNow Ticket and Mirror Test": "snow_basic_auth test instance credentials are invalid, test-module fails with 401 Unauthorized",
+        "ServiceNow_Fetch_Incidents_Test": "snow_basic_auth test instance credentials are invalid, test-module fails with 401 Unauthorized",
         "EWS V2 Send Mail Test 2": "Fails consistently in nightly - CIAC-15569",
         "Rasterize Test": "Flaky, fails intermittently in nightly - CIAC-15572",
         "Mail Sender (New) Test": "Gmail CI service-account key is invalid (invalid_grant: Invalid signature for token) - CIAC-14453",
@@ -6193,7 +6195,11 @@
         "DisableUser - Test": "AD test server rejects the password used by ad-create-user (unwillingToPerform) and the created Graph user is not found in time",
         "ExpirePassword - Test": "Intermittent, the created Graph user is not always found in time",
         "CertificateManagerSaaS - Test": "No instance",
-        "NextGenTrustSecurity - Test": "No instance"
+        "NextGenTrustSecurity - Test": "No instance",
+        "URL extraction test": "Times out intermittently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949",
+        "FormatURL-Test": "Times out intermittently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949",
+        "VerifyCIDR-Test": "Times out intermittently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949",
+        "Detect & Manage Phishing Campaigns - Test": "Times out consistently on XSOAR SaaS build tenants (playbook stays in progress), passes on Server Master - XSUP-81949"
     },
     "skipped_integrations": {
         "qualys_fim": "No Instance",
