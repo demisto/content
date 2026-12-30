@@ -42,5 +42,7 @@
         "xsiam",
         "edr"
     ],
-    "hidden": false
+    "hidden": false,
+    "managed": true,
+    "source": "connectus"
 }
