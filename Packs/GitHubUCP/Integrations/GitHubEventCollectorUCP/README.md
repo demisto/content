@@ -50,3 +50,7 @@ Manual command to fetch events and display them. For an alert type with no fetch
 #### Context Output
 
 There is no context output for this command.
+
+#### Command example
+
+```!github-get-events should_push_events=False```

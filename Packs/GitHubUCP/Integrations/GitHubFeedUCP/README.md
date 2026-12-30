@@ -1,7 +1,7 @@
-This is the Feed GitHub integration for getting started with your feed integration.
-This integration was integrated and tested with version 1.0.0 of Github Feed.
+Fetches indicators from files in a GitHub repository.
+This integration was integrated and tested with version 1.0.0 of GitHub Feed.
 
-## Configure Github Feed in Cortex
+## Configure GitHub Feed in Cortex
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ This integration was integrated and tested with version 1.0.0 of Github Feed.
 | Feed Expiration Interval | Only used when \*Feed Expiration Policy\* is set to "interval". Ignored for the "suddenDeath", "never" and "indicatorType" policies. | False |
 | Tags | Supports CSV values. | False |
 | Enrichment Excluded | Select this option to exclude the fetched indicators from the enrichment process. | False |
-| Indicator Reputation | Indicators from this integration instance will be marked with this reputation |  |
+| Indicator Reputation | Indicators from this integration instance will be marked with this reputation | False |
 
 ## Commands
 
@@ -52,6 +52,10 @@ Retrieves indicators from the feed within a specified date range and up to a max
 #### Context Output
 
 There is no context output for this command.
+
+#### Command example
+
+```!github-get-indicators since="7 days ago" limit=50```
 
 ## Troubleshooting
 

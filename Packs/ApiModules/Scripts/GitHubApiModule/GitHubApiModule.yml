@@ -13,7 +13,7 @@ system: true
 scripttarget: 0
 dependson: {}
 timeout: 0s
-dockerimage: demisto/github:1.0.0.TBD
+dockerimage: demisto/github:1.0.0.16477411
 fromversion: 5.0.0
 tests:
 - No tests

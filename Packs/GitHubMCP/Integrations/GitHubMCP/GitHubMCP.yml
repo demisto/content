@@ -68,7 +68,7 @@ script:
   script: '-'
   type: python
   subtype: python3
-  dockerimage: demisto/github:1.0.0.TBD
+  dockerimage: demisto/github:1.0.0.16477411
   mcp: true
 fromversion: 8.13.0
 tests:

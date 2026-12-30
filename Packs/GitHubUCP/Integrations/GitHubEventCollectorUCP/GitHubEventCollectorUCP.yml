@@ -81,7 +81,7 @@ script:
       required: true
     description: Manual command to fetch events and display them. For an alert type with no fetch state yet, shows the first page of alerts (most recently updated first). This command does not save fetch state.
     name: github-get-events
-  dockerimage: demisto/github:1.0.0.TBD
+  dockerimage: demisto/github:1.0.0.16477411
   isfetchevents: true
   subtype: python3
 marketplaces:

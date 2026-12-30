@@ -1,17 +1,17 @@
-# Feed GitHub
+## GitHub Feed
 
-The integration supports the following workflow:
+Provide the owner (username) and the name of the repository to fetch indicators from. An API token is recommended, to avoid being rate limited.
 
-- Publication of indicators from a specific repo.
+### Create a personal access token
 
- To access the requested repository, you need to provide
- the owner(username), repo(repository) name, and API key as parameters for the
- integration.
+1. In GitHub, click your profile picture, then click **Settings**.
+2. In the left sidebar, click **Developer settings**.
+3. Under **Personal access tokens**, click **Tokens (classic)**.
+4. Select **Generate new token**, then click **Generate new token (classic)**.
+5. Enter a **Note** and an **Expiration**, and select the scopes the integration needs.
+6. Click **Generate token**, then copy the token and save it in a secure location.
 
-#### It is recommended to use Api Token in order to avoid being rate limited.
-
-To generate your personal access token, visit:[GitHub](https://github.com/settings/tokens)
-
+### Parameters
 
 - `Owner:` The owner of the repository (see the example)
 - `Repository:` The name of the repository (see the example)
@@ -19,6 +19,6 @@ To generate your personal access token, visit:[GitHub](https://github.com/settin
 - `Branch name:` The required head branch
 - `Files extensions to fetch:` A list of file extensions from which only the indicators will be extracted
 
-#### Owner, Repo sources example
+### Owner and repository example
 
-![exa photo](../../doc_files/owner-repo-example.png)
+![GitHub repository page showing the owner and repository name](../../doc_files/owner-repo-example.png)
