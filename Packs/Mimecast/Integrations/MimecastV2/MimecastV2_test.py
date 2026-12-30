@@ -1462,6 +1462,7 @@ class TestFetchFilters:
         "params, expected",
         [
             ({}, {"scanResult": "malicious", "route": "all"}),
+            ({"url_scan_result": None, "url_route": None}, {"scanResult": "malicious", "route": "all"}),
             ({"url_scan_result": "suspicious", "url_route": "internal"}, {"scanResult": "suspicious", "route": "internal"}),
             ({"url_scan_result": "", "url_route": ""}, {}),
         ],
@@ -1470,7 +1471,7 @@ class TestFetchFilters:
         """
         Given: URL fetch filter parameters (missing, set, or empty).
         When: Building the URL fetch filters.
-        Then: Missing parameters use the defaults, set parameters are sent, and empty parameters are not sent.
+        Then: Missing or None parameters use the defaults, set parameters are sent, and empty parameters are not sent.
         """
         assert MimecastV2.build_url_fetch_filters(params) == expected
 
@@ -1478,6 +1479,7 @@ class TestFetchFilters:
         "params, expected",
         [
             ({}, {"result": "malicious", "route": "all"}),
+            ({"attachment_result": None, "attachment_route": None}, {"result": "malicious", "route": "all"}),
             ({"attachment_result": "timeout", "attachment_route": "inbound"}, {"result": "timeout", "route": "inbound"}),
             ({"attachment_result": "", "attachment_route": ""}, {}),
         ],
@@ -1486,7 +1488,7 @@ class TestFetchFilters:
         """
         Given: Attachment fetch filter parameters (missing, set, or empty).
         When: Building the attachment fetch filters.
-        Then: The documented result field is used, missing parameters use the defaults, and empty parameters are not sent.
+        Then: The documented result field is used, missing or None parameters use the defaults, and empty parameters are not sent.
         """
         assert MimecastV2.build_attachment_fetch_filters(params) == expected
 
@@ -1494,6 +1496,7 @@ class TestFetchFilters:
         "params, expected",
         [
             ({}, {"taggedMalicious": True}),
+            ({"impersonation_tagged_malicious": None}, {"taggedMalicious": True}),
             ({"impersonation_tagged_malicious": "False"}, {"taggedMalicious": False}),
             ({"impersonation_tagged_malicious": "Any"}, {}),
             ({"impersonation_tagged_malicious": ""}, {}),

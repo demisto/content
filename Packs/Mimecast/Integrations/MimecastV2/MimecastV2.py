@@ -2088,15 +2088,25 @@ def generate_log_id(log_entry, log_type):
     return hashlib.md5(json.dumps(log_entry, sort_keys=True).encode()).hexdigest()
 
 
+def get_param_or_default(params: dict, key: str, default: str) -> Any:
+    """Return the parameter value, or the default if the parameter is missing or None.
+
+    Instances configured before a parameter existed may not have it, or may have it with a None value.
+    An explicitly empty value ("") is returned as is.
+    """
+    value = params.get(key)
+    return default if value is None else value
+
+
 def build_url_fetch_filters(params: dict) -> dict:
     """Build the URL logs fetch filters from the instance parameters.
 
-    Empty parameters are not sent. Missing parameters (instances configured before they existed) use their defaults.
+    Empty parameters are not sent. Missing or None parameters (instances configured before they existed) use their defaults.
     """
     filters: dict[str, Any] = {}
-    if scan_result := params.get("url_scan_result", "malicious"):
+    if scan_result := get_param_or_default(params, "url_scan_result", "malicious"):
         filters["scanResult"] = scan_result
-    if route := params.get("url_route", "all"):
+    if route := get_param_or_default(params, "url_route", "all"):
         filters["route"] = route
     return filters
 
@@ -2104,12 +2114,12 @@ def build_url_fetch_filters(params: dict) -> dict:
 def build_attachment_fetch_filters(params: dict) -> dict:
     """Build the attachment logs fetch filters from the instance parameters.
 
-    Empty parameters are not sent. Missing parameters (instances configured before they existed) use their defaults.
+    Empty parameters are not sent. Missing or None parameters (instances configured before they existed) use their defaults.
     """
     filters: dict[str, Any] = {}
-    if result := params.get("attachment_result", "malicious"):
+    if result := get_param_or_default(params, "attachment_result", "malicious"):
         filters["result"] = result
-    if route := params.get("attachment_route", "all"):
+    if route := get_param_or_default(params, "attachment_route", "all"):
         filters["route"] = route
     return filters
 
@@ -2125,10 +2135,10 @@ def validate_impersonation_fetch_filters(params: dict) -> None:
 def build_impersonation_fetch_filters(params: dict) -> dict:
     """Build the impersonation logs fetch filters from the instance parameters.
 
-    Empty parameters are not sent. Missing parameters (instances configured before they existed) use their defaults.
+    Empty parameters are not sent. Missing or None parameters (instances configured before they existed) use their defaults.
     """
     filters: dict[str, Any] = {}
-    tagged_malicious = params.get("impersonation_tagged_malicious", "True")
+    tagged_malicious = get_param_or_default(params, "impersonation_tagged_malicious", "True")
     if tagged_malicious in ("True", "False"):
         filters["taggedMalicious"] = tagged_malicious == "True"
     if identifiers := argToList(params.get("impersonation_identifiers")):
