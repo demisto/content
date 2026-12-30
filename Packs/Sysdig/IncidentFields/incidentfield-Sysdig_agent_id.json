@@ -24,5 +24,9 @@
     "unmapped": false,
     "unsearchable": true,
     "caseInsensitive": true,
-    "fromVersion": "6.0.0"
+    "fromVersion": "6.0.0",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
 }

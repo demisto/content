@@ -2,7 +2,7 @@
     "name": "Palo Alto Networks - Prisma AIRS AI Security",
     "description": "Integrate with Palo Alto Networks Prisma AIRS for AI security: runtime scanning, red teaming, AI supply chain security, and DLP configuration.",
     "support": "community",
-    "currentVersion": "1.1.0",
+    "currentVersion": "1.1.1",
     "author": "Eric Partington",
     "url": "https://live.paloaltonetworks.com/t5/cortex-xsoar-discussions/bd-p/Cortex_XSOAR_Discussions",
     "email": "",
@@ -39,5 +39,15 @@
         "CommonScripts": {
             "mandatory": true
         }
-    }
+    },
+    "supportedModules": [
+        "agentix",
+        "xsiam",
+        "edr",
+        "cloud",
+        "cloud_posture",
+        "cloud_runtime_security",
+        "asm",
+        "exposure_management"
+    ]
 }
