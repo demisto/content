@@ -63,8 +63,6 @@ configuration:
     type: 8
     required: false
     section: Collect
-    hidden:
-      - xsoar
     supportedModules:
       - xsiam
   - display: Events Fetch Interval
@@ -74,8 +72,6 @@ configuration:
     defaultvalue: "1"
     section: Collect
     advanced: true
-    hidden:
-      - xsoar
     supportedModules:
       - xsiam
 description: This integration is configured automatically as part of the Cisco Meraki Standard Connector. Do not configure this integration directly. Set it up from the connector page instead.
