@@ -22971,9 +22971,47 @@ def test_yml_output_prefixes_match_py_handler(yml_spec: dict[str, dict[str, list
 CLI_PLATFORM_CREDENTIALS = {"key": "ASIAKEY", "access_token": "SECRET", "session_token": "SESSION"}
 
 
+@pytest.mark.parametrize("investigation", [None, {}])
+def test_verify_issue_execution_allowed_without_investigation(mocker, investigation):
+    """
+    Given: No investigation info (None or an empty dict).
+    When: verify_issue_execution is called.
+    Then: No exception is raised, so execution is allowed.
+    """
+    from AWS import verify_issue_execution
+
+    mock_investigation = mocker.patch.object(demisto, "investigation", return_value=investigation)
+
+    verify_issue_execution()
+
+    mock_investigation.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    "investigation",
+    [
+        pytest.param({"id": "1", "name": "Issue 1", "type": 0}, id="regular investigation"),
+        pytest.param({"id": "2", "name": "Playground", "type": 9}, id="playground"),
+        pytest.param({"id": "3"}, id="missing name and type"),
+    ],
+)
+def test_verify_issue_execution_blocked_within_investigation(mocker, investigation):
+    """
+    Given: Investigation info of any type, including info without a name or type.
+    When: verify_issue_execution is called.
+    Then: A DemistoException is raised stating the command isn't supported in a manual run.
+    """
+    from AWS import verify_issue_execution
+
+    mocker.patch.object(demisto, "investigation", return_value=investigation)
+
+    with pytest.raises(DemistoException, match="The aws-cli command isn't supported in a manual run"):
+        verify_issue_execution()
+
+
 def test_main_dispatches_aws_cli_on_platform(mocker):
     """
-    Given: The aws-cli command on a Cortex Platform tenant.
+    Given: The aws-cli command on a Cortex Platform tenant, run outside the context of an investigation.
     When: main is called.
     Then: CTS credentials are fetched for the given account and execute_cli_command runs with them.
     """
@@ -22983,6 +23021,7 @@ def test_main_dispatches_aws_cli_on_platform(mocker):
     mocker.patch.object(demisto, "command", return_value="aws-cli")
     mocker.patch.object(demisto, "args", return_value=args)
     mocker.patch.object(demisto, "params", return_value={})
+    mocker.patch.object(demisto, "investigation", return_value=None)
     mocker.patch("AWS.get_connector_id", return_value="connector-1")
     mock_get_creds = mocker.patch("AWS.get_cloud_credentials", return_value=CLI_PLATFORM_CREDENTIALS)
     mock_result = CommandResults(readable_output="ok")
