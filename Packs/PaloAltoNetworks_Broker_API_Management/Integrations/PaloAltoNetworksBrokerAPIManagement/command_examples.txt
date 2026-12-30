@@ -1,0 +1,28 @@
+!broker-tenant-vm-list device_names="broker-eu-*" limit=10
+!broker-tenant-install-image-get image_type=OVA
+!broker-tenant-registration-token-create
+!broker-tenant-vm-update device_ids=ABC-123 fqdn=broker-01.example.com ntp_servers="pool.ntp.org,time.example.com" auto_upgrade=true upgrade_days="Saturday,Sunday" upgrade_start_time=22:00 upgrade_end_time=02:00 upgrade_timezone=UTC upgrade_schedule=specific
+!broker-tenant-action-status-get action_ids=test-id-001
+!broker-tenant-vm-reboot device_ids=ABC-123
+!broker-tenant-vm-upgrade device_ids=ABC-123,ABC-456
+!broker-tenant-vm-shutdown device_ids=ABC-123
+!broker-tenant-vm-delete device_ids=ABC-123
+!broker-tenant-log-bundle-generate device_ids=ABC-123
+!broker-tenant-log-bundle-status-get device_ids=ABC-123
+!broker-tenant-log-bundle-download device_ids=ABC-123
+!broker-tenant-applet-get device_ids=ABC-123 applet_name=syslog
+!broker-tenant-applet-activate device_ids=ABC-123 applet_name=syslog config_json=`{"syslog_data_sources":[{"protocol":"udp","port":"514","network_settings":[{"source_network":"Any","format":"auto","vendor":"auto","product":"auto"}]}]}`
+!broker-tenant-applet-update device_ids=ABC-123 applet_name=syslog config_json=`{"syslog_data_sources":[{"protocol":"tcp","port":"601","network_settings":[{"source_network":"192.0.2.0/24","format":"CEF","vendor":"auto","product":"auto"}]}]}`
+!broker-tenant-applet-deactivate device_ids=ABC-123 applet_name=syslog save_config=false
+!broker-tenant-wef-certificate-download device_ids=ABC-123 password="Example-Pfx-Passw0rd!"
+!broker-tenant-network-mapper-scan-run device_ids=ABC-123
+!broker-appliance-initial-password-reset broker_addresses=broker-01.example.com current_password="Example-Factory-Passw0rd!" new_password="Example-New-Passw0rd!"
+!broker-appliance-token-create broker_addresses=broker-01.example.com
+!broker-appliance-register broker_addresses=broker-01.example.com,broker-02.example.com registration_token=test-id-001 enforced=false keep_persistence=false
+!broker-appliance-log-bundle-download broker_addresses=broker-01.example.com
+!broker-appliance-ntp-update broker_addresses=broker-01.example.com,broker-02.example.com ntp_servers="pool.ntp.org,time.example.com"
+!broker-appliance-proxy-update broker_addresses=broker-01.example.com proxy_type=http proxy_host=proxy.example.com proxy_port=3128 proxy_user=broker-svc
+!broker-appliance-network-interface-update broker_addresses=broker-01.example.com interface_name=eth1 interface_type=static address=192.0.2.42 netmask=255.255.255.0 gateway=192.0.2.1 dns_servers=192.0.2.53 is_admin=false
+!broker-appliance-internal-subnet-update broker_addresses=broker-01.example.com docker_subnet=172.20.0.0/18
+!broker-appliance-ssl-certificate-update broker_addresses=broker-01.example.com ssl_certificate_entry_id=12345@abc ssl_key_entry_id=12346@abc ssl_key_name=custom-broker-cert
+!broker-appliance-trusted-ca-update broker_addresses=broker-01.example.com ca_bundle_entry_id=12347@abc

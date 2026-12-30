@@ -1,0 +1,38 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmoutsidefilters",
+    "closeForm": true,
+    "content": true,
+    "description": "True when a full re-walk read the record although the instance's filters on values that change leave it out: the re-walk asks Group-IB ASM without them, and the record, fetched before, no longer matches them, for example an issue whose severity ASM lowered below 'Filter by Issue Severity'. Set only on Cortex XSOAR, while 'Incident delivery' updates incidents and deduplication is on ('Skip updated incidents (prevent duplicates)' enabled and a 'Deduplication lookback (days)' of 1 or more). The integration writes it for the pre-processing rule, which then updates or closes the record's incident and opens none. No layout shows it.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmoutsidefilters",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Outside Filters",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Issue",
+        "GIB ASM Asset",
+        "GIB ASM Leak"
+    ],
+    "threshold": 72,
+    "type": "boolean",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

@@ -11,10 +11,10 @@ The integration in this pack enables you to:
 
 * Get a dynamic list of threatening IP addresses by the given list type (allowlist or denylist).
 * Add a new particular threatening IP address object by its IP address.
-* Delete an exising particular threatening IP address object by its object ID.
+* Delete an existing particular threatening IP address object by its object ID.
 
 The F5 Silverline API does not support fetching incidents.
-Configure the Syslog instance with your log receiver details to retreive the alerts
+Configure the Syslog instance with your log receiver details to retrieve the alerts
 
 * Click "Fetches incidents".
 * Set the Classifier to "F5 Silverline Classifier".

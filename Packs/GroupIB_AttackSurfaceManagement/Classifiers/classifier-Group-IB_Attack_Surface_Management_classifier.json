@@ -1,0 +1,18 @@
+{
+    "description": "Routes a fetched Group-IB ASM record to its incident type by its gibType key: issues/updated to GIB ASM Issue, assets/updated to GIB ASM Asset, leaks/updated to GIB ASM Leak.",
+    "feed": false,
+    "id": "Group-IB Attack Surface Management (classifier)",
+    "keyTypeMap": {
+        "issues/updated": "GIB ASM Issue",
+        "assets/updated": "GIB ASM Asset",
+        "leaks/updated": "GIB ASM Leak"
+    },
+    "name": "Group-IB Attack Surface Management (classifier)",
+    "transformer": {
+        "complex": null,
+        "simple": "gibType"
+    },
+    "type": "classification",
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

@@ -1,0 +1,34 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "GIB ASM Asset"
+    ],
+    "caseInsensitive": true,
+    "cliName": "gibasmtyposquathttpstatus",
+    "closeForm": true,
+    "content": true,
+    "description": "HTTP status the look-alike domain answered with; 0 when it did not answer.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_gibasmtyposquathttpstatus",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "GIB ASM Typosquat HTTP Status",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": false,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "systemAssociatedTypes": [
+        "GIB ASM Asset"
+    ],
+    "threshold": 72,
+    "type": "number",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0"
+}

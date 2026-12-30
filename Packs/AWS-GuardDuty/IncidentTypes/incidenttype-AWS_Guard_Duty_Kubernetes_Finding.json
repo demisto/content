@@ -25,5 +25,9 @@
         "fieldCliNameToExtractSettings": {}
     },
     "fromVersion": "6.5.0",
-    "layout": "AWS Guard Duty Kubernetes Finding"
+    "layout": "AWS Guard Duty Kubernetes Finding",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
 }

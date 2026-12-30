@@ -28,6 +28,6 @@ isllm: false
 subtype: python3
 runas: DBotWeakRole
 fromversion: 5.0.0
-dockerimage: demisto/python3:3.12.14.13053055
+dockerimage: demisto/python3:3.12.16.14990175
 tests:
 - Base64Decode - Test

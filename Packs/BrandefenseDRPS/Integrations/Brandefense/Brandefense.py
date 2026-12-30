@@ -17,7 +17,7 @@ DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 MAX_INCIDENTS_TO_FETCH = 200
 DEFAULT_PAGE_SIZE = 100
-IOC_CACHE_TTL = 6 * 3600  # 6 hours in seconds — how long cached IoC results stay valid
+IOC_CACHE_TTL = 5 * 60  # 5 minutes — matches the Lookup API's own answer freshness window
 IOC_CACHE_MAX_SIZE = 5000  # Maximum number of cached IoC entries
 REQUEST_DELAY_SECONDS = 0.3  # 300ms delay between sequential API calls
 
@@ -263,7 +263,7 @@ def lookup_ioc_cache(ioc_type: str, value: str) -> dict[str, Any] | None:
     Returns the cached result if found and not expired (within TTL).
 
     Args:
-        ioc_type: Type of IoC (ip_address, domain, url, hash).
+        ioc_type: Type of IoC (ip, domain, url, hash, email).
         value: The IoC value to look up.
 
     Returns:
@@ -315,15 +315,17 @@ class Client(BaseClient):
     Includes request throttling to prevent rate limit issues.
     """
 
-    def __init__(self, *args, request_delay: float = REQUEST_DELAY_SECONDS, **kwargs):
+    def __init__(self, *args, request_delay: float = REQUEST_DELAY_SECONDS, lookup_url: str = "", **kwargs):
         """Initialize the client with optional request throttling.
 
         Args:
             request_delay: Seconds to wait between sequential API calls.
+            lookup_url: Full URL of the IOC Lookup API (v2) endpoint.
         """
         super().__init__(*args, **kwargs)
         self._request_delay = request_delay
         self._last_request_time = 0.0
+        self._lookup_url = lookup_url
 
     def _throttle(self) -> None:
         """Enforce minimum delay between API requests."""
@@ -334,17 +336,29 @@ class Client(BaseClient):
                 time.sleep(sleep_time)  # pylint: disable=E9003
             self._last_request_time = time.time()
 
-    def search_ioc(self, param: dict) -> str:
-        """Search for Indicators of Compromise.
+    def lookup_ioc(self, value: str, ioc_type: str | None = None) -> dict[str, Any]:
+        """Look up a single IoC value against the Brandefense IOC Lookup API (v2).
 
         Args:
-            param: Query parameters including ioc_type and query.
+            value: The indicator value to look up (ip, domain, url, hash, or email).
+            ioc_type: Optional IoC type hint; the API auto-detects it when omitted.
 
         Returns:
-            Raw text response from the API.
+            The raw JSON response from the Lookup API.
         """
         self._throttle()
-        return self._http_request(method="GET", params=param, url_suffix="/threat-intelligence/iocs/search", resp_type="text")
+        body: dict[str, Any] = {"value": value}
+        if ioc_type:
+            body["type"] = ioc_type
+        return self._http_request(
+            method="POST",
+            full_url=self._lookup_url,
+            json_data=body,
+            resp_type="json",
+            retries=3,
+            status_list_to_retry=[429, 503],
+            backoff_factor=1,
+        )
 
     def api_request(self, url: str, method: str, params: dict = None, data: dict = None) -> dict[str, Any]:
         """Make a generic API request with throttling.
@@ -713,63 +727,232 @@ VENDOR_NAME = "Brandefense"
 DEFAULT_RELIABILITY = DBotScoreReliability.B  # Usually reliable
 
 
-def severity_to_dbot_score(severity: str | None) -> int:
-    """Map Brandefense severity to DBot score.
+VERDICT_DBOT_SCORE = {
+    "malicious": Common.DBotScore.BAD,
+    "suspicious": Common.DBotScore.SUSPICIOUS,
+}
+
+
+def verdict_to_dbot_score(verdict: str | None) -> int:
+    """Map the IOC Lookup API's verdict to a DBot score.
+
+    The Lookup API already classifies each result as malicious/suspicious/unknown,
+    so we trust that classification rather than re-deriving it from score/severity.
 
     Args:
-        severity: Brandefense severity string.
+        verdict: Verdict string from the Lookup API ('malicious', 'suspicious', 'unknown').
 
     Returns:
-        DBot score: 0 (Unknown), 1 (Good), 2 (Suspicious), 3 (Malicious).
+        DBot score: 0 (Unknown), 2 (Suspicious), 3 (Malicious).
     """
-    if not severity:
+    if verdict is None:
         return Common.DBotScore.NONE
-    severity_upper = severity.upper()
-    if severity_upper in ("HIGH", "CRITICAL"):
-        return Common.DBotScore.BAD
-    elif severity_upper in ("MEDIUM",):
-        return Common.DBotScore.SUSPICIOUS
-    elif severity_upper in ("LOW", "INFO"):
-        return Common.DBotScore.GOOD
-    return Common.DBotScore.NONE
+    return VERDICT_DBOT_SCORE.get(verdict, Common.DBotScore.NONE)
 
 
 def cached_ioc_lookup(client: Client, ioc_type: str, value: str) -> dict[str, Any]:
     """Look up an IoC with caching to prevent redundant API calls.
 
-    Checks the integration context cache first. On miss, queries the API
-    and stores the result for future lookups (TTL: 6 hours).
+    Checks the integration context cache first. On miss, queries the IOC
+    Lookup API (v2) and stores the result for future lookups.
 
     Args:
         client: Brandefense API client.
-        ioc_type: IoC type (ip_address, domain, url, hash).
+        ioc_type: IoC type (ip, domain, url, hash, email).
         value: The indicator value to look up.
 
     Returns:
-        The IoC result dict (may be empty if not found).
+        The Lookup API response dict.
     """
-    # Check cache first
     cached = lookup_ioc_cache(ioc_type, value)
     if cached is not None:
         return cached
 
-    # Cache miss — call the API
-    param = {"query": value, "ioc_type": ioc_type}
-    raw_response = client.search_ioc(param=param)
-    results = json.loads(raw_response) if raw_response else []
-
-    if results and isinstance(results, list) and len(results) > 0:
-        result = results[0]
-    else:
-        result = {}
-
-    # Store in cache for future lookups
+    result = client.lookup_ioc(value=value, ioc_type=ioc_type)
     update_ioc_cache(ioc_type, value, result)
     return result
 
 
+def format_sources(sources: list[dict[str, Any]]) -> str:
+    """Format the Lookup API's 'sources' list for display.
+
+    Args:
+        sources: List of {'name', 'origin'} dicts.
+
+    Returns:
+        Comma-separated "name (origin)" string.
+    """
+    if not sources:
+        return ""
+    return ", ".join(f"{s.get('name', '')} ({s.get('origin', '')})" for s in sources)
+
+
+def format_threat(threat: dict[str, Any]) -> str:
+    """Format the Lookup API's 'threat' block (malware/actors/campaigns) for display.
+
+    Args:
+        threat: The threat dict, with up to 5 linked items per category and
+                a 'totals' dict with the full counts.
+
+    Returns:
+        A "Category: name, name (N total)" string per non-empty category.
+    """
+    if not threat:
+        return ""
+    totals = threat.get("totals", {})
+    parts = []
+    for key in ("malware", "actors", "campaigns"):
+        items = threat.get(key, [])
+        total = totals.get(key, len(items))
+        if not items and not total:
+            continue
+        names = ", ".join(i.get("name", "") for i in items)
+        label = key.capitalize()
+        parts.append(f"{label}: {names} ({total} total)" if names else f"{label}: {total} total")
+    return "; ".join(parts)
+
+
+def common_lookup_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """Build the fields shared by every Lookup API response type for display.
+
+    Surfaces every top-level field of the response (besides 'meta' and the
+    raw 'query'/'match' blocks, which are of limited analyst interest) so
+    nothing the API returns is hidden from the War Room output; the full
+    raw response is still available in the context outputs regardless.
+
+    Args:
+        result: The Lookup API response dict.
+
+    Returns:
+        Dict of display label to value.
+    """
+    query = result.get("query") or {}
+    return {
+        "Normalized Value": query.get("normalized"),
+        "Match Level": (result.get("match") or {}).get("level"),
+        "Found": result.get("found"),
+        "Verdict": result.get("verdict"),
+        "Score": result.get("score"),
+        "Severity": result.get("severity"),
+        "Status": result.get("status"),
+        "Categories": ", ".join(result.get("categories") or []),
+        "Tags": ", ".join(result.get("tags") or []),
+        "Sources": format_sources(result.get("sources") or []),
+        "First Seen": result.get("first_seen"),
+        "Last Seen": result.get("last_seen"),
+        "Valid Until": result.get("valid_until"),
+        "Threat": format_threat(result.get("threat") or {}),
+    }
+
+
+def ip_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """Build IP-specific enrichment fields for display.
+
+    Args:
+        result: The Lookup API response dict for an IP lookup.
+
+    Returns:
+        Dict of display label to value.
+    """
+    enrichment = (result.get("enrichment") or {}).get("ip") or {}
+    if not enrichment:
+        return {}
+    return {
+        "IP Version": enrichment.get("version"),
+        "Reserved": enrichment.get("reserved"),
+        "ASN": enrichment.get("asn"),
+        "AS Owner": enrichment.get("as_owner"),
+        "Network": enrichment.get("network"),
+        "Country": enrichment.get("country"),
+    }
+
+
+def domain_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """Build domain-specific enrichment fields (WHOIS, hosting) for display.
+
+    Args:
+        result: The Lookup API response dict for a domain lookup.
+
+    Returns:
+        Dict of display label to value.
+    """
+    enrichment = (result.get("enrichment") or {}).get("domain") or {}
+    if not enrichment:
+        return {}
+    whois = enrichment.get("whois") or {}
+    hosting = enrichment.get("hosting") or {}
+    return {
+        "Registered Domain": enrichment.get("registered_domain"),
+        "Is Subdomain": enrichment.get("is_subdomain"),
+        "WHOIS Registrar": whois.get("registrar"),
+        "WHOIS Created": whois.get("created_at"),
+        "WHOIS Expires": whois.get("expires_at"),
+        "Age (Days)": enrichment.get("age_days"),
+        "Newly Registered": enrichment.get("newly_registered"),
+        "Hosting IPs": ", ".join(hosting.get("ips") or []) if hosting.get("ips") else None,
+        "Hosting ASN": hosting.get("asn"),
+        "Hosting Country": hosting.get("country"),
+    }
+
+
+def url_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """Build URL-specific enrichment fields for display.
+
+    Args:
+        result: The Lookup API response dict for a URL lookup.
+
+    Returns:
+        Dict of display label to value.
+    """
+    enrichment = (result.get("enrichment") or {}).get("url") or {}
+    if not enrichment:
+        return {}
+    return {
+        "Host": enrichment.get("host"),
+        "Host Type": enrichment.get("host_type"),
+        "Registered Domain": enrichment.get("registered_domain"),
+        "Threat Type": enrichment.get("threat_type"),
+    }
+
+
+def hash_enrichment_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """Build hash-specific fields (hash type, file enrichment) for display.
+
+    Args:
+        result: The Lookup API response dict for a hash lookup.
+
+    Returns:
+        Dict of display label to value.
+    """
+    fields: dict[str, Any] = {}
+    hash_type = (result.get("query") or {}).get("hash_type")
+    if hash_type:
+        fields["Hash Type"] = hash_type
+    platform = ((result.get("enrichment") or {}).get("file") or {}).get("platform")
+    if platform:
+        fields["Platform"] = platform
+    return fields
+
+
+def add_legacy_compat_fields(result: dict[str, Any], value: str) -> None:
+    """Restore the v1 API's 'data' and 'category' context fields for backward compatibility.
+
+    The v1 search endpoint returned 'data' (the looked-up value) and a single
+    'category' string. The v2 Lookup API replaces these with 'indicator' and a
+    'categories' list; both are kept so existing automations reading the old
+    fields keep working.
+
+    Args:
+        result: The Lookup API response dict, mutated in place.
+        value: The indicator value that was looked up.
+    """
+    result["data"] = value
+    categories = result.get("categories") or []
+    result["category"] = categories[0] if categories else None
+
+
 def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResults]:
-    """Search for malicious IP addresses in Brandefense threat intelligence.
+    """Look up IP addresses via the Brandefense IOC Lookup API (v2).
 
     Returns proper DBotScore and IP standard context so XSOAR auto-enrichment
     includes Brandefense in all TI lookups.
@@ -786,16 +969,21 @@ def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResul
     command_results: list[CommandResults] = []
 
     for ip_value in ips:
-        result = cached_ioc_lookup(client, "ip_address", ip_value)
+        try:
+            result = cached_ioc_lookup(client, "ip", ip_value)
+        except DemistoException as e:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"Brandefense lookup failed for IP {ip_value}: {e}")
+            command_results.append(
+                CommandResults(
+                    readable_output=f"### Brandefense IP Reputation - {ip_value}\nError: {e!s}",
+                    outputs_prefix="Brandefense.IP",
+                )
+            )
+            continue
 
-        if result:
-            severity = result.get("severity")
-            score = severity_to_dbot_score(severity)
-            description = result.get("category", "Found in Brandefense threat intelligence")
-        else:
-            result = {}
-            score = Common.DBotScore.NONE
-            description = None
+        score = verdict_to_dbot_score(result.get("verdict"))
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=ip_value,
@@ -803,7 +991,7 @@ def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResul
             integration_name=VENDOR_NAME,
             score=score,
             reliability=reliability,
-            message=description,
+            message=message,
         )
 
         ip_indicator = Common.IP(
@@ -811,25 +999,20 @@ def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResul
             dbot_score=dbot_score,
         )
 
-        readable_output = tableToMarkdown(
-            f"Brandefense IP Reputation - {ip_value}",
-            {
-                "IP": ip_value,
-                "Score": score,
-                "Severity": result.get("severity", "N/A"),
-                "Category": result.get("category", "N/A"),
-                "First Seen": result.get("first_seen", "N/A"),
-                "Last Seen": result.get("last_seen", "N/A"),
-            },
-        )
+        result["indicator"] = ip_value
+        add_legacy_compat_fields(result, ip_value)
+        display_fields = {"IP": ip_value}
+        display_fields.update(common_lookup_fields(result))
+        display_fields.update(ip_enrichment_fields(result))
+        readable_output = tableToMarkdown(f"Brandefense IP Reputation - {ip_value}", display_fields, removeNull=True)
 
         command_results.append(
             CommandResults(
                 readable_output=readable_output,
                 indicator=ip_indicator,
                 outputs_prefix="Brandefense.IP",
-                outputs_key_field="data",
-                outputs=result if result else None,
+                outputs_key_field="indicator",
+                outputs=result,
                 raw_response=result,
             )
         )
@@ -838,7 +1021,7 @@ def search_ip_command(client: Client, args: dict[str, Any]) -> list[CommandResul
 
 
 def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandResults]:
-    """Search for malicious domains in Brandefense threat intelligence.
+    """Look up domains via the Brandefense IOC Lookup API (v2).
 
     Returns proper DBotScore and Domain standard context so XSOAR auto-enrichment
     includes Brandefense in all TI lookups.
@@ -855,16 +1038,21 @@ def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandR
     command_results: list[CommandResults] = []
 
     for domain_value in domains:
-        result = cached_ioc_lookup(client, "domain", domain_value)
+        try:
+            result = cached_ioc_lookup(client, "domain", domain_value)
+        except DemistoException as e:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"Brandefense lookup failed for domain {domain_value}: {e}")
+            command_results.append(
+                CommandResults(
+                    readable_output=f"### Brandefense Domain Reputation - {domain_value}\nError: {e!s}",
+                    outputs_prefix="Brandefense.Domain",
+                )
+            )
+            continue
 
-        if result:
-            severity = result.get("severity")
-            score = severity_to_dbot_score(severity)
-            description = result.get("category", "Found in Brandefense threat intelligence")
-        else:
-            result = {}
-            score = Common.DBotScore.NONE
-            description = None
+        score = verdict_to_dbot_score(result.get("verdict"))
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=domain_value,
@@ -872,7 +1060,7 @@ def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandR
             integration_name=VENDOR_NAME,
             score=score,
             reliability=reliability,
-            message=description,
+            message=message,
         )
 
         domain_indicator = Common.Domain(
@@ -880,25 +1068,20 @@ def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandR
             dbot_score=dbot_score,
         )
 
-        readable_output = tableToMarkdown(
-            f"Brandefense Domain Reputation - {domain_value}",
-            {
-                "Domain": domain_value,
-                "Score": score,
-                "Severity": result.get("severity", "N/A"),
-                "Category": result.get("category", "N/A"),
-                "First Seen": result.get("first_seen", "N/A"),
-                "Last Seen": result.get("last_seen", "N/A"),
-            },
-        )
+        result["indicator"] = domain_value
+        add_legacy_compat_fields(result, domain_value)
+        display_fields = {"Domain": domain_value}
+        display_fields.update(common_lookup_fields(result))
+        display_fields.update(domain_enrichment_fields(result))
+        readable_output = tableToMarkdown(f"Brandefense Domain Reputation - {domain_value}", display_fields, removeNull=True)
 
         command_results.append(
             CommandResults(
                 readable_output=readable_output,
                 indicator=domain_indicator,
                 outputs_prefix="Brandefense.Domain",
-                outputs_key_field="data",
-                outputs=result if result else None,
+                outputs_key_field="indicator",
+                outputs=result,
                 raw_response=result,
             )
         )
@@ -907,7 +1090,7 @@ def search_domain_command(client: Client, args: dict[str, Any]) -> list[CommandR
 
 
 def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandResults]:
-    """Search for malware file hashes in Brandefense threat intelligence.
+    """Look up file hashes via the Brandefense IOC Lookup API (v2).
 
     Returns proper DBotScore and File standard context so XSOAR auto-enrichment
     includes Brandefense in all TI lookups.
@@ -924,16 +1107,21 @@ def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandRes
     command_results: list[CommandResults] = []
 
     for file_hash in file_hashes:
-        result = cached_ioc_lookup(client, "hash", file_hash)
+        try:
+            result = cached_ioc_lookup(client, "hash", file_hash)
+        except DemistoException as e:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"Brandefense lookup failed for hash {file_hash}: {e}")
+            command_results.append(
+                CommandResults(
+                    readable_output=f"### Brandefense File Reputation - {file_hash}\nError: {e!s}",
+                    outputs_prefix="Brandefense.File",
+                )
+            )
+            continue
 
-        if result:
-            severity = result.get("severity")
-            score = severity_to_dbot_score(severity)
-            description = result.get("category", "Found in Brandefense threat intelligence")
-        else:
-            result = {}
-            score = Common.DBotScore.NONE
-            description = None
+        score = verdict_to_dbot_score(result.get("verdict"))
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=file_hash,
@@ -941,39 +1129,39 @@ def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandRes
             integration_name=VENDOR_NAME,
             score=score,
             reliability=reliability,
-            message=description,
+            message=message,
         )
 
-        # Determine hash type by length
+        # The API names the hash type it detected; fall back to length if absent
+        hash_type = result.get("query", {}).get("hash_type")
         hash_type_kwargs: dict[str, Any] = {"dbot_score": dbot_score}
-        if len(file_hash) == 32:
+        if hash_type and hash_type.lower() in ("md5", "sha1", "sha256", "sha512"):
+            hash_type_kwargs[hash_type.lower()] = file_hash
+        elif len(file_hash) == 32:
             hash_type_kwargs["md5"] = file_hash
         elif len(file_hash) == 40:
             hash_type_kwargs["sha1"] = file_hash
         elif len(file_hash) == 64:
             hash_type_kwargs["sha256"] = file_hash
+        elif len(file_hash) == 128:
+            hash_type_kwargs["sha512"] = file_hash
 
         file_indicator = Common.File(**hash_type_kwargs)
 
-        readable_output = tableToMarkdown(
-            f"Brandefense File Reputation - {file_hash}",
-            {
-                "Hash": file_hash,
-                "Score": score,
-                "Severity": result.get("severity", "N/A"),
-                "Category": result.get("category", "N/A"),
-                "First Seen": result.get("first_seen", "N/A"),
-                "Last Seen": result.get("last_seen", "N/A"),
-            },
-        )
+        result["indicator"] = file_hash
+        add_legacy_compat_fields(result, file_hash)
+        display_fields = {"Hash": file_hash}
+        display_fields.update(common_lookup_fields(result))
+        display_fields.update(hash_enrichment_fields(result))
+        readable_output = tableToMarkdown(f"Brandefense File Reputation - {file_hash}", display_fields, removeNull=True)
 
         command_results.append(
             CommandResults(
                 readable_output=readable_output,
                 indicator=file_indicator,
                 outputs_prefix="Brandefense.File",
-                outputs_key_field="data",
-                outputs=result if result else None,
+                outputs_key_field="indicator",
+                outputs=result,
                 raw_response=result,
             )
         )
@@ -982,7 +1170,7 @@ def search_hash_command(client: Client, args: dict[str, Any]) -> list[CommandRes
 
 
 def search_url_command(client: Client, args: dict[str, Any]) -> list[CommandResults]:
-    """Search for malicious URLs in Brandefense threat intelligence.
+    """Look up URLs via the Brandefense IOC Lookup API (v2).
 
     Returns proper DBotScore and URL standard context so XSOAR auto-enrichment
     includes Brandefense in all TI lookups.
@@ -999,16 +1187,21 @@ def search_url_command(client: Client, args: dict[str, Any]) -> list[CommandResu
     command_results: list[CommandResults] = []
 
     for url_value in urls:
-        result = cached_ioc_lookup(client, "url", url_value)
+        try:
+            result = cached_ioc_lookup(client, "url", url_value)
+        except DemistoException as e:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"Brandefense lookup failed for URL {url_value}: {e}")
+            command_results.append(
+                CommandResults(
+                    readable_output=f"### Brandefense URL Reputation - {url_value}\nError: {e!s}",
+                    outputs_prefix="Brandefense.URL",
+                )
+            )
+            continue
 
-        if result:
-            severity = result.get("severity")
-            score = severity_to_dbot_score(severity)
-            description = result.get("category", "Found in Brandefense threat intelligence")
-        else:
-            result = {}
-            score = Common.DBotScore.NONE
-            description = None
+        score = verdict_to_dbot_score(result.get("verdict"))
+        message = ", ".join(result.get("categories") or []) or None
 
         dbot_score = Common.DBotScore(
             indicator=url_value,
@@ -1016,7 +1209,7 @@ def search_url_command(client: Client, args: dict[str, Any]) -> list[CommandResu
             integration_name=VENDOR_NAME,
             score=score,
             reliability=reliability,
-            message=description,
+            message=message,
         )
 
         url_indicator = Common.URL(
@@ -1024,25 +1217,88 @@ def search_url_command(client: Client, args: dict[str, Any]) -> list[CommandResu
             dbot_score=dbot_score,
         )
 
-        readable_output = tableToMarkdown(
-            f"Brandefense URL Reputation - {url_value}",
-            {
-                "URL": url_value,
-                "Score": score,
-                "Severity": result.get("severity", "N/A"),
-                "Category": result.get("category", "N/A"),
-                "First Seen": result.get("first_seen", "N/A"),
-                "Last Seen": result.get("last_seen", "N/A"),
-            },
-        )
+        result["indicator"] = url_value
+        add_legacy_compat_fields(result, url_value)
+        display_fields = {"URL": url_value}
+        display_fields.update(common_lookup_fields(result))
+        display_fields.update(url_enrichment_fields(result))
+        readable_output = tableToMarkdown(f"Brandefense URL Reputation - {url_value}", display_fields, removeNull=True)
 
         command_results.append(
             CommandResults(
                 readable_output=readable_output,
                 indicator=url_indicator,
                 outputs_prefix="Brandefense.URL",
-                outputs_key_field="data",
-                outputs=result if result else None,
+                outputs_key_field="indicator",
+                outputs=result,
+                raw_response=result,
+            )
+        )
+
+    return command_results
+
+
+def search_email_command(client: Client, args: dict[str, Any]) -> list[CommandResults]:
+    """Look up e-mail addresses via the Brandefense IOC Lookup API (v2).
+
+    Returns proper DBotScore and Email standard context so XSOAR auto-enrichment
+    includes Brandefense in all TI lookups. Unlike ip/domain/url/hash, an e-mail
+    record from this API has no dates and no threat block.
+
+    Args:
+        client: Brandefense API client.
+        args: Command arguments containing 'email'.
+
+    Returns:
+        List of CommandResults with DBotScore and EMAIL indicator.
+    """
+    emails = argToList(args.get("email"))
+    reliability = args.get("reliability", DEFAULT_RELIABILITY)
+    command_results: list[CommandResults] = []
+
+    for email_value in emails:
+        try:
+            result = cached_ioc_lookup(client, "email", email_value)
+        except DemistoException as e:
+            demisto.debug(traceback.format_exc())
+            demisto.debug(f"Brandefense lookup failed for email {email_value}: {e}")
+            command_results.append(
+                CommandResults(
+                    readable_output=f"### Brandefense Email Reputation - {email_value}\nError: {e!s}",
+                    outputs_prefix="Brandefense.Email",
+                )
+            )
+            continue
+
+        score = verdict_to_dbot_score(result.get("verdict"))
+        message = ", ".join(result.get("categories") or []) or None
+
+        dbot_score = Common.DBotScore(
+            indicator=email_value,
+            indicator_type=DBotScoreType.EMAIL,
+            integration_name=VENDOR_NAME,
+            score=score,
+            reliability=reliability,
+            message=message,
+        )
+
+        email_indicator = Common.EMAIL(
+            address=email_value,
+            dbot_score=dbot_score,
+        )
+
+        result["indicator"] = email_value
+        display_fields = {"Email": email_value}
+        display_fields.update(common_lookup_fields(result))
+        readable_output = tableToMarkdown(f"Brandefense Email Reputation - {email_value}", display_fields, removeNull=True)
+
+        command_results.append(
+            CommandResults(
+                readable_output=readable_output,
+                indicator=email_indicator,
+                outputs_prefix="Brandefense.Email",
+                outputs_key_field="indicator",
+                outputs=result,
                 raw_response=result,
             )
         )
@@ -2094,6 +2350,7 @@ def main() -> None:
     params = demisto.params()
     api_key = params.get("apikey", {}).get("password") or params.get("apikey")
     base_url = urljoin(params["url"], "/api/v1")
+    lookup_url = urljoin(params["url"], "/api/v2/threat-intelligence/lookup")
     verify_certificate = not params.get("insecure", False)
     proxy = params.get("proxy", False)
 
@@ -2107,6 +2364,7 @@ def main() -> None:
 
         client = Client(
             base_url=base_url,
+            lookup_url=lookup_url,
             verify=verify_certificate,
             headers=headers,
             proxy=proxy,
@@ -2159,6 +2417,9 @@ def main() -> None:
         elif command == "url":
             args.setdefault("reliability", reliability)
             return_results(search_url_command(client, args))
+        elif command == "email":
+            args.setdefault("reliability", reliability)
+            return_results(search_email_command(client, args))
         elif command == "brandefense_get_incidents":
             return_results(get_incidents_command(client, args))
         elif command == "brandefense_get_incident_detail":

@@ -1,0 +1,55 @@
+comment: |-
+  Dashboard widget script for the Group-IB Attack Surface Management pack.
+  Renders the ASM security score, 0 to 10, its trend and when ASM gave it, as a Markdown text
+  widget, sourced from the ASM dashboard-scores endpoint, so it covers the whole external
+  surface, ingested or not. While the last request for a company's score is younger than
+  `max_age`, answered, running or failed, the widget shows the score the instance kept, with the
+  time ASM gave it, unless that request failed and the render can wait at least twice as long as that request did and at least a minute longer; with
+  `max_age` above 0 it also shows the kept score when ASM does not answer within the render's
+  `time_budget`.
+  With no score kept and the last request still running or failed, it says that no request went
+  out for the company and goes on asking ASM for the others. Where ASM takes longer than a render
+  can wait, run the Group-IB ASM - Refresh Security Scores playbook from a recurring job; the
+  widget shows the scores it keeps.
+
+  The company is taken from the `company_id` argument when set; otherwise every active
+  company that `gibasm-list-companies` returns is reported on, ten at most by name: one
+  company as a large figure, several as a table with the worst score first. A dashboard
+  widget passes its `params` object to the script as its arguments; the pack's widget ships
+  without `params`, so its arguments are set by creating a widget on this script in the
+  Widgets Library or by running the automation by hand.
+
+  This automation runs using the default Limited User role, unless you explicitly
+  change the permissions.
+commonfields:
+  id: GIBASMDashboardWidget
+  version: -1
+args:
+- name: company_id
+  required: false
+  description: 'The Group-IB ASM company ID to report on. Without it, the widget reports on every active company the enabled Group-IB ASM instances can reach, ten at most by name: one company as a large figure that names it, several as a table, worst score first. Set it to report on one company; it also saves the company lookup on every render.'
+- name: instance
+  required: false
+  description: The name of the Group-IB ASM integration instance to query. Set this when more than one instance is configured.
+- name: max_age
+  required: false
+  defaultValue: "60"
+  description: The number of minutes a company's score kept by the instance answers a render before ASM is asked again, whether the last request was answered, is still running or failed; after a failed request, a render that can wait at least twice as long as that request did and at least a minute longer asks again. ASM computes the score when it is requested, which can take minutes, and a dashboard renders the widget each time it is shown or refreshed. 0 asks ASM on every render.
+- name: time_budget
+  required: false
+  defaultValue: "120"
+  description: The number of seconds a render may spend, 50 or more. A request to ASM waits only for what is left of it once every company still to read has its share, and once it is spent, or a request of the render has failed, the remaining companies show the scores the instance kept. Keep it a minute below the automation's timeout, three minutes unless changed.
+dockerimage: demisto/python3:3.12.16.14990175
+enabled: true
+name: GIBASMDashboardWidget
+script: ''
+scripttarget: 0
+subtype: python3
+tags:
+- widget
+type: python
+fromversion: 6.10.0
+marketplaces:
+- xsoar
+tests:
+- No tests (auto formatted)

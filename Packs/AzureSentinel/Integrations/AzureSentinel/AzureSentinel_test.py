@@ -13,6 +13,7 @@ from AzureSentinel import (
     Action,
     AzureSentinelClient,
     append_tags_threat_indicator_command,
+    build_query_filter,
     build_threat_indicator_data,
     create_and_update_alert_rule_command,
     create_data_for_alert_rule,
@@ -57,7 +58,7 @@ from AzureSentinel import (
     update_threat_indicator_command,
     validate_required_arguments_for_alert_rule,
 )
-from CommonServerPython import CommandResults, IncidentStatus, pascalToSpace, tableToMarkdown
+from CommonServerPython import CommandResults, DemistoException, IncidentStatus, pascalToSpace, tableToMarkdown
 
 TEST_ITEM_ID = "test_watchlist_item_id_1"
 
@@ -1000,7 +1001,7 @@ class TestHappyPath:
         "args, expected_next_link, client",
         [  # disable-secrets-detection
             ({"limit": "50"}, "https://test.com", mock_client()),
-            ({"next_link": "https://test.com"}, None, mock_client()),
+            ({"next_link": "https://management.azure.com/next_page?$skiptoken=1"}, None, mock_client()),
         ],
     )
     def test_threat_indicator_list_command(self, args, expected_next_link, client, requests_mock):
@@ -1027,7 +1028,7 @@ class TestHappyPath:
                 json=mocked_indicators,
             )
         else:
-            requests_mock.get("https://test.com", json=mocked_indicators)
+            requests_mock.get("https://management.azure.com/next_page?$skiptoken=1", json=mocked_indicators)
 
         requests_mock.post("https://login.microsoftonline.com/tenant_id/oauth2/v2.0/token", json={})
 
@@ -1050,7 +1051,7 @@ class TestHappyPath:
         "args, expected_next_link, client",
         [  # disable-secrets-detection
             ({"limit": "1", "min_confidence": 0, "indicator_types": ["url", "domain"]}, "https://test.com", mock_client()),
-            ({"next_link": "https://test.com"}, None, mock_client()),
+            ({"next_link": "https://management.azure.com/next_page?$skiptoken=1"}, None, mock_client()),
         ],
     )
     def test_query_threat_indicators_command(self, args, expected_next_link, client, requests_mock):
@@ -1076,7 +1077,7 @@ class TestHappyPath:
                 json=mocked_indicators,
             )
         else:
-            requests_mock.post("https://test.com", json=mocked_indicators)
+            requests_mock.post("https://management.azure.com/next_page?$skiptoken=1", json=mocked_indicators)
 
         requests_mock.post("https://login.microsoftonline.com/tenant_id/oauth2/v2.0/token", json={})
 
@@ -1431,6 +1432,35 @@ class TestHappyPath:
         assert " '1.1.1.1'" in output.get("pattern")
         assert output.get("patternType") == "ipv4-addr"
         assert output.get("source") == DEFAULT_SOURCE
+
+    def test_build_query_filter(self):
+        """
+        Given:
+            - The valid until and indicator types arguments of the azure-sentinel-threat-indicator-query command.
+        When:
+            - Calling function build_query_filter.
+        Then:
+            - Ensure the valid until arguments are sent as minValidUntil and maxValidUntil.
+            - Ensure the indicator types are sent as the pattern types that build_threat_indicator_data writes.
+        """
+        # prepare
+        args = {
+            "min_valid_until": "2026-12-01T00:00:00Z",
+            "max_valid_until": "2026-12-31T00:00:00Z",
+            "indicator_types": "ipv4,ipv6,domain,url,file",
+        }
+
+        # run
+        output = build_query_filter(args)
+
+        # validate
+        assert output.get("minValidUntil") == "2026-12-01T00:00:00Z"
+        assert output.get("maxValidUntil") == "2026-12-31T00:00:00Z"
+        assert output.get("patternTypes") == ["ipv4-addr", "ipv6-addr", "domain-name", "url", "file"]
+
+        for indicator_type in ("ipv4", "ipv6", "domain", "url"):
+            created = build_threat_indicator_data({"indicator_type": indicator_type, "value": "value"}, source=DEFAULT_SOURCE)
+            assert build_query_filter({"indicator_types": indicator_type}).get("patternTypes") == [created.get("patternType")]
 
     @pytest.mark.parametrize(argnames="client_id", argvalues=["test_client_id", None])
     def test_test_module_command_with_managed_identities(self, mocker, requests_mock, client_id):
@@ -2903,3 +2933,78 @@ def test_fetch_incidents_e2e_with_lookback(mocker):
     assert len(incidents) == 2
     assert incidents[0]["name"] == "[Azure Sentinel] Regular Incident"
     assert incidents[1]["name"] == "[Azure Sentinel] Lookback Incident"
+
+
+@pytest.mark.parametrize(
+    "command, extra_args",
+    [
+        (list_incidents_command, {}),
+        (list_threat_indicator_command, {}),
+        (query_threat_indicators_command, {}),
+    ],
+)
+def test_next_link_on_other_host_is_rejected(requests_mock, command, extra_args):
+    """
+    Given:
+        - A next_link pointing at a host other than the configured Azure management endpoint.
+    When:
+        - Running a list command with the next_link argument.
+    Then:
+        - A DemistoException is raised and no request is sent to the other host.
+    """
+    other_get = requests_mock.get("https://other.example/x", json={})
+    other_post = requests_mock.post("https://other.example/x", json={})
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        command(mock_client(), {"next_link": "https://other.example/x", "limit": "1", **extra_args})
+    assert not other_get.called
+    assert not other_post.called
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_client_id",
+    [
+        ({"creds_client_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"creds_client_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"creds_client_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        (
+            {
+                "creds_client_id": {"password": "masked-id"},
+                "credentials": {"identifier": "legacy-id", "password": "client-secret"},
+            },
+            "masked-id",
+        ),
+        ({"credentials": {"identifier": "legacy-id", "password": "client-secret"}}, "legacy-id"),
+    ],
+)
+def test_main_client_id_precedence(mocker, id_params, expected_client_id):
+    """
+    Given
+    - Different combinations of the 'creds_client_id' credentials param (identifier and/or password)
+      and the legacy 'credentials.identifier' param.
+
+    When
+    - main() is called.
+
+    Then
+    - AzureSentinelClient is instantiated with the client_id by precedence:
+      'creds_client_id.identifier' > 'creds_client_id.password' > 'credentials.identifier'.
+    """
+    import AzureSentinel
+    from AzureSentinel import main
+
+    params = {
+        "credentials": {"password": "client-secret"},
+        "creds_tenant_id": {"password": "tenant-id"},
+        "azure_cloud": "Worldwide",
+        **id_params,
+    }
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_client_cls = mocker.patch("AzureSentinel.AzureSentinelClient", autospec=True)
+    mocker.patch.object(AzureSentinel, "return_results")
+    mocker.patch("AzureSentinel.test_module", return_value="ok")
+
+    main()
+
+    assert mock_client_cls.call_args[1]["client_id"] == expected_client_id

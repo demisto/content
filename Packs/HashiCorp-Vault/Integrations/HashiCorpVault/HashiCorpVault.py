@@ -136,6 +136,95 @@ def parse_json_object_arg(raw: Any, arg_name: str) -> dict:
     return parsed
 
 
+# Maps a structured Vault secret field to its Cortex XSOAR credential object key.
+STRUCTURED_SECRET_FIELDS = {
+    "username": "user",
+    "password": "password",
+    "certificate": "sshkey",
+    "workgroup": "workgroup",
+}
+
+
+def is_structured_secret(secret_values: dict) -> bool:
+    """
+    Check whether a secret has at least one of the Cortex XSOAR credential fields.
+
+    Args:
+        secret_values: The secret key-value pairs.
+
+    Returns:
+        True if the secret has at least one of username, password, certificate or workgroup.
+    """
+    return any(field in secret_values for field in STRUCTURED_SECRET_FIELDS)
+
+
+def parse_structured_secret(secret_values: dict, secret_name: str, concat_username: bool) -> dict:
+    """
+    Convert a secret that has the Cortex XSOAR credential structure into one credential object.
+
+    Fields: username -> user, password -> password, certificate -> sshkey (stored by the server
+    in the Certificate field), workgroup -> workgroup. Values are converted to strings, and missing
+    (or null) fields are returned as empty strings.
+
+    Args:
+        secret_values: The secret key-value pairs.
+        secret_name: The name of the secret.
+        concat_username: Whether to concat the username to the credential name.
+
+    Returns:
+        A credential dictionary with name, user, password, sshkey and workgroup keys.
+    """
+    credential = {
+        cred_key: "" if secret_values.get(field) is None else str(secret_values[field])
+        for field, cred_key in STRUCTURED_SECRET_FIELDS.items()
+    }
+    username = credential["user"]
+    credential["name"] = f"{secret_name}_{username}" if concat_username and username else secret_name
+    return credential
+
+
+def parse_legacy_secret(secret_values: dict, secret_name: str, concat_username: bool) -> list[dict]:
+    """
+    Convert secret key-value pairs (key = username, value = password) into Cortex XSOAR credential objects.
+
+    Args:
+        secret_values: The secret key-value pairs.
+        secret_name: The name of the secret.
+        concat_username: Whether to concat the username to the credential name.
+
+    Returns:
+        A list of credential dictionaries.
+    """
+    credentials = []
+    for username, password in secret_values.items():
+        name = f"{secret_name}_{username}" if concat_username else secret_name
+        credentials.append({"user": username, "password": password, "name": name})
+    return credentials
+
+
+def secret_to_credentials(
+    secret_values: dict, secret_name: str, concat_username: bool, use_structured_secrets: bool
+) -> list[dict]:
+    """
+    Convert a Vault secret into Cortex XSOAR credential objects.
+
+    When use_structured_secrets is enabled and the secret has at least one credential field,
+    the secret is returned as a single credential. Otherwise, the legacy format is used.
+
+    Args:
+        secret_values: The secret key-value pairs.
+        secret_name: The name of the secret.
+        concat_username: Whether to concat the username to the credential name.
+        use_structured_secrets: Whether the "Use structured secrets" parameter is enabled.
+
+    Returns:
+        A list of credential dictionaries.
+    """
+    if use_structured_secrets and is_structured_secret(secret_values):
+        return [parse_structured_secret(secret_values, secret_name, concat_username)]
+    return parse_legacy_secret(secret_values, secret_name, concat_username)
+
+
 """ FUNCTIONS """
 
 
@@ -752,6 +841,7 @@ def fetch_credentials():  # pragma: no cover
     engines = argToList(demisto.params().get("engines", []))
     identifier = demisto.args().get("identifier")
     concat_username_to_cred_name = argToBoolean(demisto.params().get("concat_username_to_cred_name") or "false")
+    use_structured_secrets = argToBoolean(demisto.params().get("use_structured_secrets") or "false")
     if len(engines) == 0:
         return_error("No secrets engines specified")
     for engine_type in engines:
@@ -765,11 +855,13 @@ def fetch_credentials():  # pragma: no cover
             if "version" not in engine:
                 return_error("Version not configured for KV engine, re-configure the engine")
             if engine["version"] == "1":
-                credentials += get_kv1_secrets(engine["path"], concat_username_to_cred_name)
+                credentials += get_kv1_secrets(engine["path"], concat_username_to_cred_name, use_structured_secrets)
             elif engine["version"] == "2":
-                credentials += get_kv2_secrets(engine["path"], concat_username_to_cred_name, engine.get("folder"))
+                credentials += get_kv2_secrets(
+                    engine["path"], concat_username_to_cred_name, engine.get("folder"), use_structured_secrets
+                )
         elif engine["type"] == "Cubbyhole":
-            credentials += get_ch_secrets(engine["path"], concat_username_to_cred_name)
+            credentials += get_ch_secrets(engine["path"], concat_username_to_cred_name, use_structured_secrets)
 
         elif engine["type"] == "AWS":
             aws_roles_list = []
@@ -783,7 +875,7 @@ def fetch_credentials():  # pragma: no cover
     demisto.credentials(credentials)
 
 
-def get_kv1_secrets(engine_path, concat_username_to_cred_name=False):  # pragma: no cover
+def get_kv1_secrets(engine_path, concat_username_to_cred_name=False, use_structured_secrets=False):  # pragma: no cover
     path = engine_path
     params = {"list": "true"}
 
@@ -796,12 +888,8 @@ def get_kv1_secrets(engine_path, concat_username_to_cred_name=False):  # pragma:
 
     for secret in res["data"].get("keys", []):
         secret_data = get_kv1_secret(engine_path, secret)
-        for k, v in secret_data.get("data", {}).items():
-            if concat_username_to_cred_name:
-                name = f"{secret}_{k}"
-            else:
-                name = secret
-            secrets.append({"user": k, "password": v, "name": name})
+        kv_dict = secret_data.get("data", {})
+        secrets.extend(secret_to_credentials(kv_dict, secret, concat_username_to_cred_name, use_structured_secrets))
 
     return secrets
 
@@ -812,7 +900,9 @@ def get_kv1_secret(engine_path, secret):
     return send_request(path, "get")
 
 
-def get_kv2_secrets(engine_path, concat_username_to_cred_name=False, folder=None):  # pragma: no cover
+def get_kv2_secrets(
+    engine_path, concat_username_to_cred_name=False, folder=None, use_structured_secrets=False
+):  # pragma: no cover
     secrets = []
     res = list_secrets(engine_path, "2", folder)
     if not res or "data" not in res:
@@ -824,13 +914,8 @@ def get_kv2_secrets(engine_path, concat_username_to_cred_name=False, folder=None
             continue
 
         secret_data = get_kv2_secret(engine_path, secret, folder)
-        secret_info = secret_data.get("data", {}).get("data", {})
-        for k in secret_data.get("data", {}).get("data", {}):
-            if concat_username_to_cred_name:
-                name = f"{secret}_{k}"
-            else:
-                name = secret
-            secrets.append({"user": k, "password": secret_info[k], "name": name})
+        kv_dict = secret_data.get("data", {}).get("data", {})
+        secrets.extend(secret_to_credentials(kv_dict, secret, concat_username_to_cred_name, use_structured_secrets))
 
     return secrets
 
@@ -844,7 +929,7 @@ def get_kv2_secret(engine_path, secret, folder=None):
     return send_request(path, "get")
 
 
-def get_ch_secrets(engine_path, concat_username_to_cred_name=False):  # pragma: no cover
+def get_ch_secrets(engine_path, concat_username_to_cred_name=False, use_structured_secrets=False):  # pragma: no cover
     path = engine_path
 
     params = {"list": "true"}
@@ -858,12 +943,8 @@ def get_ch_secrets(engine_path, concat_username_to_cred_name=False):  # pragma: 
 
     for secret in res["data"].get("keys", []):
         secret_data = get_ch_secret(engine_path, secret)
-        for k, v in secret_data.get("data", {}).items():
-            if concat_username_to_cred_name:
-                name = f"{secret}_{k}"
-            else:
-                name = secret
-            secrets.append({"user": k, "password": v, "name": name})
+        kv_dict = secret_data.get("data", {})
+        secrets.extend(secret_to_credentials(kv_dict, secret, concat_username_to_cred_name, use_structured_secrets))
 
     return secrets
 

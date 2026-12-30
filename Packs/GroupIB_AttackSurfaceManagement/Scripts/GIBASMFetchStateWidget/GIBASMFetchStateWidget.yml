@@ -1,0 +1,47 @@
+comment: |-
+  Dashboard widget script for the Group-IB Attack Surface Management pack.
+  Shows where the fetch of each enabled Group-IB ASM instance stands, as a Markdown text
+  widget: when the instance last fetched, and for each company and collection the newest feed
+  instant read, the walk in progress with ASM's count, when the pair was last read, the
+  incidents that read gave and why it failed. Failed reads come first, then walks in progress.
+  When the last fetch failed as a whole, for example because nobody could check the
+  pre-processing rule, the widget says when and why above the table. Instances that need
+  attention come first.
+
+  The rows come from `gibasm-get-fetch-state`, which reads the copy each fetch leaves on the
+  instance, so the widget shows the state as of the last fetch and an instance that does not
+  fetch has none. The command adds the company names from ASM.
+  A dashboard widget passes its `params` object to the script as its arguments; the
+  pack's widget ships without `params`.
+
+  This automation runs using the default Limited User role, unless you explicitly
+  change the permissions.
+commonfields:
+  id: GIBASMFetchStateWidget
+  version: -1
+args:
+- name: instance
+  required: false
+  description: The name of the Group-IB ASM integration instance to show. Without it, every enabled instance is shown, each under its name when there are several.
+- name: company_id
+  required: false
+  description: A comma-separated list of Group-IB ASM company IDs to show. Without it, every company of the last fetch is shown.
+  isArray: true
+- name: max_rows
+  required: false
+  defaultValue: "30"
+  description: The most rows shown per instance, 1 or greater. Failed reads come first, then walks in progress.
+dockerimage: demisto/python3:3.12.16.14990175
+enabled: true
+name: GIBASMFetchStateWidget
+script: ''
+scripttarget: 0
+subtype: python3
+tags:
+- widget
+type: python
+fromversion: 6.10.0
+marketplaces:
+- xsoar
+tests:
+- No tests (auto formatted)

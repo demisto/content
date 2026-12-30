@@ -15,6 +15,7 @@ Please make sure you look at the integration source code and comments.
 | First fetch time | The first-fetch time window used only when no ID cursor exists yet. | False |
 | Maximum number of incidents per fetch | The maximum number of incidents to fetch per run. | False |
 | Fetch type | The objects to import from GRA (`Incidents` or `Alerts`). Default: **Incidents**. Cases are no longer fetched. Use a separate instance for Alerts. | False |
+| Alert expression | Shown only when Fetch type is Alerts. Optional GRA alert NLP expression used when fetching alerts. Leave empty to fetch all OPEN alerts. | False |
 | GRA server timezone | Set the timezone of the GRA server (IANA id). Used when fetching Incidents and Alerts. Not used for First fetch time. Default **UTC**. | False |
 
 ### Fetch setup (Incidents vs Alerts)
@@ -2033,6 +2034,60 @@ Retrieve update history for a GRA alert.
       "comment": "Investigating"
     }
   ]
+}
+```
+
+#### Human Readable Output
+
+### gra-search-events
+
+***
+Search GRA events. With `gra.alertid` or `gra.incidentid`, dates are optional. For other searches, omitted dates use the last 24 hours. Prefer single quotes in expression, e.g. `gra.alertid='AL-123'`.
+
+#### Base Command
+
+`gra-search-events`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| expression | Search filter for events. Examples: `gra.alertid='AL-123'`, `gra.incidentid='IN-10'`, `datasourcename='Okta'`. Prefer single quotes. Use `gra.` for reserved fields. | Required |
+| from_date | Start time (`yyyy-MM-dd HH:mm:ss`). Optional. Not needed with `gra.alertid` or `gra.incidentid`. Otherwise defaults to 24 hours ago if omitted. | Optional |
+| to_date | End time (`yyyy-MM-dd HH:mm:ss`). Optional. Not needed with `gra.alertid` or `gra.incidentid`. Otherwise defaults to now if omitted. | Optional |
+| page | Starting page number. Default: 1. | Optional |
+| max | Events per page (maximum 100). Default: 25. | Optional |
+| limit | Maximum total events to return. Default: 500. | Optional |
+| include_raw | Include raw message fields (for `gra.alertid` or `gra.incidentid` searches). Default: false. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| Gurucul.Event | Unknown | Matching GRA events (fields vary by data source and expression). |
+
+#### Command Example
+
+```!gra-search-events expression="gra.alertid='AL-101'"```
+
+```!gra-search-events expression="datasourcename='Okta'" from_date="2026-07-12 00:00:00" to_date="2026-07-12 23:59:59" page=1 max=25 limit=500```
+
+#### Context Example
+
+```
+{
+  "Gra": {
+    "Events": [
+      {
+        "accountName": "jdoe",
+        "datasourcename": "Okta",
+        "eventdate": "2026-07-12 08:14:55",
+        "gra.alertid": "AL-101",
+        "ipaddress": "10.0.0.8",
+        "username": "jdoe"
+      }
+    ]
+  }
 }
 ```
 

@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 from MicrosoftGraphCalendar import *
 
@@ -257,3 +259,141 @@ MOCK_EVENT_JSON = {
     "type": "singleInstance",
     "webLink": "",
 }
+
+
+@pytest.mark.parametrize("method_name", ["list_calendars", "list_events"])
+def test_pagination_rejects_next_link_on_other_host(mocker, method_name):
+    """
+    Given:
+        - A next_link pointing at a host other than the configured Graph host.
+    When:
+        - Calling list_calendars or list_events.
+    Then:
+        - A DemistoException is raised and no request is sent.
+    """
+    client = MsGraphClient(
+        tenant_id="tenant-id",
+        auth_id="auth_id",
+        enc_key="enc_key",
+        app_name="ms-graph-calendar",
+        base_url="https://graph.microsoft.com/v1.0/",
+        verify=False,
+        proxy=False,
+        default_user="user",
+        self_deployed=True,
+        certificate_thumbprint=None,
+        private_key=None,
+        managed_identities_client_id=None,
+    )
+    http_request = mocker.patch.object(client.ms_client, "http_request")
+    with pytest.raises(DemistoException, match="Invalid next link"):
+        getattr(client, method_name)(user="user", next_link="https://other.example/x")
+    http_request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "id_params, expected_auth_id",
+    [
+        ({"credentials_auth_id": {"identifier": "visible-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "visible-id", "password": "masked-id"}}, "visible-id"),
+        ({"credentials_auth_id": {"identifier": "", "password": "masked-id"}}, "masked-id"),
+        ({"credentials_auth_id": {"password": "masked-id"}, "auth_id": "legacy-id"}, "masked-id"),
+        ({"auth_id": "legacy-id"}, "legacy-id"),
+    ],
+)
+def test_main_auth_id_precedence(mocker, id_params, expected_auth_id):
+    """
+    Given:
+        - Different combinations of the 'credentials_auth_id' credentials param (identifier and/or password)
+          and the legacy param(s).
+    When:
+        - main() is called with the test-module command.
+    Then:
+        - MsGraphClient is instantiated with auth_id by precedence:
+          'credentials_auth_id.identifier' > 'credentials_auth_id.password' > 'auth_id'.
+    """
+    import demistomock as demisto
+
+    params = {"tenant_id": "tenant-id", "enc_key": "enc-key", **id_params}
+    mocker.patch.object(demisto, "params", return_value=params)
+    mocker.patch.object(demisto, "args", return_value={})
+    mocker.patch.object(demisto, "command", return_value="test-module")
+    mock_client_cls = mocker.patch("MicrosoftGraphCalendar.MsGraphClient")
+    mocker.patch("MicrosoftGraphCalendar.module_test_function_command", return_value=("ok", None, None))
+    mocker.patch("MicrosoftGraphCalendar.return_outputs")
+
+    main()
+
+    assert mock_client_cls.call_args[1]["auth_id"] == expected_auth_id
+
+
+CONTEXT_EVENTS = [
+    {"ID": "event-1", "Subject": "first"},
+    {"ID": "event-2", "Subject": "second"},
+    {"ID": 'event-3") || ("1" == "1', "Subject": "third"},
+]
+
+
+def test_delete_event_command_matching_event(mocker):
+    """
+    Given:
+        - Several events in the context.
+    When:
+        - Calling delete_event_command with an event_id that matches one of them.
+    Then:
+        - Ensure only the matching event is returned and marked as deleted.
+    """
+    client = mocker.MagicMock()
+    mocker.patch.object(demisto, "context", return_value={"MSGraphCalendar": {"Event": copy.deepcopy(CONTEXT_EVENTS)}})
+    args = {"user": "user@example.com", "event_id": "event-2"}
+    _, entry_context, _ = delete_event_command(client, args)
+    client.delete_event.assert_called_once_with(**args)
+    assert entry_context == {"MSGraphCalendar.Event(val.ID === obj.ID)": {"ID": "event-2", "Subject": "second", "Deleted": True}}
+
+
+@pytest.mark.parametrize(
+    "event_id",
+    ['" || "1" == "1', 'event-1") || (val.ID === "event-2', "event-1' || 'a' == 'a", "val.ID", 'event-3") || ("1" == "1'],
+)
+def test_delete_event_command_special_characters(mocker, event_id):
+    """
+    Given:
+        - Several events in the context.
+    When:
+        - Calling delete_event_command with an event_id containing quotes, parentheses or operators.
+    Then:
+        - Ensure only an event with exactly the same ID is matched, and no other event is marked as deleted.
+    """
+    client = mocker.MagicMock()
+    mocker.patch.object(demisto, "context", return_value={"MSGraphCalendar": {"Event": copy.deepcopy(CONTEXT_EVENTS)}})
+    _, entry_context, _ = delete_event_command(client, {"user": "user@example.com", "event_id": event_id})
+    expected_matches = [event for event in CONTEXT_EVENTS if event["ID"] == event_id]
+    expected_context = (
+        {"MSGraphCalendar.Event(val.ID === obj.ID)": {**expected_matches[0], "Deleted": True}} if expected_matches else {}
+    )
+    assert entry_context == expected_context
+
+
+@pytest.mark.parametrize(
+    "demisto_context",
+    [
+        {},
+        {"MSGraphCalendar": {}},
+        {"MSGraphCalendar": {"Event": {"ID": "other"}}},
+        {"MSGraphCalendar": {"Event": [{"ID": "other"}]}},
+    ],
+)
+def test_delete_event_command_no_matching_event(mocker, demisto_context):
+    """
+    Given:
+        - A context without the MSGraphCalendar.Event key, or without an event matching the event_id.
+    When:
+        - Calling delete_event_command.
+    Then:
+        - Ensure no context is returned.
+    """
+    client = mocker.MagicMock()
+    mocker.patch.object(demisto, "context", return_value=demisto_context)
+    human_readable, entry_context, _ = delete_event_command(client, {"user": "user@example.com", "event_id": "event-1"})
+    assert human_readable == "Event was deleted successfully."
+    assert entry_context == {}
