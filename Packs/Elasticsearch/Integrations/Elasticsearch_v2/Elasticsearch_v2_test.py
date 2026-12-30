@@ -9,6 +9,7 @@ import demistomock as demisto
 import Elasticsearch_v2
 import json
 import pytest
+from freezegun import freeze_time
 import requests
 
 """MOCKED RESPONSES"""
@@ -4816,6 +4817,29 @@ class TestPruneFetchedIds:
         assert Elasticsearch_v2.prune_fetched_ids({}) == {}
         assert Elasticsearch_v2.prune_fetched_ids(None) == {}
 
+    def test_iso_values_do_not_use_dateparser(self, mocker):
+        """
+        Given: Many remembered IDs whose times were written with isoformat().
+        When:  prune_fetched_ids runs.
+        Then:  The slow dateparser fallback is never called (it caused fetch timeouts).
+        """
+        slow_parser = mocker.patch.object(Elasticsearch_v2, "parse_to_utc")
+        now = datetime(2020, 1, 30, tzinfo=UTC)
+        fetched = {str(i): (now - timedelta(minutes=i)).isoformat() for i in range(1000)}
+
+        assert Elasticsearch_v2.prune_fetched_ids(fetched, now=now) == fetched
+        slow_parser.assert_not_called()
+
+    def test_naive_and_non_iso_values_are_pruned(self):
+        """
+        Given: Expired times without a timezone, and in a format only dateparser understands.
+        When:  prune_fetched_ids runs.
+        Then:  Both are parsed as UTC and removed.
+        """
+        now = datetime(2020, 1, 30, tzinfo=UTC)
+        fetched = {"naive": "2019-11-01T00:00:00", "non_iso": "November 1, 2019 00:00"}
+        assert Elasticsearch_v2.prune_fetched_ids(fetched, now=now) == {}
+
 
 class TestResolveRemoteIncidentType:
     """Tests for resolve_remote_incident_type."""
@@ -5396,3 +5420,79 @@ class TestIndexManagementCommands:
 
         with pytest.raises(DemistoException, match="index_name"):
             getattr(Elasticsearch_v2, command)(args, {})
+
+
+@freeze_time("2026-09-28T12:00:00Z")
+class TestFetchedAlertIdsRetention:
+    """Remembered alert IDs must stay bounded without re-creating incidents."""
+
+    def _run_fetch(self, mocker, hit_ids, fetched_ids, raw_query="", time_field="@timestamp"):
+        """Runs fetch_security_alerts and returns (ingested alert IDs, remembered alert IDs)."""
+        params = {
+            "client_type": "Elasticsearch",
+            "fetch_index": "alerts",
+            "fetch_query": "*",
+            "fetch_time_field": time_field,
+            "time_method": "Simple-Date",
+            "raw_query": raw_query,
+            "credentials": {"identifier": "mock", "password": "demisto"},
+        }
+        mocker.patch.object(demisto, "params", return_value=params)
+        importlib.reload(Elasticsearch_v2)
+
+        timestamp = "2026-09-28T12:00:00.750Z"
+        hits = [
+            {"_index": "alerts", "_id": hit_id, "_source": {"@timestamp": timestamp, "kibana.alert.uuid": hit_id}}
+            for hit_id in hit_ids
+        ]
+        response = {"hits": {"hits": hits}}
+        es = MagicMock()
+        es.search.return_value = response
+        mocker.patch.object(Elasticsearch_v2, "elasticsearch_builder", return_value=es)
+        mocker.patch.object(Elasticsearch_v2, "execute_raw_query", return_value=response)
+        mocker.patch.object(demisto, "getLastRun", return_value={"alert_time": timestamp, "fetched_alert_ids": fetched_ids})
+        mocker.patch.object(demisto, "integrationInstance", return_value="test-instance")
+        set_last_run = mocker.patch.object(demisto, "setLastRun")
+
+        incidents = Elasticsearch_v2.fetch_security_alerts({})
+        return [inc["dbotMirrorId"] for inc in incidents], set_last_run.call_args[0][0]["fetched_alert_ids"]
+
+    @staticmethod
+    def _days_ago(days):
+        return (datetime.now(UTC) - timedelta(days=days)).isoformat()
+
+    @pytest.mark.parametrize(
+        "raw_query, time_field, expected_ids",
+        [
+            pytest.param("", "@timestamp", {"new", "recent"}, id="cursor-bound query keeps 1 day"),
+            pytest.param("*", "@timestamp", {"new", "recent", "older"}, id="raw query keeps 30 days"),
+            pytest.param("", "event.ingested", {"new", "recent", "older"}, id="other time field keeps 30 days"),
+        ],
+    )
+    def test_retention_window(self, mocker, raw_query, time_field, expected_ids):
+        """
+        Given: Remembered IDs from 12 hours, 2 days and 40 days ago.
+        When:  fetch_security_alerts runs with each kind of query.
+        Then:  Only a query bound to the @timestamp cursor uses the short window.
+        """
+        fetched_ids = {"recent": self._days_ago(0.5), "older": self._days_ago(2), "expired": self._days_ago(40)}
+        ingested, remembered = self._run_fetch(mocker, ["new"], fetched_ids, raw_query, time_field)
+
+        assert ingested == ["new"]
+        assert set(remembered) == expected_ids
+
+    @pytest.mark.parametrize("raw_query", ["", "*"])
+    def test_alert_still_returned_is_never_forgotten(self, mocker, raw_query):
+        """
+        Given: An alert ingested longer ago than any retention window (for example, after downtime).
+        When:  Elasticsearch still returns it in two fetches that run 40 days apart.
+        Then:  It is not ingested again, and its ID stays remembered.
+        """
+        ingested, remembered = self._run_fetch(mocker, ["a1"], {"a1": self._days_ago(40)}, raw_query)
+        assert ingested == []
+        assert "a1" in remembered
+
+        with freeze_time("2026-11-07T12:00:00Z"):  # 40 days later
+            ingested, remembered = self._run_fetch(mocker, ["a1"], remembered, raw_query)
+        assert ingested == []
+        assert "a1" in remembered

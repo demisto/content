@@ -1161,15 +1161,16 @@ tasks:
       key:
         simple: KQLQuery
       value:
-        simple: from:"${inputs.From}" AND subject:"${inputs.Subject}"
+        simple: |-
+          from:"${inputs.From}" AND subject:"${inputs.Subject}"${.=(p => typeof p === 'string' ? p.replace(/([.][a-z0-9]*[a-z][a-z0-9]*) *, */gi, '$1|').split('|') : [].concat(p))(val.inputs.AttachmentName || []).map(s => String(s).split('"').join('').trim()).filter((s, i, a) => s && a.indexOf(s) === i && !/[.](eml|msg)$/i.test(s)).map(s => 'attachmentnames:"' + s + '"').join(' OR ').replace(/^(.+)$/, ' AND ($1)')}
     separatecontext: false
     skipunavailable: false
     task:
       brand: ""
-      description: Set a value in context under the key you entered.
+      description: 'Builds the KQL query from the From and Subject inputs. If attachment names are available, at least one must also match (.eml and .msg files are ignored). Attachment names that contain commas may not match. If the email is not found, pass your own query in MsgKQL from the calling playbook.'
       id: 858817e1-f175-4b51-8f0b-9635330c0898
       iscommand: false
-      name: Build base KQL query from From and Subject
+      name: Build base KQL query from From, Subject and AttachmentName
       type: regular
       version: -1
       scriptName: Set
