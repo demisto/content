@@ -2661,7 +2661,7 @@ def test_collect_events_audit_and_alerts():
     params = {"url": ORG_URL, "event_types": ["Audit logs", "Dependabot alerts"]}
     last_run = {"after": 1619510000000, "alerts_state": {"Dependabot alerts": {"checkpoint": "2026-01-01T00:00:00Z", "ids": {}}}}
 
-    audit, alerts, new_last_run = GitHubEventCollectorUCP.collect_events(client, params, last_run)
+    audit, alerts, new_last_run, _ = GitHubEventCollectorUCP.collect_events(client, params, last_run)
 
     assert [(event["_source_log_type"], event["_time"]) for event in audit] == [
         ("audit", "2021-04-27T07:56:39Z"),
@@ -2681,12 +2681,111 @@ def test_collect_events_alerts_only_keeps_audit_checkpoint_and_drops_deselected_
     params = {"url": ORG_URL, "event_types": ["Code scanning alerts"]}
     last_run = {"after": 1619510000000, "alerts_state": {"Dependabot alerts": {"checkpoint": "2026-01-01T00:00:00Z", "ids": {}}}}
 
-    audit, alerts, new_last_run = GitHubEventCollectorUCP.collect_events(client, params, last_run)
+    audit, alerts, new_last_run, _ = GitHubEventCollectorUCP.collect_events(client, params, last_run)
 
     assert audit == alerts == []
     assert client.calls == []
     assert new_last_run["after"] == 1619510000000
     assert list(new_last_run["alerts_state"]) == ["Code scanning alerts"]
+
+
+class FailingClient(FakeClient):
+    """Raises for every URL that contains one of the failing paths."""
+
+    def __init__(self, responses: list, failing_paths: tuple):
+        super().__init__(responses)
+        self.failing_paths = failing_paths
+
+    def get_page(self, full_url, params=None):
+        if any(path in full_url for path in self.failing_paths):
+            raise DemistoException("Error in API call [403] - Forbidden")
+        return super().get_page(full_url, params)
+
+
+@pytest.mark.parametrize(
+    ("failing_path", "failed_type", "sent"),
+    [("dependabot", "Dependabot alerts", ["audit"]), ("audit-log", "Audit logs", ["dependabot_alert"])],
+)
+def test_fetch_events_one_failing_type_does_not_stop_the_others(mocker, failing_path, failed_type, sent):
+    """Given: audit logs and Dependabot alerts selected, and one of them returning 403
+    When: fetching events
+    Then: the other type is sent and its state is saved, the failed type keeps its state, and the instance shows the error
+    """
+    alerts_state = {"Dependabot alerts": {"checkpoint": "2026-01-01T00:00:00Z", "ids": {}}}
+    mocker.patch.object(
+        GitHubEventCollectorUCP.demisto, "getLastRun", return_value={"after": 1619510000000, "alerts_state": alerts_state}
+    )
+    set_last_run = mocker.patch.object(GitHubEventCollectorUCP.demisto, "setLastRun")
+    health = mocker.patch.object(GitHubEventCollectorUCP.demisto, "updateModuleHealth")
+    send = mocker.patch.object(GitHubEventCollectorUCP, "send_events_to_xsiam")
+    response = {
+        "dependabot": [([{"@timestamp": 1619510300000}], None), ([], None)],
+        "audit-log": [([make_alert(1, "2026-01-03T00:00:00Z")], None)],
+    }[failing_path]
+    client = FailingClient(response, (failing_path,))
+
+    GitHubEventCollectorUCP.fetch_events_command(client, {"url": ORG_URL, "event_types": ["Audit logs", "Dependabot alerts"]})
+
+    assert [event["_source_log_type"] for event in send.call_args[0][0]] == sent
+    new_last_run = set_last_run.call_args[0][0]
+    if failed_type == "Audit logs":
+        assert new_last_run["after"] == 1619510000000
+        assert new_last_run["alerts_state"]["Dependabot alerts"]["checkpoint"] == "2026-01-03T00:00:00Z"
+    else:
+        assert new_last_run == {"after": 1619510300000, "alerts_state": alerts_state}
+    assert f"{failed_type}: Error in API call [403]" in health.call_args[0][0]
+    assert health.call_args[1] == {"is_error": True}
+
+
+def test_fetch_events_all_types_failing_raises(mocker):
+    """Given: every selected event type returning 403
+    When: fetching events
+    Then: an error is raised, and nothing is sent or saved
+    """
+    mocker.patch.object(GitHubEventCollectorUCP.demisto, "getLastRun", return_value={})
+    set_last_run = mocker.patch.object(GitHubEventCollectorUCP.demisto, "setLastRun")
+    send = mocker.patch.object(GitHubEventCollectorUCP, "send_events_to_xsiam")
+    with pytest.raises(DemistoException, match="403"):
+        GitHubEventCollectorUCP.fetch_events_command(FailingClient([], ("audit-log",)), {"url": ORG_URL})
+    send.assert_not_called()
+    set_last_run.assert_not_called()
+
+
+@pytest.mark.parametrize(("limit", "page_sizes"), [(50, [50]), (100, [100]), (150, [75, 75]), (1000, [100] * 10)])
+def test_fetch_alerts_stays_within_the_limit(limit, page_sizes):
+    """Given: more new alerts than the limit
+    When: fetching alerts
+    Then: the requested pages together hold no more alerts than the limit
+    """
+    client = FakeClient([([], f"https://api.github.com/next{number}") for number in range(len(page_sizes))])
+    GitHubEventCollectorUCP.fetch_alerts(
+        client, BASE_URL_collector, "my-org", "Dependabot alerts", {"checkpoint": "2026-01-01T00:00:00Z"}, limit
+    )
+    # Later pages use the rel="next" URL, which carries the page size of the first page.
+    assert client.calls[0][1]["per_page"] == page_sizes[0]
+    assert len(client.calls) == len(page_sizes)
+    assert sum(page_sizes) <= limit
+
+
+@pytest.mark.parametrize("command", ["test-module", "iam-get-user"])
+def test_iam_without_organization(mocker, command):
+    """Given: the standard connector without an organization name
+    When: testing the connection or running an IAM command
+    Then: the test passes without an API call, and the command returns a clear error
+    """
+    mocker.patch.object(GitHubIAMUCP.demisto, "params", return_value={"url": BASE_MOCK_URL, "creds_token": {"password": "token"}})
+    mocker.patch.object(GitHubIAMUCP.demisto, "command", return_value=command)
+    mocker.patch.object(GitHubIAMUCP.demisto, "args", return_value={})
+    request = mocker.patch.object(GitHubIAMUCP.GitHubIAMClient, "_http_request")
+    results = mocker.patch.object(GitHubIAMUCP, "return_results")
+    error = mocker.patch.object(GitHubIAMUCP, "return_error")
+    GitHubIAMUCP.run_github_iam()
+    request.assert_not_called()
+    if command == "test-module":
+        results.assert_called_once_with("ok")
+        error.assert_not_called()
+    else:
+        assert "organization name is required" in error.call_args[0][0]
 
 
 def test_test_module_alert_type_with_enterprise_url():
@@ -2728,6 +2827,74 @@ def test_get_events_command_saves_no_state(mocker):
     assert len(result.outputs) == 1
     assert result.outputs_key_field is None
     set_last_run.assert_not_called()
+
+
+def test_get_events_command_time_range_and_limit(mocker):
+    """Given: a saved last run, and start_time, end_time and limit arguments
+    When: running github-get-events for audit logs and Dependabot alerts
+    Then: only events inside the range are returned, up to the limit per type, and the last run is ignored
+    """
+    mocker.patch.object(
+        GitHubEventCollectorUCP.demisto, "getLastRun", return_value={"after": 1, "alerts_state": {"Dependabot alerts": {}}}
+    )
+    base_ms = 1767225600000  # 2026-01-01T00:00:00Z
+    audit = [{"@timestamp": base_ms + offset} for offset in (-500, 0, 86400000, 86400001)]
+    client = FakeClient(
+        [
+            (audit, None),
+            ([make_alert(5, "2026-01-03T00:00:00Z")], "https://api.github.com/next"),  # newer than the end time
+            (
+                [
+                    make_alert(4, "2026-01-02T00:00:00Z"),
+                    make_alert(3, "2026-01-01T12:00:00Z"),
+                    make_alert(2, "2026-01-01T06:00:00Z"),
+                    make_alert(1, "2025-12-31T00:00:00Z"),
+                ],
+                None,
+            ),
+        ]
+    )
+    params = {"url": ORG_URL, "event_types": ["Audit logs", "Dependabot alerts"]}
+    args = {"start_time": "2026-01-01T00:00:00Z", "end_time": "2026-01-02T02:00:00+02:00", "limit": "4"}
+    outputs = GitHubEventCollectorUCP.get_events_command(client, params, args).outputs
+    assert [event["@timestamp"] for event in outputs if "@timestamp" in event] == [base_ms, base_ms + 86400000]
+    assert [event["alert"]["number"] for event in outputs if "alert" in event] == [4, 3, 2]
+    assert client.calls[0][1]["phrase"] == "created:>2025-12-31T23:59:59Z"
+
+
+def test_get_events_command_limit_with_saved_state(mocker):
+    """Given: a saved alert checkpoint and a limit lower than the page size
+    When: running github-get-events
+    Then: no more alerts than the limit are returned
+    """
+    state = {"checkpoint": "2026-01-01T00:00:00Z", "ids": {}}
+    mocker.patch.object(
+        GitHubEventCollectorUCP.demisto, "getLastRun", return_value={"alerts_state": {"Dependabot alerts": state}}
+    )
+    client = FakeClient([([make_alert(number, "2026-01-02T00:00:00Z") for number in range(3)], None)])
+    params = {"url": ORG_URL, "event_types": ["Dependabot alerts"]}
+    assert len(GitHubEventCollectorUCP.get_events_command(client, params, {"limit": "2"}).outputs) == 2
+
+
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        ({"end_time": "2026-01-01T00:00:00Z"}, "requires the start_time"),
+        ({"start_time": "2026-01-02T00:00:00Z", "end_time": "2026-01-01T00:00:00Z"}, "must be earlier"),
+        ({"start_time": "not a time"}, "Invalid date"),
+        ({"limit": "0"}, "positive number"),
+    ],
+)
+def test_get_events_command_invalid_arguments(mocker, args, error):
+    """Given: invalid github-get-events arguments
+    When: running the command
+    Then: a clear error is raised and no API call is made
+    """
+    mocker.patch.object(GitHubEventCollectorUCP.demisto, "getLastRun", return_value={})
+    client = FakeClient([])
+    with pytest.raises((DemistoException, ValueError), match=error):
+        GitHubEventCollectorUCP.get_events_command(client, {"url": ORG_URL}, args)
+    assert client.calls == []
 
 
 @pytest.mark.parametrize(("insecure", "expected_verify"), [(True, False), ("true", False), (False, True), (None, True)])

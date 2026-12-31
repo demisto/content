@@ -7,6 +7,7 @@ configuration:
 - defaultvalue: 'true'
   display: Fetch indicators
   name: feed
+  additionalinfo: Whether to fetch indicators automatically.
   required: false
   type: 8
   section: Collect
@@ -19,6 +20,7 @@ configuration:
   required: true
 - displaypassword: API Token
   name: api_token
+  additionalinfo: The GitHub token used to authenticate.
   type: 9
   hiddenusername: true
   section: Connect
@@ -32,6 +34,7 @@ configuration:
   additionalinfo: When enabled (default), only new/modified files since the last fetch are reported (legacy behavior). Disable to fetch the full current set on every cycle so the "When removed from the feed" (suddenDeath) expiration policy can expire indicators removed from the source.
 - display: Trust any certificate (not secure)
   name: insecure
+  additionalinfo: Whether to skip TLS certificate verification when connecting to GitHub. Not recommended for production.
   required: false
   type: 8
   section: Connect
@@ -117,6 +120,7 @@ configuration:
   section: Collect
 - display: Feed Fetch Interval
   name: feedFetchInterval
+  additionalinfo: How often to fetch indicators.
   type: 19
   defaultvalue: '240'
   required: false
@@ -132,6 +136,7 @@ configuration:
   advanced: true
 - display: Use system proxy settings
   name: proxy
+  additionalinfo: Whether to route requests through the proxy configured for the system.
   required: false
   type: 8
   section: Connect

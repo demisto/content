@@ -1,6 +1,6 @@
 {
     "name": "GitHub (Standard Connector)",
-    "description": "GitHub pack for the GitHub standard connector. Shares core logic with the GitHub pack via the GitHubApiModule.",
+    "description": "Manage GitHub repositories, issues, pull requests and organization members, and collect GitHub events and indicators, through the GitHub standard connector.",
     "support": "xsoar",
     "currentVersion": "1.0.0",
     "author": "Cortex XSOAR",
@@ -12,7 +12,9 @@
     ],
     "tags": [],
     "useCases": [],
-    "keywords": [],
+    "keywords": [
+        "GitHub"
+    ],
     "dependencies": {
         "IAM-SCIM": {
             "mandatory": true,

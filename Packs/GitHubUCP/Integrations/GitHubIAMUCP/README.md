@@ -11,16 +11,16 @@ For more information, please refer to the [Identity Lifecycle Management article
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| GitHub URL https://&lt;domain&gt;.github.com/ |  | True |
-| Token |  | False |
-| Organization name |  | True |
-| Trust any certificate (not secure) |  | False |
-| Use system proxy settings |  | False |
-| Allow creating users |  | False |
-| Allow updating users |  | False |
-| Allow disabling users |  | False |
-| Automatically create user if not found in update and enable commands |  | False |
-| Incoming Mapper |  | True |
+| GitHub URL https://&lt;domain&gt;.github.com/ | The base URL of the GitHub API. | True |
+| Token | The GitHub token used to authenticate. | False |
+| Organization name | The name of the GitHub organization whose members are managed. Required to run the IAM commands. | False |
+| Trust any certificate (not secure) | Whether to skip TLS certificate verification when connecting to GitHub. Not recommended for production. | False |
+| Use system proxy settings | Whether to route requests through the proxy configured for the system. | False |
+| Allow creating users | Whether the integration can create users. | False |
+| Allow updating users | Whether the integration can update users. | False |
+| Allow disabling users | Whether the integration can disable users. | False |
+| Automatically create user if not found in update and enable commands | Whether the update command creates the user when it does not exist in GitHub. Requires *Allow creating users*. | False |
+| Incoming Mapper | The name of the mapper that converts GitHub user data to a User Profile. | True |
 | Outgoing Mapper | Cortex XSOAR only parameter. | False |
 
 * To allow the integration to access the mapper from within the code, as required by the ILM pack, both mappers have to be configured in their proper respective fields and not in the "Mapper (outgoing)" dropdown list selector.

@@ -2952,7 +2952,14 @@ def run_github_iam():  # pragma: no cover
         client = GitHubIAMClient(
             base_url=base_url, org=org, token=token, verify=verify_certificate, proxy=proxy, ok_codes=(200, 201, 204)
         )
-        if command == "test-module":
+        if not org and command == "test-module":
+            # The standard connector creates this instance for all its Automation and Remediation users, with or without IAM.
+            return_results("ok")
+
+        elif not org and command != "get-mapping-fields":
+            raise DemistoException("The organization name is required to run the GitHub IAM commands.")
+
+        elif command == "test-module":
             return_results(github_iam_test_module(client))
 
         elif command == "iam-get-user":
@@ -3843,10 +3850,12 @@ def fetch_alerts(
     """
     path, source_log_type, extra_params = ALERT_TYPES[event_type]
     first_page_url = f"{base_url}/orgs/{org}/{path}"
-    first_page_params = {"sort": "updated", "direction": "desc", "per_page": GITHUB_PAGE_SIZE} | extra_params
+    # The page size is lowered so that all the pages of one fetch together stay within the limit.
+    max_pages = max(1, math.ceil(limit / GITHUB_PAGE_SIZE))
+    first_page_params = {"sort": "updated", "direction": "desc", "per_page": max(1, limit // max_pages)} | extra_params
     if not state:
         if show_first_page:
-            page, _ = client.get_page(first_page_url, params=first_page_params | {"per_page": min(GITHUB_PAGE_SIZE, limit)})
+            page, _ = client.get_page(first_page_url, params=first_page_params)
             return [
                 to_alert_event(alert, source_log_type, alert_time)
                 for alert in page[:limit]
@@ -3864,7 +3873,7 @@ def fetch_alerts(
 
     events: list[dict] = []
     reached_checkpoint = False
-    for _ in range(max(1, math.ceil(limit / GITHUB_PAGE_SIZE))):
+    for _ in range(max_pages):
         page, next_url = client.get_page(url, params=params)
         params = None  # the rel="next" URL already carries the query params
         for alert in page:
@@ -3898,27 +3907,57 @@ def fetch_alerts(
     return events, {"checkpoint": state["checkpoint"], "pending_checkpoint": newest, "next_url": next_url, "ids": ids}
 
 
+def fetch_alerts_in_range(
+    client: GitHubClient, base_url: str, org: str, event_type: str, start: datetime, end: datetime, limit: int
+) -> list[dict]:
+    """Fetches the newest alerts of one type last updated between start and end. Used by github-get-events."""
+    events: list[dict] = []
+    state: dict = {"checkpoint": start.strftime(DATETIME_FORMAT)}
+    while True:
+        # One page per call, so alerts newer than the end time do not use up the limit.
+        page, state = fetch_alerts(client, base_url, org, event_type, state, GITHUB_PAGE_SIZE)
+        events.extend(event for event in page if start <= parse_github_time(event["_time"]) <= end)
+        if len(events) >= limit or not state.get("next_url"):
+            return events[:limit]
+
+
 def collect_events(
     client: GitHubClient,
     params: dict,
     last_run: dict,
     show_first_page: bool = False,
-) -> tuple[list[dict], list[dict], dict]:
-    """Collects the selected event types.
+    time_range: tuple[datetime, datetime] | None = None,
+) -> tuple[list[dict], list[dict], dict, dict[str, str]]:
+    """Collects the selected event types. A type that fails keeps its saved state and does not stop the other types.
+
+    time_range: the start and end times to collect, instead of continuing from the last run. Used by github-get-events.
 
     Returns:
-        The audit events, the alert events and the new last run.
+        The audit events, the alert events, the new last run and the error message of each failed type.
+
+    Raises:
+        DemistoException: If every selected type failed.
 
     """
     event_types = get_event_types(params)
     limit = get_per_type_limit(params.get("limit"), len(event_types))
     url = get_account_url(params)
     new_last_run = dict(last_run)
+    failures: dict[str, str] = {}
 
     audit_events: list[dict] = []
     if AUDIT_LOGS in event_types:
         after = last_run.get("after") or DEFAULT_FIRST_FETCH
-        audit_events = fetch_audit_logs(client, f"{url}/audit-log", params.get("include") or "all", after, limit)
+        if time_range:
+            # The audit-log query excludes the given second, so it starts one second before the start time.
+            after = time_range[0] - timedelta(seconds=1)
+        try:
+            audit_events = fetch_audit_logs(client, f"{url}/audit-log", params.get("include") or "all", after, limit)
+        except Exception as e:
+            failures[AUDIT_LOGS] = str(e)
+        if time_range:
+            start_ms, end_ms = (value.timestamp() * 1000 for value in time_range)
+            audit_events = [event for event in audit_events if start_ms <= event["@timestamp"] <= end_ms]
         for event in audit_events:
             event["_source_log_type"] = AUDIT_SOURCE_LOG_TYPE
             # The parsing rule that sets _time from created_at covers only the github_github_audit_raw dataset.
@@ -3930,17 +3969,34 @@ def collect_events(
     alert_events: list[dict] = []
     alerts_state: dict = {}
     alert_types = [event_type for event_type in event_types if event_type in ALERT_TYPES]
-    if alert_types:
-        base_url, org = parse_org_url(url)
-        previous_state = last_run.get("alerts_state") or {}
-        for event_type in alert_types:
+    previous_state = last_run.get("alerts_state") or {}
+    for event_type in alert_types:
+        try:
+            base_url, org = parse_org_url(url)
+            if time_range:
+                alert_events.extend(fetch_alerts_in_range(client, base_url, org, event_type, *time_range, limit))
+                continue
             events, alerts_state[event_type] = fetch_alerts(
                 client, base_url, org, event_type, previous_state.get(event_type), limit, show_first_page
             )
-            alert_events.extend(events)
+            # A saved next page can be larger than the limit argument. github-get-events saves no state, so it can cut it.
+            alert_events.extend(events[:limit] if show_first_page else events)
+        except Exception as e:
+            failures[event_type] = str(e)
+            if event_type in previous_state:
+                alerts_state[event_type] = previous_state[event_type]
     # Only selected types keep state, so a type that is enabled again starts from a new checkpoint.
     new_last_run["alerts_state"] = alerts_state
-    return audit_events, alert_events, new_last_run
+    if failures:
+        demisto.error(f"Failed to fetch: {failures}")
+        if len(failures) == len(alert_types) + (AUDIT_LOGS in event_types):
+            raise DemistoException(format_failures(failures))
+    return audit_events, alert_events, new_last_run, failures
+
+
+def format_failures(failures: dict[str, str]) -> str:
+    """Builds one message from the error of each failed event type."""
+    return "Failed to fetch these event types:\n" + "\n".join(f"{event_type}: {error}" for event_type, error in failures.items())
 
 
 """ COMMANDS """
@@ -3970,15 +4026,40 @@ def github_event_collector_test_module(client: GitHubClient, params: dict) -> st
     return "ok"
 
 
+def get_time_range(args: dict) -> tuple[datetime, datetime] | None:
+    """Returns the start_time and end_time arguments in UTC, or None when they are not given."""
+    settings = {"TIMEZONE": "UTC", "RETURN_AS_TIMEZONE_AWARE": True}
+    start = arg_to_datetime(args.get("start_time"), "start_time", settings=settings)
+    end = arg_to_datetime(args.get("end_time"), "end_time", settings=settings)
+    if not start:
+        if end:
+            raise DemistoException("The end_time argument requires the start_time argument.")
+        return None
+    end = end or datetime.now(UTC)
+    if start > end:
+        raise DemistoException("The start_time argument must be earlier than the end_time argument.")
+    return start.astimezone(UTC), end.astimezone(UTC)
+
+
 def get_events_command(client: GitHubClient, params: dict, args: dict) -> CommandResults:
     """Runs the fetch collection without saving state. Alert types with no state show their first page."""
-    audit_events, alert_events, _ = collect_events(client, params, demisto.getLastRun() or {}, show_first_page=True)
+    limit = arg_to_number(args.get("limit"), "limit")
+    if limit is not None:
+        if limit < 1:
+            raise DemistoException("The limit argument must be a positive number.")
+        params = params | {"limit": limit}
+    audit_events, alert_events, _, failures = collect_events(
+        client, params, demisto.getLastRun() or {}, show_first_page=True, time_range=get_time_range(args)
+    )
     events = audit_events + alert_events
     if argToBoolean(args.get("should_push_events", False)):
         send_events_to_xsiam(events, vendor=VENDOR, product=PRODUCT)
+    readable_output = tableToMarkdown("GitHub Events", events, headerTransform=pascalToSpace)
+    if failures:
+        readable_output += f"\n{format_failures(failures)}"
     # Alert rows have no @timestamp, so no outputs key field is used.
     return CommandResults(
-        readable_output=tableToMarkdown("GitHub Events", events, headerTransform=pascalToSpace),
+        readable_output=readable_output,
         outputs_prefix="GitHub.Events",
         outputs=events,
         raw_response=events,
@@ -3987,10 +4068,13 @@ def get_events_command(client: GitHubClient, params: dict, args: dict) -> Comman
 
 def fetch_events_command(client: GitHubClient, params: dict) -> None:
     """Fetches the selected event types, sends them to XSIAM and saves the last run."""
-    audit_events, alert_events, new_last_run = collect_events(client, params, demisto.getLastRun() or {})
+    audit_events, alert_events, new_last_run, failures = collect_events(client, params, demisto.getLastRun() or {})
     demisto.debug(f"{len(audit_events)=} {len(alert_events)=}")
     send_events_to_xsiam(audit_events + alert_events, vendor=VENDOR, product=PRODUCT)
     demisto.setLastRun(new_last_run)
+    if failures:
+        # The other types were sent and saved, so the failure is only shown on the instance.
+        demisto.updateModuleHealth(format_failures(failures), is_error=True)
 
 
 def run_github_event_collector() -> None:  # pragma: no cover

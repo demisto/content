@@ -12,6 +12,7 @@ description: Collects GitHub audit logs, and code scanning, secret scanning and 
 configuration:
 - display: Server URL (e.g. 'https://api.github.com/orgs/XXXXX')
   name: url
+  additionalinfo: The API URL of the organization or enterprise to collect events from. The alert event types require an organization URL.
   defaultvalue: 'https://api.github.com/orgs/${ORGANIZATION}'
   type: 0
   required: true
@@ -19,12 +20,14 @@ configuration:
 - display: ""
   displaypassword: API Token
   name: auth_credendtials
+  additionalinfo: The GitHub token used to authenticate. It needs access to every selected event type.
   type: 9
   required: false
   hiddenusername: true
   section: Connect
 - display: Fetch events
   name: isFetchEvents
+  additionalinfo: Whether to fetch events automatically.
   type: 8
   section: Collect
   required: false
@@ -61,6 +64,7 @@ configuration:
   required: false
 - display: Events Fetch Interval
   name: eventFetchInterval
+  additionalinfo: How often to fetch events.
   type: 19
   defaultvalue: '1'
   section: Collect
@@ -68,12 +72,14 @@ configuration:
   required: false
 - display: Use system proxy settings
   name: proxy
+  additionalinfo: Whether to route requests through the proxy configured for the system.
   type: 8
   section: Connect
   advanced: true
   required: false
 - display: Trust any certificate (not secure)
   name: insecure
+  additionalinfo: Whether to skip TLS certificate verification when connecting to GitHub. Not recommended for production.
   type: 8
   section: Connect
   advanced: true
@@ -91,7 +97,13 @@ script:
       - 'True'
       - 'False'
       required: true
-    description: Manual command to fetch events and display them. For an alert type with no fetch state yet, shows the first page of alerts (most recently updated first). This command does not save fetch state.
+    - description: The earliest event time to return, as an ISO 8601 timestamp or a relative time (e.g., 2026-01-01T00:00:00Z or 3 days ago). Alerts are matched by the time they were last updated.
+      name: start_time
+    - description: The latest event time to return, as an ISO 8601 timestamp or a relative time. Requires start_time. Default is the current time.
+      name: end_time
+    - description: The maximum number of events to return per event type. Default is the instance's maximum number of events per fetch per type, and the same upper limits apply.
+      name: limit
+    description: Fetches events and displays them. Without a start time, continues from the last fetch, and an alert type with no fetch state yet shows its first page of alerts (most recently updated first). This command does not save fetch state. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
     name: github-get-events
   dockerimage: demisto/github:1.0.0.16477411
   isfetchevents: true

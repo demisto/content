@@ -5,15 +5,15 @@ This integration was integrated and tested with GitHub REST API version `2026-03
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| Server URL (e.g. 'https://api.github.com/orgs/XXXXX') |  | True |
-| API Token |  | False |
-| Fetch events |  | False |
+| Server URL (e.g. 'https://api.github.com/orgs/XXXXX') | The API URL of the organization or enterprise to collect events from. The alert event types require an organization URL. | True |
+| API Token | The GitHub token used to authenticate. It needs access to every selected event type. | False |
+| Fetch events | Whether to fetch events automatically. | False |
 | Event types | The alert event types require an organization Server URL. The event types to include parameter filters Audit logs only. | False |
 | The maximum number of events per fetch per type | The effective limit per type is the lower of this value and 1000 / 500 / 300 / 200 when 1 / 2 / 3 / 4 event types are selected. | False |
 | The event types to include | web - returns web \(non-Git\) events, git - returns Git events, all - returns both web and Git events. Applies to Audit logs only. | False |
-| Events Fetch Interval |  | False |
-| Use system proxy settings |  | False |
-| Trust any certificate (not secure) |  | False |
+| Events Fetch Interval | How often to fetch events. | False |
+| Use system proxy settings | Whether to route requests through the proxy configured for the system. | False |
+| Trust any certificate (not secure) | Whether to skip TLS certificate verification when connecting to GitHub. Not recommended for production. | False |
 
 ## Permissions
 
@@ -37,7 +37,7 @@ After you successfully execute a command, a DBot message appears in the War Room
 ### github-get-events
 
 ***
-Manual command to fetch events and display them. For an alert type with no fetch state yet, shows the first page of alerts (most recently updated first). This command does not save fetch state.
+Fetches events and displays them. Without a start time, continues from the last fetch, and an alert type with no fetch state yet shows its first page of alerts (most recently updated first). This command does not save fetch state. Use this command for development and debugging only, as it may produce duplicate events, exceed API rate limits, or disrupt the fetch mechanism.
 
 #### Base Command
 
@@ -48,6 +48,9 @@ Manual command to fetch events and display them. For an alert type with no fetch
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | should_push_events | Set this argument to True in order to create events, otherwise the command will only display them. Possible values are: True, False. Default is False. | Required |
+| start_time | The earliest event time to return, as an ISO 8601 timestamp or a relative time (e.g., 2026-01-01T00:00:00Z or 3 days ago). Alerts are matched by the time they were last updated. | Optional |
+| end_time | The latest event time to return, as an ISO 8601 timestamp or a relative time. Requires start_time. Default is the current time. | Optional |
+| limit | The maximum number of events to return per event type. Default is the instance's maximum number of events per fetch per type, and the same upper limits apply. | Optional |
 
 #### Context Output
 
@@ -55,4 +58,4 @@ There is no context output for this command.
 
 #### Command example
 
-```!github-get-events should_push_events=False```
+```!github-get-events should_push_events=False start_time="3 days ago" limit=50```

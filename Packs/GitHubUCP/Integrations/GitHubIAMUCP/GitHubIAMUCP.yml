@@ -9,10 +9,12 @@ commonfields:
 configuration:
 - display: GitHub URL https://<domain>.github.com/
   name: url
+  additionalinfo: The base URL of the GitHub API.
   required: true
   type: 0
   section: Connect
 - name: creds_token
+  additionalinfo: The GitHub token used to authenticate.
   type: 9
   displaypassword: Token
   hiddenusername: true
@@ -27,17 +29,20 @@ configuration:
   required: false
 - display: Organization name
   name: org
-  required: true
+  additionalinfo: The name of the GitHub organization whose members are managed. Required to run the IAM commands.
+  required: false
   type: 0
   section: Connect
 - display: Trust any certificate (not secure)
   name: insecure
+  additionalinfo: Whether to skip TLS certificate verification when connecting to GitHub. Not recommended for production.
   type: 8
   section: Connect
   advanced: true
   required: false
 - display: Use system proxy settings
   name: proxy
+  additionalinfo: Whether to route requests through the proxy configured for the system.
   type: 8
   section: Connect
   advanced: true
@@ -45,6 +50,7 @@ configuration:
 - defaultvalue: 'true'
   display: Allow creating users
   name: create-user-enabled
+  additionalinfo: Whether the integration can create users.
   type: 8
   section: Collect
   advanced: true
@@ -52,6 +58,7 @@ configuration:
 - defaultvalue: 'true'
   display: Allow updating users
   name: update-user-enabled
+  additionalinfo: Whether the integration can update users.
   type: 8
   section: Collect
   advanced: true
@@ -59,6 +66,7 @@ configuration:
 - defaultvalue: 'true'
   display: Allow disabling users
   name: disable-user-enabled
+  additionalinfo: Whether the integration can disable users.
   type: 8
   section: Collect
   advanced: true
@@ -66,6 +74,7 @@ configuration:
 - defaultvalue: 'true'
   display: Automatically create user if not found in update and enable commands
   name: create-if-not-exists
+  additionalinfo: Whether the update command creates the user when it does not exist in GitHub. Requires *Allow creating users*.
   type: 8
   section: Collect
   advanced: true
@@ -73,6 +82,7 @@ configuration:
 - defaultvalue: User Profile - SCIM (Incoming)
   display: Incoming Mapper
   name: mapper_in
+  additionalinfo: The name of the mapper that converts GitHub user data to a User Profile.
   required: true
   type: 0
   section: Connect
