@@ -1,7 +1,7 @@
 Enrich IP, domain, URL and file-hash indicators with IsMalicious reputation, evidence and data-trust context.
 This integration uses the public IsMalicious REST API contract. Local validation uses synthetic provider responses and the real CommonServerPython framework; no production Cortex XSOAR deployment is claimed.
 
-API checks consume the applicable account quota. Unknown hashes, delisted indicators and absent supported verdicts remain DBotScore 0; risk and confidence are separate fields. See the pack README for evidence interpretation and limits.
+API checks consume the applicable account quota. The DBotScore follows the API's recommended action. Unknown hashes, delisted indicators, low-risk and unlisted indicators remain DBotScore 0; risk and confidence are separate fields. See the pack README for evidence interpretation and limits.
 
 ## Configure IsMalicious in Cortex
 
@@ -43,7 +43,7 @@ Enrich ip indicators with IsMalicious evidence. At most 50 values per command.
 | --- | --- | --- |
 | IsMalicious.Check.Indicator | String | The indicator queried, unchanged. |
 | IsMalicious.Check.Type | String | Indicator type. |
-| IsMalicious.Check.Verdict | String | Server-evidence-derived verdict; unknown remains unknown. |
+| IsMalicious.Check.Verdict | String | Verdict derived from the API's recommended action (evidence.recommendedAction). One of malicious, high risk, suspicious, low risk, not listed or unknown. |
 | IsMalicious.Check.RiskScore | Number | Risk score from 0 to 100, higher is riskier. Missing remains unknown. |
 | IsMalicious.Check.Confidence | Number | Confidence from 0 to 100, separate from risk. Missing remains unknown. |
 | IsMalicious.Check.BlocklistHits | Number | Number of explicit blocklist matches as provided by API. |
@@ -87,7 +87,7 @@ Enrich domain indicators with IsMalicious evidence. At most 50 values per comman
 | --- | --- | --- |
 | IsMalicious.Check.Indicator | String | The indicator queried, unchanged. |
 | IsMalicious.Check.Type | String | Indicator type. |
-| IsMalicious.Check.Verdict | String | Server-evidence-derived verdict; unknown remains unknown. |
+| IsMalicious.Check.Verdict | String | Verdict derived from the API's recommended action (evidence.recommendedAction). One of malicious, high risk, suspicious, low risk, not listed or unknown. |
 | IsMalicious.Check.RiskScore | Number | Risk score from 0 to 100, higher is riskier. Missing remains unknown. |
 | IsMalicious.Check.Confidence | Number | Confidence from 0 to 100, separate from risk. Missing remains unknown. |
 | IsMalicious.Check.BlocklistHits | Number | Number of explicit blocklist matches as provided by API. |
@@ -131,7 +131,7 @@ Enrich url indicators with IsMalicious evidence. At most 50 values per command.
 | --- | --- | --- |
 | IsMalicious.Check.Indicator | String | The indicator queried, unchanged. |
 | IsMalicious.Check.Type | String | Indicator type. |
-| IsMalicious.Check.Verdict | String | Server-evidence-derived verdict; unknown remains unknown. |
+| IsMalicious.Check.Verdict | String | Verdict derived from the API's recommended action (evidence.recommendedAction). One of malicious, high risk, suspicious, low risk, not listed or unknown. |
 | IsMalicious.Check.RiskScore | Number | Risk score from 0 to 100, higher is riskier. Missing remains unknown. |
 | IsMalicious.Check.Confidence | Number | Confidence from 0 to 100, separate from risk. Missing remains unknown. |
 | IsMalicious.Check.BlocklistHits | Number | Number of explicit blocklist matches as provided by API. |
@@ -175,7 +175,7 @@ Enrich MD5, SHA1 or SHA256 hashes with IsMalicious evidence. At most 50 values p
 | --- | --- | --- |
 | IsMalicious.Check.Indicator | String | The indicator queried, unchanged. |
 | IsMalicious.Check.Type | String | Indicator type. |
-| IsMalicious.Check.Verdict | String | Server-evidence-derived verdict; unknown remains unknown. |
+| IsMalicious.Check.Verdict | String | Verdict derived from the API's recommended action (evidence.recommendedAction). One of malicious, high risk, suspicious, low risk, not listed or unknown. |
 | IsMalicious.Check.RiskScore | Number | Risk score from 0 to 100, higher is riskier. Missing remains unknown. |
 | IsMalicious.Check.Confidence | Number | Confidence from 0 to 100, separate from risk. Missing remains unknown. |
 | IsMalicious.Check.BlocklistHits | Number | Number of explicit blocklist matches as provided by API. |
