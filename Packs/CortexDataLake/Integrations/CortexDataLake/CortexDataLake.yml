@@ -177,6 +177,13 @@ configuration:
   type: 0
   required: false
   section: Collect
+- additionalinfo: The maximum number of times to check whether a query has finished, for each page of results. Each check takes about 1 to 3 seconds. Leave empty for no limit (default). To stop slow queries earlier, enter a number such as 60.
+  display: Maximum result polls per page
+  name: max_result_polls
+  type: 0
+  required: false
+  section: Connect
+  advanced: true
 - defaultvalue: 'false'
   display: Use system proxy settings
   name: proxy
@@ -4214,7 +4221,7 @@ script:
     - contextPath: SLS.Logging.GlobalProtect.VendorName
       description: The vendor that produced the data.
     description: Searches the GlobalProtect VPN log table.
-  dockerimage: demisto/python_pancloud_v2:1.0.0.14846051
+  dockerimage: demisto/crypto:1.0.0.16159732
   isfetch: true
   runonce: false
   script: ''

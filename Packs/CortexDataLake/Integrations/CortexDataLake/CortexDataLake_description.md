@@ -32,6 +32,7 @@ This integration was tested with version 2 of Strata Logging Service XSOAR Conne
             * Non-FedRAMP Commercial Environment: This optional feature initiates outbound calls, queries, and/or data transfers from your FedRAMP-authorized environment to a commercial environment outside the FedRAMP authorization boundary.
             * Authorized Endpoints Only: Your organization will configure and use this feature strictly in accordance with all applicable restrictions, including those outlined in the Customer Responsibility Matrix (CRM) and System Security Plan (SSP), and will only connect to trusted, approved, and authorized endpoints.
             * Assumption of Risk & Compliance: Upon enabling this feature, your organization assumes sole responsibility for assessing this data flow, obtaining written risk acceptance from its Authorizing Official (AO) prior to use where required, and managing all compliance obligations and risks, including any potential compliance violations.
+    * **Maximum result polls per page**: Optional. The maximum number of times to check whether a query has finished, for each page of results. Each check takes about 1 to 3 seconds. Leave empty for no limit (default). To stop slow queries earlier, enter a number such as 60. Must be a positive number.
     * **proxy**: Use system proxy settings.
     * **insecure**: Trust any certificate (not secure).
     * **Fetch incidents**: Whether to fetch incidents.
