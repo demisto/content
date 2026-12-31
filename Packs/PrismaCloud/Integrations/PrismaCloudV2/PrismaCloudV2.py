@@ -44,6 +44,8 @@ ERROR_TO_NOW_TIME_UNIT = f'Time unit for to_now time must be one of the followin
 MAX_INCIDENTS_TO_FETCH = 200
 FETCH_DEFAULT_TIME = "3 days"
 FETCH_LOOK_BACK_TIME = 20
+# The maximum number of alerts requested in each page when fetching incidents. Each page is fully loaded to memory.
+FETCH_PAGE_SIZE = 1000
 
 MIRROR_DIRECTION_MAPPING = {
     "None": None,
@@ -1365,45 +1367,57 @@ def add_look_back(last_run_epoch_time: int, look_back_minutes: int) -> int:
 def fetch_request(
     client: Client, fetched_ids: Dict[str, int], filters: List[str], limit: int, now: int, time_range: Dict[str, Any]
 ) -> tuple[List[Dict[str, Any]], Dict[str, int], int]:
-    response = client.alert_search_request(
-        time_range=time_range,
-        filters=filters,
-        detailed="true",
-        sort_by=["alertTime:asc"],  # adding sort by 'id:asc' doesn't work
-        limit=limit + len(fetched_ids),
-    )
-    response_items = response.get("items", [])
-    demisto.debug(f"Finished request, got {len(response_items)} items")
-    updated_last_run_time_epoch = response_items[-1].get("alertTime") if response_items else now
-    incidents = filter_alerts(client, fetched_ids, response_items, limit)
+    """
+    Fetches up to "limit" new alerts, reading the time range in pages of a limited size.
 
-    # there is a 'nextPageToken' value even if we already got all the results
-    while len(incidents) < limit and response.get("nextPageToken") and response.get("items"):
-        # only page_token is being used, also sending other arguments because it is not stated clearly in the
+    The page size is capped because it follows the number of already fetched IDs: during a burst of alerts it would grow on
+    every run, until the response is too big for the memory of the container.
+    """
+    incidents: List[Dict[str, Any]] = []
+    updated_last_run_time_epoch = now
+    page_token: Optional[str] = None
+
+    while True:
+        # when page_token is given only it is being used, also sending other arguments because it is not stated clearly in the
         # API documentation
         response = client.alert_search_request(
             time_range=time_range,
             filters=filters,
             detailed="true",
-            sort_by=["alertTime:asc"],
-            limit=limit + len(fetched_ids),
-            page_token=response.get("nextPageToken"),
+            sort_by=["alertTime:asc"],  # adding sort by 'id:asc' doesn't work
+            limit=min(limit + len(fetched_ids), FETCH_PAGE_SIZE),
+            page_token=page_token,
         )
-        response_items = response.get("items", [])
-        demisto.debug(f"Finished request, got {len(response_items)} items.")
-        updated_last_run_time_epoch = response_items[-1].get("alertTime") if response_items else updated_last_run_time_epoch
-        incidents.extend(filter_alerts(client, fetched_ids, response_items, limit, len(incidents)))
+        response_items = response.get("items") or []
+        page_token = response.get("nextPageToken")
+        demisto.debug(f"Finished request, got {len(response_items)} items")
+        if not response_items:
+            break
+
+        new_incidents, updated_last_run_time_epoch = filter_alerts(client, fetched_ids, response_items, limit, len(incidents))
+        incidents.extend(new_incidents)
+
+        # there is a 'nextPageToken' value even if we already got all the results
+        if len(incidents) >= limit or not page_token:
+            break
+        del response, response_items  # free the page before requesting the next one
 
     return incidents, fetched_ids, updated_last_run_time_epoch
 
 
 def filter_alerts(
     client: Client, fetched_ids: Dict[str, int], response_items: List[Dict[str, Any]], limit: int, num_of_prev_incidents: int = 0
-) -> List[Dict[str, Any]]:
+) -> tuple[List[Dict[str, Any]], int]:
+    """
+    Returns the new incidents, and the alert time of the last alert that was handled. Alerts after it were not handled because
+    the limit was reached, so the next fetch must not start after it.
+    """
     incidents = []
+    last_handled_alert_time = 0
 
     for alert in response_items:
         alert_id = alert.get("id")
+        last_handled_alert_time = int(alert["alertTime"])
         if alert_id in fetched_ids:
             demisto.debug(f"Alert {alert_id} already fetched. Skipping.")
             # Update alert time if changed (Prisma Cloud may update alert time for the same alert we already fetched,
@@ -1421,7 +1435,7 @@ def filter_alerts(
         if len(incidents) + num_of_prev_incidents >= limit:
             break
 
-    return incidents
+    return incidents, last_handled_alert_time
 
 
 def add_mirroring_fields(client: Client, alert: Dict):
@@ -2903,7 +2917,7 @@ def fetch_incidents(
     filters = argToList(params.get("filters"))
 
     incidents, fetched_ids, updated_last_run_time = fetch_request(client, fetched_ids, filters, limit, now, time_range)
-    updated_last_run_time = max(convert_date_to_unix(first_fetch), updated_last_run_time)
+    updated_last_run_time = max(convert_date_to_unix(first_fetch), updated_last_run_time, int(last_run_time or 0))
     demisto.debug(f"Fetched {len(incidents)} incidents, {updated_last_run_time=}")
     ids_to_insert = expire_stored_ids(fetched_ids, updated_last_run_time, look_back)
 
