@@ -47,10 +47,10 @@ Palo Alto Networks is moving the WildFire API from static API keys to token-base
 
 ### OAuth2 with a Strata Cloud Manager service account
 
-Prerequisites: an SCM tenant with a WildFire or Advanced WildFire license (NGFW, Prisma Access, or standalone WildFire API).
+Prerequisites: an SCM tenant with an NGFW or Prisma Access WildFire or Advanced WildFire license. OAuth2 authentication is not available for FedRAMP environments.
 
 1. In Strata Cloud Manager, create a service account and copy its **Client ID** and **Client Secret**.
-2. In the SCM WildFire settings, create a WildFire API key and bind it to the service account. Requests return *401 Unauthorized* when no API key is bound to the service account.
+2. In the SCM WildFire settings, create an NGFW or Prisma Access WildFire API key and bind it to the service account. Requests return *401 Unauthorized* when no API key is bound to the service account.
 3. Copy your tenant's **TSG ID**.
 4. Fill in **Client ID**, **Client Secret**, and **TSG ID** in the instance configuration.
 

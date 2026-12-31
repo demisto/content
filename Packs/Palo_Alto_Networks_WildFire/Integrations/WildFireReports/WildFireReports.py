@@ -81,8 +81,12 @@ class Client(BaseClient):
         response = self._http_request(
             "POST",
             full_url=self.auth_url,
-            auth=(self.client_id, self.client_secret),
-            data={"grant_type": "client_credentials", "scope": f"tsg_id:{self.tsg_id}"},
+            data={
+                "client_id": self.client_id,
+                "client_secret": self.client_secret,
+                "grant_type": "client_credentials",
+                "scope": f"tsg_id:{self.tsg_id}",
+            },
             headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
             resp_type="response",
             ok_codes=(200, 400, 401, 403),

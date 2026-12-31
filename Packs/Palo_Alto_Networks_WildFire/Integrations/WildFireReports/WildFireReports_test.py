@@ -275,8 +275,10 @@ def test_oauth_report_uses_bearer_and_no_apikey(mocker, oauth_context):
 
         WildFireReports.main()
 
-    assert token_mock.last_request.text == "grant_type=client_credentials&scope=tsg_id%3A123"
-    assert token_mock.last_request.headers["Authorization"].startswith("Basic ")
+    assert token_mock.last_request.text == (
+        "client_id=client-id&client_secret=client-secret&grant_type=client_credentials&scope=tsg_id%3A123"
+    )
+    assert "Authorization" not in token_mock.last_request.headers
     assert report_mock.last_request.headers["Authorization"] == "Bearer token-1"
     assert "apikey" not in report_mock.last_request.qs
     assert "agent" not in report_mock.last_request.qs

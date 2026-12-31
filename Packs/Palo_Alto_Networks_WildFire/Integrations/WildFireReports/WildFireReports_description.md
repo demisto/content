@@ -1,10 +1,10 @@
 This integration is set up by default on Cortex XSOAR with the Threat Intel Module (TIM). It is designed for internal use with the TIM Sample Analysis feature. To run ad hoc CLI commands to generate WildFire reports, use the Palo Alto Networks WildFire v2 integration instead.
 
 #### OAuth2 with a Strata Cloud Manager service account
-To authenticate with your own Strata Cloud Manager (SCM) credentials instead of the license or an API key:
+You can authenticate with your own Strata Cloud Manager (SCM) credentials instead of the license or an API key. This requires an NGFW or Prisma Access WildFire license. OAuth2 authentication is not available for FedRAMP environments. To set it up:
 
 1. In Strata Cloud Manager, create a service account in your tenant and copy its **Client ID** and **Client Secret**.
-2. In the SCM WildFire settings, create a WildFire API key and bind it to the service account.
+2. In the SCM WildFire settings, create an NGFW or Prisma Access WildFire API key and bind it to the service account.
 3. Copy your tenant's **TSG ID**.
 4. In the integration configuration, fill in **Client ID**, **Client Secret**, and **TSG ID**.
 

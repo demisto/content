@@ -1414,7 +1414,7 @@ def test_generate_access_token_request_and_cache(mocker, oauth_context):
     """
     Given: An OAuth2 client and an empty integration context.
     When:  Requesting an access token.
-    Then:  The token endpoint is called with basic auth and the client_credentials grant scoped to the TSG,
+    Then:  The token endpoint is called with the client credentials in the form body and the grant scoped to the TSG,
            and the token is cached with its expiry and the configuration fingerprint.
     """
     mocker.patch.object(wf.time, "time", return_value=1000)
@@ -1427,8 +1427,13 @@ def test_generate_access_token_request_and_cache(mocker, oauth_context):
 
     args, kwargs = mock_post.call_args
     assert args[0] == "https://auth.example.com/token"
-    assert kwargs["auth"] == ("client-id", "client-secret")
-    assert kwargs["data"] == {"grant_type": "client_credentials", "scope": "tsg_id:123"}
+    assert "auth" not in kwargs
+    assert kwargs["data"] == {
+        "client_id": "client-id",
+        "client_secret": "client-secret",
+        "grant_type": "client_credentials",
+        "scope": "tsg_id:123",
+    }
     assert oauth_context[wf.OAUTH_CONTEXT_KEY] == {
         "access_token": "token-1",
         "expires_at": 1899,
