@@ -31,3 +31,28 @@ This integration uses Databricks Personal Access Token (PAT) authentication.
 - **Access Review** -- List and audit users, groups, service principals, permissions, and tokens.
 - **Data Governance** -- Monitor Unity Catalog resources, grants, and secret access controls.
 - **Operational Monitoring** -- Track cluster states, warehouse health, and pipeline statuses.
+
+<~XSIAM>
+
+## Data normalization
+
+This pack includes rules for modeling Databricks audit log events that are ingested via the API into Cortex XSIAM.
+The ingested Databricks logs can be queried in XQL Search using the *`databricks_audit_raw`* dataset.
+
+### Supported log categories
+
+| Category                                                                                          | Category Display Name |
+|:--------------------------------------------------------------------------------------------------|:----------------------|
+| [Audit Log](https://docs.databricks.com/aws/en/admin/system-tables/audit-logs)                    | Audit Log             |
+
+### Databricks side
+
+The audit log is read from the `system.access.audit` system table, which requires a Unity Catalog enabled workspace.
+
+1. Enable the `access` system schema for your metastore. See [Enable system tables](https://docs.databricks.com/aws/en/admin/system-tables/#enable).
+2. Grant the integration user or service principal `USE CATALOG` on `system`, `USE SCHEMA` on `system.access` and `SELECT` on `system.access.audit`.
+3. Grant it access to a SQL warehouse, which is used to run the collection query.
+
+For more information, see the [Databricks audit log system table reference](https://docs.databricks.com/aws/en/admin/system-tables/audit-logs).
+
+</~XSIAM>

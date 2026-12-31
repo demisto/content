@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "The *xdm.event.type* field of sign-on events is now authentication instead of Successful Signon / Signon Failure / Signon. The previous value is available in *xdm.event.original_event_type*. Update queries and correlation rules that filter on this field."
+}

@@ -1,0 +1,8 @@
+fromversion: 8.15.0
+name: Elasticsearch Modeling Rule
+id: Elasticsearch_ModelingRule
+rules: ''
+schema: ''
+tags: ''
+supportedModules:
+- xsiam

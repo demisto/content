@@ -1,0 +1,252 @@
+[MODEL: dataset = databricks_audit_raw]
+alter
+    get_service = lowercase(service_name),
+    get_action = lowercase(action_name),
+    get_status_code = to_integer(json_extract_scalar(response, "$.status_code")),
+    get_error_message = json_extract_scalar(response, "$.error_message"),
+    get_response_id = json_extract_scalar(json_extract_scalar(response, "$.result"), "$.id"),
+    get_actor = json_extract_scalar(user_identity, "$.email"),
+    get_auth_method_raw = json_extract_scalar(request_params, "$.authenticationMethod"),
+    get_client_id = json_extract_scalar(request_params, "$.client_id"),
+    get_login_user = json_extract_scalar(request_params, "$.user"),
+    get_target_user_id = coalesce(json_extract_scalar(request_params, "$.targetUserId"), json_extract_scalar(request_params, "$.principal_id"), json_extract_scalar(request_params, "$.userId")),
+    get_target_user_name = json_extract_scalar(request_params, "$.targetUserName"),
+    get_target_group_id = json_extract_scalar(request_params, "$.targetGroupId"),
+    get_target_group_name = json_extract_scalar(request_params, "$.targetGroupName"),
+    get_service_principal = json_extract_scalar(request_params, "$.service_principal"),
+    get_secret_id = json_extract_scalar(request_params, "$.secret_id"),
+    get_secret_scope = json_extract_scalar(request_params, "$.scope"),
+    get_secret_key = json_extract_scalar(request_params, "$.key"),
+    get_acl_name_raw = json_extract_scalar(request_params, "$.aclChangeResourceName"),
+    get_acl_resource_id = json_extract_scalar(request_params, "$.resourceId"),
+    get_roles = coalesce(json_extract_scalar(request_params, "$.roles"), json_extract_scalar(request_params, "$.permissions")),
+    get_file_path = coalesce(json_extract_scalar(request_params, "$.path"), json_extract_scalar(request_params, "$.notebookFullPath")),
+    // Name of the object a generic (alert) action acted on, most specific first.
+    get_object_name = coalesce(
+        json_extract_scalar(request_params, "$.volume_full_name"),
+        json_extract_scalar(request_params, "$.full_name_arg"),
+        json_extract_scalar(request_params, "$.full_name"),
+        json_extract_scalar(request_params, "$.table_full_name"),
+        json_extract_scalar(request_params, "$.name_arg"),
+        json_extract_scalar(request_params, "$.cluster_id"),
+        json_extract_scalar(request_params, "$.job_id"),
+        json_extract_scalar(request_params, "$.warehouse_id")),
+    get_param_name = json_extract_scalar(request_params, "$.name"),
+    // accountsAccessControl wraps the rule-set path as {"name":"accounts/<id>/.../ruleSets/default"}.
+    get_ruleset_name = json_extract_scalar(json_extract_scalar(request_params, "$.name"), "$.name"),
+    get_ip = source_ip_address
+| alter
+    get_acl_resource = coalesce(if(get_acl_name_raw != null and get_acl_name_raw != "", get_acl_name_raw, get_acl_resource_id), get_ruleset_name),
+    // createGroup / removeGroup carry the group in targetUserId / targetUserName.
+    get_is_group_object = if(get_action in ("creategroup", "removegroup"), true, false),
+    get_workspace = if(workspace_id != null and workspace_id != "" and workspace_id != "0", workspace_id, null)
+| alter
+    get_group_id = coalesce(get_target_group_id, if(get_is_group_object, get_target_user_id, null)),
+    get_group_name = coalesce(get_target_group_name, if(get_is_group_object, get_target_user_name, null)),
+    get_principal_id = if(get_is_group_object, null, get_target_user_id),
+    get_principal_name = if(get_is_group_object, null, get_target_user_name)
+| alter
+    get_actor_is_user = if(get_actor ~= "@", true, false),
+    get_actor_is_service_principal = if(get_actor ~= "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", true, false),
+    get_target_is_service_principal = if(get_service_principal != null or get_principal_name ~= "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", true, false),
+    get_target_name_is_email = if(get_principal_name ~= "@", true, false),
+    get_is_auth = if(get_action ~= "(login|logout|authentication|tokenauthorization)$" or get_action in ("mintoauthtoken", "mintoauthauthorizationcode"), true, false),
+    get_is_credential = if(
+        get_action in ("generatedbtoken", "revokedbtoken")
+        or (get_service = "serviceprincipalcredentials" and get_action in ("create", "delete"))
+        or (get_service = "secrets" and get_action in ("putsecret", "deletesecret")), true, false),
+    get_is_group = if(get_action in ("creategroup", "removegroup", "addprincipaltogroup", "addprincipalstogroup", "removeprincipalfromgroup", "removeprincipalsfromgroup"), true, false),
+    get_is_role = if(get_action in ("setaccountadmin", "removeaccountadmin", "setadmin", "removeadmin"), true, false),
+    get_is_permission = if(
+        get_action ~= "^change[a-z]*acl$"
+        or get_action in ("updatepermissions", "updateruleset", "updatepermissionassignment", "deletepermissionassignment", "updateroleassignment"), true, false),
+    get_is_principal = if(
+        get_service = "accounts" and get_action in ("add", "delete", "updateuser", "deactivateuser", "activateuser", "changepassword", "resetpassword", "mfaaddkey", "mfadeletekey"), true, false),
+    get_is_directory = if(get_action ~= "^directories" or get_action in ("createfolder", "deletefolder"), true, false),
+    get_is_file = if(
+        (get_service = "filesystem" and get_action ~= "^(files|directories)")
+        or (get_service = "notebook" and get_action in ("importnotebook", "deletenotebook", "createfolder", "deletefolder", "downloadlargeresults", "downloadpreviewresults", "movenotebook", "renamenotebook"))
+        or (get_service = "workspace" and get_action in ("workspaceexport", "workspaceimport"))
+        or (get_service = "databrickssql" and get_action = "downloadqueryresult"), true, false)
+| alter
+    get_is_entity_management = if(not get_is_auth and (get_is_credential or get_is_group or get_is_role or get_is_permission or get_is_principal), true, false),
+    // Login rows: the identity that authenticated (request_params.user), else the actor.
+    get_auth_target = if(get_is_auth, coalesce(get_login_user, get_actor), null)
+| alter
+    get_is_alert = if(not get_is_auth and not get_is_entity_management and not get_is_file, true, false),
+    get_auth_target_is_email = if(get_auth_target ~= "@", true, false),
+    get_auth_target_is_service_principal = if(get_auth_target ~= "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", true, false),
+    get_secret_name = if(get_secret_scope != null, concat(get_secret_scope, if(get_secret_key != null, concat("/", get_secret_key), "")), null)
+| alter
+    xdm.event.id = event_id,
+    xdm.event.type = if(get_is_auth, "authentication", get_is_entity_management, "entity management", get_is_file, "file hosting", "alert"),
+    xdm.event.tags = if(get_is_auth,
+        arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS, XDM_CONST.EVENT_TAG_AUTHENTICATION),
+        arraycreate(XDM_CONST.EVENT_TAG_STORY, XDM_CONST.EVENT_TAG_SAAS)),
+    xdm.event.original_event_type = action_name,
+    xdm.event.outcome = if(get_status_code = null, XDM_CONST.OUTCOME_UNKNOWN, get_status_code >= 200 and get_status_code < 300, XDM_CONST.OUTCOME_SUCCESS, XDM_CONST.OUTCOME_FAILED),
+    xdm.event.outcome_reason = if(get_status_code >= 300, coalesce(get_error_message, to_string(get_status_code)), get_error_message),
+    xdm.event.operation = if(
+        get_action = "logout", XDM_CONST.OPERATION_TYPE_AUTH_LOGOUT,
+        get_is_auth, XDM_CONST.OPERATION_TYPE_AUTH_LOGIN,
+        get_action in ("generatedbtoken", "putsecret") or (get_service = "serviceprincipalcredentials" and get_action = "create"), XDM_CONST.OPERATION_TYPE_ADD_PROGRAMMATIC_CREDENTIAL,
+        get_action in ("revokedbtoken", "deletesecret") or (get_service = "serviceprincipalcredentials" and get_action = "delete"), XDM_CONST.OPERATION_TYPE_REMOVE_PROGRAMMATIC_CREDENTIAL,
+        get_action in ("addprincipaltogroup", "addprincipalstogroup"), XDM_CONST.OPERATION_TYPE_ADD_TO_GROUP,
+        get_action in ("removeprincipalfromgroup", "removeprincipalsfromgroup"), XDM_CONST.OPERATION_TYPE_REMOVE_FROM_GROUP,
+        get_action in ("setaccountadmin", "setadmin"), XDM_CONST.OPERATION_TYPE_ASSIGN_ROLE,
+        get_action in ("removeaccountadmin", "removeadmin"), XDM_CONST.OPERATION_TYPE_REMOVE_ROLE,
+        get_action = "deletepermissionassignment", XDM_CONST.OPERATION_TYPE_REMOVE_PRIVILEGE,
+        get_action = "deactivateuser", XDM_CONST.OPERATION_TYPE_DISABLE,
+        get_action = "activateuser", XDM_CONST.OPERATION_TYPE_ENABLE,
+        get_action = "changepassword", XDM_CONST.OPERATION_TYPE_PASSWORD_CHANGE,
+        get_action = "resetpassword", XDM_CONST.OPERATION_TYPE_PASSWORD_RESET,
+        get_action = "mfaaddkey", XDM_CONST.OPERATION_TYPE_ADD_MFA,
+        get_action = "mfadeletekey", XDM_CONST.OPERATION_TYPE_REMOVE_MFA,
+        get_is_principal and get_action = "add", XDM_CONST.OPERATION_TYPE_CREATE,
+        get_is_principal and get_action = "delete", XDM_CONST.OPERATION_TYPE_DELETE,
+        get_action in ("filesput", "importnotebook", "workspaceimport"), XDM_CONST.OPERATION_TYPE_UPLOAD,
+        get_action in ("filesget", "workspaceexport", "downloadlargeresults", "downloadpreviewresults", "downloadqueryresult"), XDM_CONST.OPERATION_TYPE_DOWNLOAD,
+        get_action in ("filesdelete", "deletenotebook"), XDM_CONST.OPERATION_TYPE_FILE_REMOVE,
+        get_action in ("createfolder", "directoriesput"), XDM_CONST.OPERATION_TYPE_DIR_CREATE,
+        get_action in ("deletefolder", "directoriesdelete"), XDM_CONST.OPERATION_TYPE_DIR_REMOVE,
+        get_action = "movenotebook", XDM_CONST.OPERATION_TYPE_MOVE,
+        get_action = "renamenotebook", XDM_CONST.OPERATION_TYPE_RENAME,
+        get_action in ("directoriesget", "fileshead", "directorieshead"), XDM_CONST.OPERATION_TYPE_READ,
+        get_action ~= "authz", XDM_CONST.OPERATION_TYPE_ACCESS_CHECK,
+        get_action ~= "^(create|add|import|generate|register|insert|enable[a-z]*schema)", XDM_CONST.OPERATION_TYPE_CREATE,
+        get_action ~= "^(delete|remove|drop|purge|revoke|disable[a-z]*schema)", XDM_CONST.OPERATION_TYPE_DELETE,
+        get_action ~= "^(start|stop|restart|pause|resume|cancel|terminate)", XDM_CONST.OPERATION_TYPE_STATUS_CHANGE,
+        get_action ~= "^(update|change|set|edit|modify|patch|put|rename|alter|reset|backfill)", XDM_CONST.OPERATION_TYPE_UPDATE,
+        get_action ~= "^(get|list|describe|read|search|show|query|fetch|view|retrieve|resolve|download|export|deltasharing|metadataandpermissions)", XDM_CONST.OPERATION_TYPE_READ,
+        XDM_CONST.OPERATION_TYPE_AUDIT),
+    xdm.alert.name = if(get_is_alert, action_name, null),
+    xdm.alert.severity = if(get_is_alert, XDM_CONST.EVENT_SEVERITY_INFORMATIONAL, null),
+    xdm.session_context_id = session_id,
+    xdm.source.ipv4 = if(is_ipv4(get_ip), get_ip, null),
+    xdm.source.ipv6 = if(is_ipv6(get_ip), get_ip, null),
+    xdm.source.user_agent = user_agent,
+    // Source identity (identity sheet v2): email = user, UUID = service principal; realm = account_id for users only.
+    xdm.source.user.identifier = get_actor,
+    xdm.source.identity.identifier = get_actor,
+    xdm.source.user.username = if(get_actor_is_user, get_actor, null),
+    xdm.source.identity.username = if(get_actor_is_user, get_actor, null),
+    xdm.source.user.upn = if(get_actor_is_user, get_actor, null),
+    xdm.source.identity.upn = if(get_actor_is_user, get_actor, null),
+    xdm.source.identity.realm = if(get_actor_is_user, account_id, null),
+    xdm.source.user.user_type = if(get_actor_is_user, XDM_CONST.USER_TYPE_REGULAR, get_actor_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT, null),
+    xdm.source.identity.user_type = if(get_actor_is_user, XDM_CONST.USER_TYPE_REGULAR, get_actor_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT, null),
+    xdm.source.identity.identity_type = if(get_actor_is_user, XDM_CONST.IDENTITY_TYPE_USER, get_actor_is_service_principal, XDM_CONST.IDENTITY_TYPE_SERVICE, null),
+    xdm.source.identity.asset.type_id = if(get_actor_is_user, XDM_CONST.ASSET_TYPE_DATABRICKS_USER, get_actor_is_service_principal, XDM_CONST.ASSET_TYPE_DATABRICKS_SERVICE_PRINCIPAL, null),
+    xdm.source.asset.provider = XDM_CONST.PROVIDER_DATABRICKS,
+    xdm.auth.service = coalesce(get_auth_method_raw, if(get_is_auth, "SP", null)),
+    xdm.auth.auth_method = if(
+        not get_is_auth, null,
+        get_auth_method_raw ~= "PAT_TOKEN", "API_KEY",
+        get_action in ("accountlogincodeauthentication", "accountlesstoaccountloginauthentication"), "PASSWORDLESS",
+        get_auth_method_raw != null or get_client_id != null or get_action ~= "oauth", "OTHER",
+        null),
+    // Browser / login-code / authorization-code flows are interactive; token and client-credential flows are network.
+    xdm.auth.logon_type = if(
+        not get_is_auth, null,
+        get_auth_method_raw ~= "^BROWSER" or get_action in ("oidcbrowserlogin", "accountlogincodeauthentication", "accountlesstoaccountloginauthentication", "mintoauthauthorizationcode"), XDM_CONST.AUTH_LOGON_TYPE_INTERACTIVE,
+        get_auth_method_raw ~= "^API" or get_action in ("tokenlogin", "oidctokenauthorization", "mintoauthtoken") or get_action ~= "inhouseoauthclientauthentication$", XDM_CONST.AUTH_LOGON_TYPE_NETWORK,
+        null),
+    // Target identity (identity sheet v2): strong id = targetUserId / service_principal; realm = account_id (email) or the id (service principal).
+    xdm.target.user.identifier = coalesce(get_auth_target, get_principal_id, get_service_principal),
+    xdm.target.identity.identifier = coalesce(get_auth_target, get_principal_id, get_service_principal),
+    xdm.target.user.username = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
+    xdm.target.identity.username = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
+    xdm.target.user.upn = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
+    xdm.target.identity.upn = if(get_auth_target_is_email, get_auth_target, get_target_name_is_email, get_principal_name, null),
+    xdm.target.identity.realm = if(
+        get_auth_target_is_email, account_id,
+        get_is_auth, null,
+        get_service = "serviceprincipalcredentials", get_service_principal,
+        get_target_name_is_email, account_id,
+        get_principal_name ~= "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", get_principal_id,
+        null),
+    xdm.target.user.user_type = if(
+        get_auth_target_is_email, XDM_CONST.USER_TYPE_REGULAR,
+        get_auth_target_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT,
+        get_is_auth, null,
+        get_target_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT,
+        get_target_name_is_email, XDM_CONST.USER_TYPE_REGULAR,
+        null),
+    xdm.target.identity.user_type = if(
+        get_auth_target_is_email, XDM_CONST.USER_TYPE_REGULAR,
+        get_auth_target_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT,
+        get_is_auth, null,
+        get_target_is_service_principal, XDM_CONST.USER_TYPE_SERVICE_ACCOUNT,
+        get_target_name_is_email, XDM_CONST.USER_TYPE_REGULAR,
+        null),
+    xdm.target.identity.identity_type = if(
+        get_auth_target_is_email, XDM_CONST.IDENTITY_TYPE_USER,
+        get_auth_target_is_service_principal, XDM_CONST.IDENTITY_TYPE_SERVICE,
+        get_is_auth, null,
+        get_target_is_service_principal, XDM_CONST.IDENTITY_TYPE_SERVICE,
+        get_target_name_is_email, XDM_CONST.IDENTITY_TYPE_USER,
+        null),
+    xdm.target.identity.asset.type_id = if(
+        get_auth_target_is_email, XDM_CONST.ASSET_TYPE_DATABRICKS_USER,
+        get_auth_target_is_service_principal, XDM_CONST.ASSET_TYPE_DATABRICKS_SERVICE_PRINCIPAL,
+        get_is_auth, null,
+        get_target_is_service_principal, XDM_CONST.ASSET_TYPE_DATABRICKS_SERVICE_PRINCIPAL,
+        get_target_name_is_email, XDM_CONST.ASSET_TYPE_DATABRICKS_USER,
+        get_group_id != null, XDM_CONST.ASSET_TYPE_DATABRICKS_GROUP,
+        null),
+    xdm.target.asset.provider = if(coalesce(get_auth_target, get_principal_id, get_service_principal, get_group_id) != null, XDM_CONST.PROVIDER_DATABRICKS, null),
+    xdm.target.user.groups = if(get_group_name != null and get_principal_id != null, arraycreate(get_group_name), null),
+    xdm.target.identity.groups = if(get_group_name != null and get_principal_id != null, arraycreate(get_group_name), null),
+    xdm.target.resource.type = service_name,
+    xdm.target.resource.id = coalesce(get_group_id, get_secret_id, get_response_id, get_acl_resource, get_object_name),
+    // Real object names first, then the workspace / account the action ran in.
+    xdm.target.resource.name = coalesce(
+        get_group_name, get_secret_name, get_acl_resource, get_object_name,
+        if(get_param_name ~= "^[A-Za-z0-9_]", get_param_name, null),
+        if(get_is_file, get_file_path, null),
+        get_workspace, account_id),
+    xdm.target.resource.parent_id = workspace_id,
+    xdm.target.file.path = if(get_is_file, get_file_path, null),
+    xdm.target.file.filename = if(get_is_file, coalesce(json_extract_scalar(request_params, "$.notebookName"), arrayindex(regextract(get_file_path, "([^/]+)$"), 0)), null),
+    xdm.target.file.file_type = if(not get_is_file, null, get_is_directory, "DIRECTORY", "FILE"),
+    // Managed object = target (group / role / policy / credential). The affected user or service principal is in target.identity.*
+    // (ENTITY_TYPE has no USER value), so entity.* carries only its sub_type.
+    xdm.entity_management.entity.sub_type = if(
+        not get_is_entity_management or get_is_credential, null,
+        get_target_is_service_principal, XDM_CONST.ENTITY_SUB_TYPE_SERVICE,
+        get_target_name_is_email, XDM_CONST.ENTITY_SUB_TYPE_USER,
+        null),
+    xdm.entity_management.target.type = if(
+        not get_is_entity_management, null,
+        get_is_credential, XDM_CONST.ENTITY_TYPE_PROGRAMMATIC_CREDENTIALS,
+        get_is_group, XDM_CONST.ENTITY_TYPE_GROUP,
+        get_is_role or get_action = "updateroleassignment", XDM_CONST.ENTITY_TYPE_ROLE,
+        get_is_permission, XDM_CONST.ENTITY_TYPE_POLICY,
+        null),
+    xdm.entity_management.target.sub_type = if(
+        not get_is_entity_management, null,
+        get_action in ("generatedbtoken", "revokedbtoken"), XDM_CONST.ENTITY_SUB_TYPE_PERSONAL_ACCESS_TOKEN,
+        get_service = "serviceprincipalcredentials", XDM_CONST.ENTITY_SUB_TYPE_OAUTH_CLIENT_SECRET,
+        get_is_credential, XDM_CONST.ENTITY_SUB_TYPE_OTHER,
+        get_is_principal and get_target_is_service_principal, XDM_CONST.ENTITY_SUB_TYPE_SERVICE,
+        get_is_principal and get_target_name_is_email, XDM_CONST.ENTITY_SUB_TYPE_USER,
+        null),
+    xdm.entity_management.target.id = if(
+        not get_is_entity_management, null,
+        get_is_group, get_group_id,
+        get_is_credential, coalesce(get_secret_id, get_response_id),
+        get_is_permission, get_acl_resource,
+        get_is_principal, get_principal_id,
+        null),
+    xdm.entity_management.target.name = if(
+        not get_is_entity_management, null,
+        get_is_group, get_group_name,
+        get_action in ("setaccountadmin", "removeaccountadmin"), "account_admin",
+        get_action in ("setadmin", "removeadmin"), "workspace admin",
+        get_action in ("updateroleassignment", "updatepermissionassignment"), get_roles,
+        get_is_permission, get_acl_resource,
+        // PAT rows carry only a redacted token hash: fall back to the workspace / account the token belongs to.
+        get_is_credential, coalesce(get_secret_name, get_secret_id, get_response_id, get_workspace, account_id),
+        get_is_principal, coalesce(get_principal_name, get_principal_id),
+        null),
+    xdm.observer.type = audit_level;
