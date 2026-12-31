@@ -925,10 +925,17 @@ async def test_fetch_audit_events(
             100,
             [],
             None,
-            # No events for the queried window -> advance start_date to the query end_date (UTC_NOW, mocked to
-            # 2025-01-02T11:00:00Z) and clear last_fetched_ids so the same empty window is not re-scanned.
-            {"start_date": "2025-01-02T11:00:00.000Z", "last_fetched_ids": []},
-            id="No new events (advances start_date to end_date)",
+            {"start_date": "2025-01-01T01:00:00.000Z", "last_fetched_ids": ["event-2"]},
+            id="No new events (keeps start_date and last_fetched_ids)",
+        ),
+        pytest.param(
+            {},
+            100,
+            [],
+            None,
+            # The first fetch time (UTC_MINUTE_AGO) is mocked to 2025-01-02T10:00:00Z
+            {"start_date": "2025-01-02T10:00:00.000Z", "last_fetched_ids": []},
+            id="First fetch with no events (persists the first fetch time)",
         ),
         pytest.param(
             {},
@@ -1000,34 +1007,68 @@ async def test_fetch_siem_events(
 
 
 @pytest.mark.asyncio
-async def test_fetch_siem_events_no_events_advances_start_date_to_end_date(async_client: AsyncClient, mocker: MockerFixture):
+async def test_fetch_siem_events_no_events_persists_clamped_start_date(async_client: AsyncClient, mocker: MockerFixture):
     """
     Given:
-     - A last run with a start_date and existing last_fetched_ids, and an API call that returns NO events
-       for the queried [start_date, end_date] window.
+     - A last run whose start_date is older than 24 hours, and an API call that returns no events.
     When:
      - Calling fetch_siem_events.
     Then:
-     - Ensure the next run advances start_date to the query end_date (y = UTC_NOW), so the same empty window
-       is not re-scanned on the next cycle.
-     - Ensure last_fetched_ids is cleared (there are no events at y to deduplicate against).
-     - Ensure the next run does not persist a cursor.
+     - Ensure the next run starts 23 hours ago and not at the query end date.
+     - Ensure last_fetched_ids is kept and the cursor is not persisted.
     """
-    from MimecastEventCollectorV2 import fetch_siem_events, convert_to_siem_filter_format
+    from MimecastEventCollectorV2 import fetch_siem_events
 
-    mock_now = datetime(2025, 1, 10, 12, 0, 0, tzinfo=UTC)
-    mocker.patch("MimecastEventCollectorV2.UTC_NOW", mock_now)
-    mocker.patch("MimecastEventCollectorV2.is_within_last_24_hours", return_value=False)
+    mocker.patch("MimecastEventCollectorV2.UTC_NOW", datetime(2025, 1, 10, 12, 0, 0, tzinfo=UTC))
     mocker.patch("MimecastEventCollectorV2.get_siem_events", new=AsyncMock(return_value=([], None)))
 
     last_run = {"start_date": "2025-01-01T00:00:00.000Z", "last_fetched_ids": ["event-1"], "next_page": GOOD_SIEM_CURSOR}
     next_run, events = await fetch_siem_events(async_client, last_run, 100)
 
-    expected_start_date = convert_to_siem_filter_format(mock_now)
     assert events == []
-    assert next_run[START_DATE_KEY] == expected_start_date
-    assert next_run[LAST_FETCHED_IDS_KEY] == []
-    assert NEXT_PAGE_KEY not in next_run
+    assert next_run == {"start_date": "2025-01-09T13:00:00.000Z", "last_fetched_ids": ["event-1"]}
+
+
+@pytest.mark.asyncio
+async def test_fetch_siem_events_late_events_are_fetched_once(async_client: AsyncClient, mocker: MockerFixture):
+    """
+    Given:
+     - A new instance, and an event that the API exposes only 22 hours after it occurred.
+    When:
+     - Running fetch_siem_events repeatedly: before the event is exposed, when it is exposed, and after it was fetched.
+    Then:
+     - Ensure the event is fetched exactly once, and the next run then stays at the event time.
+    """
+    from MimecastEventCollectorV2 import fetch_siem_events, convert_to_siem_filter_format
+
+    setup_time = datetime(2025, 1, 1, 12, 0, 0, tzinfo=UTC)
+    event_time = setup_time + timedelta(minutes=5)
+    exposed_time = event_time + timedelta(hours=22)
+
+    async def mock_api_response(start_date, end_date, next_page, page_size):
+        is_exposed = end_date >= convert_to_siem_filter_format(exposed_time)
+        is_in_window = start_date <= convert_to_siem_filter_format(event_time) <= end_date
+        event = {"id": "late-event", "timestamp": int(event_time.timestamp() * 1000)}
+        return {"value": [event] if is_exposed and is_in_window else [], "@nextPage": None}
+
+    mocker.patch.object(async_client, "get_siem_events", side_effect=mock_api_response)
+
+    last_run: dict = {}
+    fetched_ids = []
+    for now in (
+        setup_time,
+        setup_time + timedelta(minutes=10),
+        exposed_time - timedelta(minutes=1),
+        exposed_time,
+        exposed_time + timedelta(minutes=1),
+    ):
+        mocker.patch("MimecastEventCollectorV2.UTC_NOW", now)
+        mocker.patch("MimecastEventCollectorV2.UTC_MINUTE_AGO", now - timedelta(minutes=1))
+        last_run, events = await fetch_siem_events(async_client, last_run, 100)
+        fetched_ids.extend(event["id"] for event in events)
+
+    assert fetched_ids == ["late-event"]
+    assert last_run == {"start_date": convert_to_siem_filter_format(event_time), "last_fetched_ids": ["late-event"]}
 
 
 @pytest.mark.asyncio
