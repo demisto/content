@@ -10,7 +10,7 @@ commonfields:
   id: CherwellIncidentOwnTask
   version: -1
 name: CherwellIncidentOwnTask
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175
 subtype: python3
 script: '-'
 timeout: '0'
