@@ -22,26 +22,26 @@ configuration:
   required: true
   type: 9
   section: Connect
-  additionalinfo: Make a key in Automatio, under Integrations, API Keys. Turn on "Agent runs" for the task commands.
+  additionalinfo: The API key of your Automatio account, created in Automatio under Integrations > API Keys. The task commands need a key with "Agent runs" turned on.
 - display: Use system proxy settings
   name: proxy
   type: 8
   required: false
   section: Connect
   advanced: true
-  additionalinfo: Send the integration's requests through the proxy that the Cortex server is set to use.
+  additionalinfo: Whether to send the integration's requests through the proxy that the Cortex server is set to use.
 - display: Trust any certificate (not secure)
   name: insecure
   type: 8
   required: false
   section: Connect
   advanced: true
-  additionalinfo: Skip the check of the TLS certificate.
+  additionalinfo: Whether to skip the check of the TLS certificate.
 script:
   type: python
   subtype: python3
   script: '-'
-  dockerimage: demisto/python3:3.12.16.14740428
+  dockerimage: demisto/fastapi:0.163.1.14846051
   runonce: false
   commands:
   - name: automatio-page-read
@@ -100,7 +100,7 @@ script:
       description: The address of the picture. Anyone who has this address can open the picture until it expires.
       type: String
     - contextPath: Automatio.Screenshot.ExpiresAt
-      description: When Automatio deletes its copy of the picture.
+      description: The date and time when Automatio deletes its copy of the picture, in ISO 8601 format (for example, 2027-01-30T07:16:53Z).
       type: Date
   - name: automatio-web-search
     description: Searches the web and returns titles, addresses and descriptions.
@@ -137,7 +137,7 @@ script:
     polling: true
     arguments:
     - name: goal
-      description: What the agent should find out or do. Do not include data that may not leave your organization.
+      description: The question to answer or the work to do, in plain words. Do not include data that may not leave your organization.
       required: true
       default: true
     - name: conversation_id
@@ -145,16 +145,16 @@ script:
     - name: model
       description: The id of the AI model. Leave empty for the default model of the account.
     - name: interval_in_seconds
-      description: How often to look for the answer, in seconds.
+      description: The number of seconds between two checks for the answer.
       defaultValue: '15'
     - name: timeout_in_seconds
-      description: How long to wait for the answer, in seconds. The task itself goes on after that.
+      description: The number of seconds to wait for the answer. The task itself goes on after that.
       defaultValue: '1800'
     - name: task_id
       description: The id of the running task. Used by the command itself while it waits.
       deprecated: true
     - name: hide_polling_output
-      description: Hides the output while the command waits. Used by the command itself.
+      description: Whether to hide the output while the command waits. Used by the command itself.
       deprecated: true
     outputs:
     - contextPath: Automatio.Task.ID
@@ -164,13 +164,13 @@ script:
       description: The state of the task (running, awaiting_input, completed, failed or cancelled).
       type: String
     - contextPath: Automatio.Task.Goal
-      description: What the agent was asked to do.
+      description: The question or the work that the agent was given.
       type: String
     - contextPath: Automatio.Task.Result
       description: The answer of the agent.
       type: String
     - contextPath: Automatio.Task.StoppedEarly
-      description: Why the task ended before the agent was done, where it did.
+      description: The reason the task ended before the agent was done, if it did.
       type: String
     - contextPath: Automatio.Task.CreditsSpent
       description: The credits the task spent.
@@ -193,13 +193,13 @@ script:
       description: The state of the task (running, awaiting_input, completed, failed or cancelled).
       type: String
     - contextPath: Automatio.Task.Goal
-      description: What the agent was asked to do.
+      description: The question or the work that the agent was given.
       type: String
     - contextPath: Automatio.Task.Result
       description: The answer of the agent.
       type: String
     - contextPath: Automatio.Task.StoppedEarly
-      description: Why the task ended before the agent was done, where it did.
+      description: The reason the task ended before the agent was done, if it did.
       type: String
     - contextPath: Automatio.Task.CreditsSpent
       description: The credits the task spent.
@@ -222,13 +222,13 @@ script:
       description: The state of the task (running, awaiting_input, completed, failed or cancelled).
       type: String
     - contextPath: Automatio.Task.Goal
-      description: What the agent was asked to do.
+      description: The question or the work that the agent was given.
       type: String
     - contextPath: Automatio.Task.Result
       description: The answer of the agent.
       type: String
     - contextPath: Automatio.Task.StoppedEarly
-      description: Why the task ended before the agent was done, where it did.
+      description: The reason the task ended before the agent was done, if it did.
       type: String
     - contextPath: Automatio.Task.CreditsSpent
       description: The credits the task spent.

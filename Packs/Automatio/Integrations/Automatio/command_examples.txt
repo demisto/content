@@ -2,3 +2,5 @@
 !automatio-page-screenshot url="example.com"
 !automatio-web-search query="IANA reserved example domains" limit=3
 !automatio-task-run goal="Which organization runs the domain example.com? Answer in one sentence."
+!automatio-task-get task_id="8e62649e-f5a7-5b36-891a-81f851ba9cf8"
+!automatio-task-cancel task_id="04a6f84f-586f-5459-90e7-c52c31d2a009"

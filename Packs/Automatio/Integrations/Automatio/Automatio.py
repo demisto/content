@@ -1,11 +1,14 @@
+import re
+import traceback
 import uuid
 from typing import Any
 from urllib.parse import urlparse
 
 import demistomock as demisto  # noqa: F401
+import httpx
 from CommonServerPython import *  # noqa: F401
+from ContentClientApiModule import *  # noqa: F401,F403
 
-INTEGRATION_NAME = "Automatio"
 USER_AGENT = "automatio-xsoar/1.0.0"
 DEFAULT_URL = "https://automatio.ai"
 # A screenshot is captured on Automatio's servers and may take over a minute on a slow page.
@@ -22,15 +25,31 @@ STOPPED_EARLY = {
 RESULT_WITHHELD = "Automatio kept the answer back because the task used the account owner's Google data. Read it in Automatio."
 
 
-class Client(BaseClient):
+class Client(ContentClient):
     """Calls the Automatio API with the key in a header."""
 
     def __init__(self, base_url: str, api_key: str, verify: bool, proxy: bool):
         headers = {"Authorization": f"Bearer {api_key}", "User-Agent": USER_AGENT, "Accept": "application/json"}
-        super().__init__(base_url=base_url, verify=verify, proxy=proxy, headers=headers)
+        super().__init__(
+            base_url=base_url,
+            verify=verify,
+            proxy=proxy,
+            headers=headers,
+            # One attempt only: a repeated POST would do the same work again and charge the account for it again.
+            retry_policy=RetryPolicy(max_attempts=1),  # type: ignore[call-arg]
+            client_name="Automatio",
+            is_multithreaded=False,
+            reuse_client=False,
+        )
+        self._use_proxy = proxy
 
     def request(self, method: str, path: str, body: dict[str, Any] | None = None, timeout: int = 60) -> dict[str, Any]:
-        data = self._http_request(method, url_suffix=path, json_data=body, timeout=timeout, error_handler=raise_api_error)
+        try:
+            data = self._http_request(method, url_suffix=path, json_data=body, timeout=timeout)
+        except (ContentClientError, httpx.HTTPError) as error:
+            raise api_error(error) from error
+        except ValueError as error:
+            raise DemistoException("The Automatio API returned a response that is not JSON.") from error
         if not isinstance(data, dict):
             raise DemistoException("The Automatio API returned a response that is not a JSON object.")
         return data
@@ -41,6 +60,26 @@ class Client(BaseClient):
         if answer.get("success") is not True or not isinstance(data, dict):
             raise DemistoException(f"Automatio could not finish the request: {error_text(answer) or 'no reason was given'}")
         return data
+
+    def picture(self, url: str) -> bytes:
+        """Fetches a screenshot from its public storage address.
+
+        It uses a client of its own, because every request of this one carries the API key, whatever its address.
+        """
+        storage = ContentClient(
+            base_url=url,
+            verify=self._verify,
+            proxy=self._use_proxy,
+            headers={"User-Agent": USER_AGENT},
+            retry_policy=RetryPolicy(max_attempts=3),  # type: ignore[call-arg]
+            client_name="Automatio screenshot",
+            is_multithreaded=False,
+            reuse_client=False,
+        )
+        try:
+            return storage._http_request("GET", full_url=url, resp_type="content", timeout=60)
+        except (ContentClientError, httpx.HTTPError) as error:
+            raise DemistoException(f"Automatio took the screenshot, but it could not be downloaded: {error}") from error
 
 
 def error_text(body: Any) -> str:
@@ -55,16 +94,30 @@ def error_text(body: Any) -> str:
     return " ".join(dict.fromkeys(str(part) for part in (error, action) if part))
 
 
-def raise_api_error(response: requests.Response) -> None:
+def api_error(error: Exception) -> DemistoException:
+    """Turns an error of the HTTP client into the API's own reason."""
+    response = getattr(error, "response", None)
+    if response is None:
+        return DemistoException(f"Automatio did not answer in time or could not be reached. {error}".rstrip(": "))
     try:
         message = error_text(response.json())
     except ValueError:
         message = ""
     if response.status_code == 401:
-        raise DemistoException("Automatio rejected the API key. Check the key in the instance settings.")
+        return DemistoException("Automatio rejected the API key. Check the key in the instance settings.")
     if response.status_code == 429:
-        raise DemistoException(message or "Automatio received too many requests. Try again in a minute.")
-    raise DemistoException(f"Automatio API error {response.status_code}: {message or response.reason}")
+        return DemistoException(message or "Automatio received too many requests. Try again in a minute.")
+    return DemistoException(f"Automatio API error {response.status_code}: {message or response.reason_phrase}")
+
+
+def read_api_key(params: dict[str, Any]) -> str:
+    api_key = ((params.get("credentials") or {}).get("password") or "").strip()
+    if not api_key:
+        raise DemistoException("Enter your Automatio API key in the instance settings.")
+    # The HTTP library quotes a header it cannot send, and with it the key, in its error.
+    if not re.fullmatch(r"[!-~]+", api_key):
+        raise DemistoException("The API key contains a space, a line break or another character that no key has. Paste it again.")
+    return api_key
 
 
 def web_url(value: Any) -> str:
@@ -141,9 +194,7 @@ def page_screenshot_command(client: Client, args: dict[str, Any]) -> list[Any]:
     image_url = data.get("screenshotUrl")
     if not image_url:
         raise DemistoException("Automatio returned no screenshot for this page.")
-    # The picture sits on public storage, so the request goes out without the API key.
-    image = requests.get(image_url, timeout=60, verify=client._verify, headers={"User-Agent": USER_AGENT})
-    image.raise_for_status()
+    image = client.picture(image_url)
     outputs = {
         "RequestedURL": url,
         "URL": data.get("url") or url,
@@ -165,7 +216,7 @@ def page_screenshot_command(client: Client, args: dict[str, Any]) -> list[Any]:
             removeNull=True,
         ),
     )
-    return [summary, fileResult(f"{hostname}.png", image.content, file_type=EntryType.IMAGE)]
+    return [summary, fileResult(f"{hostname}.png", image, file_type=EntryType.IMAGE)]
 
 
 def task_result(task: dict[str, Any], goal: str | None = None) -> CommandResults:
@@ -211,6 +262,7 @@ def task_result(task: dict[str, Any], goal: str | None = None) -> CommandResults
     )
 
 
+# The decorator takes both times only here. A value that is read inside the function does not reach the schedule.
 @polling_function(
     name="automatio-task-run",
     interval=arg_to_number(demisto.args().get("interval_in_seconds")) or 15,
@@ -273,12 +325,9 @@ def main() -> None:  # pragma: no cover
     args = demisto.args()
     demisto.debug(f"Command being called is {command}")
     try:
-        api_key = ((params.get("credentials") or {}).get("password") or "").strip()
-        if not api_key:
-            raise DemistoException("Enter your Automatio API key in the instance settings.")
         client = Client(
             base_url=(params.get("url") or DEFAULT_URL).rstrip("/") + "/api/v1/",
-            api_key=api_key,
+            api_key=read_api_key(params),
             verify=not argToBoolean(params.get("insecure", False)),
             proxy=argToBoolean(params.get("proxy", False)),
         )
@@ -299,6 +348,7 @@ def main() -> None:  # pragma: no cover
         else:
             raise NotImplementedError(f"Command {command} is not implemented.")
     except Exception as e:
+        demisto.debug(traceback.format_exc())
         return_error(f"Failed to run {command}: {e}", error=e)
 
 

@@ -6,9 +6,9 @@ This integration was integrated and tested with version 1 of the Automatio API.
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
 | Server URL | The address of the Automatio service. | True |
-| API Key | Make a key in Automatio, under Integrations, API Keys. Turn on "Agent runs" for the task commands. | True |
-| Use system proxy settings | Send the integration's requests through the proxy that the Cortex server is set to use. | False |
-| Trust any certificate (not secure) | Skip the check of the TLS certificate. | False |
+| API Key | The API key of your Automatio account, created in Automatio under Integrations > API Keys. The task commands need a key with "Agent runs" turned on. | True |
+| Use system proxy settings | Whether to send the integration's requests through the proxy that the Cortex server is set to use. | False |
+| Trust any certificate (not secure) | Whether to skip the check of the TLS certificate. | False |
 
 ## Commands
 
@@ -93,7 +93,7 @@ Takes a screenshot of a web page on Automatio's servers and adds it to the War R
 | Automatio.Screenshot.URL | String | The address that was captured. |
 | Automatio.Screenshot.Title | String | The title of the page. |
 | Automatio.Screenshot.ScreenshotURL | String | The address of the picture. Anyone who has this address can open the picture until it expires. |
-| Automatio.Screenshot.ExpiresAt | Date | When Automatio deletes its copy of the picture. |
+| Automatio.Screenshot.ExpiresAt | Date | The date and time when Automatio deletes its copy of the picture, in ISO 8601 format (for example, 2027-01-30T07:16:53Z). |
 
 #### Command example
 
@@ -195,11 +195,11 @@ Hands a task in plain words to the Automatio AI agent and waits for the answer. 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| goal | What the agent should find out or do. Do not include data that may not leave your organization. | Required |
+| goal | The question to answer or the work to do, in plain words. Do not include data that may not leave your organization. | Required |
 | conversation_id | The id of an earlier task, to continue its conversation. | Optional |
 | model | The id of the AI model. Leave empty for the default model of the account. | Optional |
-| interval_in_seconds | How often to look for the answer, in seconds. Default is 15. | Optional |
-| timeout_in_seconds | How long to wait for the answer, in seconds. The task itself goes on after that. Default is 1800. | Optional |
+| interval_in_seconds | The number of seconds between two checks for the answer. Default is 15. | Optional |
+| timeout_in_seconds | The number of seconds to wait for the answer. The task itself goes on after that. Default is 1800. | Optional |
 
 #### Context Output
 
@@ -207,9 +207,9 @@ Hands a task in plain words to the Automatio AI agent and waits for the answer. 
 | --- | --- | --- |
 | Automatio.Task.ID | String | The id of the task. |
 | Automatio.Task.Status | String | The state of the task (running, awaiting_input, completed, failed or cancelled). |
-| Automatio.Task.Goal | String | What the agent was asked to do. |
+| Automatio.Task.Goal | String | The question or the work that the agent was given. |
 | Automatio.Task.Result | String | The answer of the agent. |
-| Automatio.Task.StoppedEarly | String | Why the task ended before the agent was done, where it did. |
+| Automatio.Task.StoppedEarly | String | The reason the task ended before the agent was done, if it did. |
 | Automatio.Task.CreditsSpent | Number | The credits the task spent. |
 | Automatio.Task.Model | String | The id of the AI model that did the task. |
 
@@ -267,11 +267,43 @@ Returns the state of a task and its answer.
 | --- | --- | --- |
 | Automatio.Task.ID | String | The id of the task. |
 | Automatio.Task.Status | String | The state of the task (running, awaiting_input, completed, failed or cancelled). |
-| Automatio.Task.Goal | String | What the agent was asked to do. |
+| Automatio.Task.Goal | String | The question or the work that the agent was given. |
 | Automatio.Task.Result | String | The answer of the agent. |
-| Automatio.Task.StoppedEarly | String | Why the task ended before the agent was done, where it did. |
+| Automatio.Task.StoppedEarly | String | The reason the task ended before the agent was done, if it did. |
 | Automatio.Task.CreditsSpent | Number | The credits the task spent. |
 | Automatio.Task.Model | String | The id of the AI model that did the task. |
+
+#### Command example
+
+```!automatio-task-get task_id="8e62649e-f5a7-5b36-891a-81f851ba9cf8"```
+
+#### Context Example
+
+```json
+{
+    "Automatio": {
+        "Task": {
+            "CreditsSpent": 22,
+            "ID": "8e62649e-f5a7-5b36-891a-81f851ba9cf8",
+            "Model": "zai/glm-5.3-flash",
+            "Result": "Example.com is a reserved documentation domain maintained by the Internet Assigned Numbers Authority (IANA), a function operated by ICANN, under RFC 2606.",
+            "Status": "completed"
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Automatio task
+>
+>|ID|Status|Credits Spent|
+>|---|---|---|
+>| 8e62649e-f5a7-5b36-891a-81f851ba9cf8 | completed | 22 |
+>
+>### Answer
+>
+>Example.com is a reserved documentation domain maintained by the Internet Assigned Numbers Authority (IANA), a function operated by ICANN, under RFC 2606.
 
 ### automatio-task-cancel
 
@@ -294,8 +326,37 @@ Stops a running task that this API key started. The credits it has spent stay sp
 | --- | --- | --- |
 | Automatio.Task.ID | String | The id of the task. |
 | Automatio.Task.Status | String | The state of the task (running, awaiting_input, completed, failed or cancelled). |
-| Automatio.Task.Goal | String | What the agent was asked to do. |
+| Automatio.Task.Goal | String | The question or the work that the agent was given. |
 | Automatio.Task.Result | String | The answer of the agent. |
-| Automatio.Task.StoppedEarly | String | Why the task ended before the agent was done, where it did. |
+| Automatio.Task.StoppedEarly | String | The reason the task ended before the agent was done, if it did. |
 | Automatio.Task.CreditsSpent | Number | The credits the task spent. |
 | Automatio.Task.Model | String | The id of the AI model that did the task. |
+
+#### Command example
+
+```!automatio-task-cancel task_id="04a6f84f-586f-5459-90e7-c52c31d2a009"```
+
+#### Context Example
+
+```json
+{
+    "Automatio": {
+        "Task": {
+            "CreditsSpent": 0,
+            "ID": "04a6f84f-586f-5459-90e7-c52c31d2a009",
+            "Model": "zai/glm-5.3-flash",
+            "Status": "cancelled"
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Automatio task
+>
+>|ID|Status|Credits Spent|
+>|---|---|---|
+>| 04a6f84f-586f-5459-90e7-c52c31d2a009 | cancelled | 0 |
+>
+>The task was cancelled.
