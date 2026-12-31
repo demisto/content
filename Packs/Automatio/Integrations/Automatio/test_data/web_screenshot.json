@@ -1,0 +1,11 @@
+{
+    "success": true,
+    "data": {
+        "screenshotUrl": "https://storage.example.com/page-screenshots/1.png",
+        "url": "https://example.com/",
+        "title": "Example Domain",
+        "viewport": {"width": 390, "height": 844},
+        "fullPage": true,
+        "expiresAt": "2027-01-30T07:13:57.994Z"
+    }
+}

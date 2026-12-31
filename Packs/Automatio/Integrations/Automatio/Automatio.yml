@@ -1,0 +1,245 @@
+name: Automatio
+display: Automatio
+category: Data Enrichment & Threat Intelligence
+description: Reads a web page or takes its picture on Automatio's servers, so an analyst does not open a suspicious link. Also searches the web and hands a research task to the Automatio AI agent.
+provider: Automatio
+commonfields:
+  id: Automatio
+  version: -1
+sectionorder:
+- Connect
+configuration:
+- display: Server URL
+  name: url
+  defaultvalue: https://automatio.ai
+  required: true
+  type: 0
+  section: Connect
+  additionalinfo: The address of the Automatio service.
+- displaypassword: API Key
+  name: credentials
+  hiddenusername: true
+  required: true
+  type: 9
+  section: Connect
+  additionalinfo: Make a key in Automatio, under Integrations, API Keys. Turn on "Agent runs" for the task commands.
+- display: Use system proxy settings
+  name: proxy
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Send the integration's requests through the proxy that the Cortex server is set to use.
+- display: Trust any certificate (not secure)
+  name: insecure
+  type: 8
+  required: false
+  section: Connect
+  advanced: true
+  additionalinfo: Skip the check of the TLS certificate.
+script:
+  type: python
+  subtype: python3
+  script: '-'
+  dockerimage: demisto/python3:3.12.16.14740428
+  runonce: false
+  commands:
+  - name: automatio-page-read
+    description: Reads a web page on Automatio's servers and returns its title and text. Accepts a defanged address such as hxxps://example[.]com.
+    arguments:
+    - name: url
+      description: The address of the page.
+      required: true
+      default: true
+    outputs:
+    - contextPath: Automatio.Page.RequestedURL
+      description: The address that was asked for.
+      type: String
+    - contextPath: Automatio.Page.URL
+      description: The address that was read.
+      type: String
+    - contextPath: Automatio.Page.Title
+      description: The title of the page.
+      type: String
+    - contextPath: Automatio.Page.Content
+      description: The text of the page.
+      type: String
+  - name: automatio-page-screenshot
+    description: Takes a screenshot of a web page on Automatio's servers and adds it to the War Room. Accepts a defanged address such as hxxps://example[.]com.
+    arguments:
+    - name: url
+      description: The address of the page.
+      required: true
+      default: true
+    - name: device
+      description: The screen the page is opened on.
+      auto: PREDEFINED
+      predefined:
+      - desktop
+      - tablet
+      - mobile
+      defaultValue: desktop
+    - name: full_page
+      description: Whether to capture the whole height of the page.
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      defaultValue: 'false'
+    outputs:
+    - contextPath: Automatio.Screenshot.RequestedURL
+      description: The address that was asked for.
+      type: String
+    - contextPath: Automatio.Screenshot.URL
+      description: The address that was captured.
+      type: String
+    - contextPath: Automatio.Screenshot.Title
+      description: The title of the page.
+      type: String
+    - contextPath: Automatio.Screenshot.ScreenshotURL
+      description: The address of the picture. Anyone who has this address can open the picture until it expires.
+      type: String
+    - contextPath: Automatio.Screenshot.ExpiresAt
+      description: When Automatio deletes its copy of the picture.
+      type: Date
+  - name: automatio-web-search
+    description: Searches the web and returns titles, addresses and descriptions.
+    arguments:
+    - name: query
+      description: The search query.
+      required: true
+      default: true
+    - name: country
+      description: The two-letter code of the country to search from, for example us.
+    - name: language
+      description: The two-letter code of the language of the results, for example en.
+    - name: limit
+      description: The largest number of results to return.
+      defaultValue: '10'
+    outputs:
+    - contextPath: Automatio.Search.Query
+      description: The search query.
+      type: String
+    - contextPath: Automatio.Search.Result.Title
+      description: The title of the result.
+      type: String
+    - contextPath: Automatio.Search.Result.URL
+      description: The address of the result.
+      type: String
+    - contextPath: Automatio.Search.Result.Description
+      description: The description of the result.
+      type: String
+    - contextPath: Automatio.Search.Result.Date
+      description: The date of the result, where the search gives one.
+      type: String
+  - name: automatio-task-run
+    description: Hands a task in plain words to the Automatio AI agent and waits for the answer. The agent works in the Automatio account of the API key and spends its credits.
+    polling: true
+    arguments:
+    - name: goal
+      description: What the agent should find out or do. Do not include data that may not leave your organization.
+      required: true
+      default: true
+    - name: conversation_id
+      description: The id of an earlier task, to continue its conversation.
+    - name: model
+      description: The id of the AI model. Leave empty for the default model of the account.
+    - name: interval_in_seconds
+      description: How often to look for the answer, in seconds.
+      defaultValue: '15'
+    - name: timeout_in_seconds
+      description: How long to wait for the answer, in seconds. The task itself goes on after that.
+      defaultValue: '1800'
+    - name: task_id
+      description: The id of the running task. Used by the command itself while it waits.
+      deprecated: true
+    - name: hide_polling_output
+      description: Hides the output while the command waits. Used by the command itself.
+      deprecated: true
+    outputs:
+    - contextPath: Automatio.Task.ID
+      description: The id of the task.
+      type: String
+    - contextPath: Automatio.Task.Status
+      description: The state of the task (running, awaiting_input, completed, failed or cancelled).
+      type: String
+    - contextPath: Automatio.Task.Goal
+      description: What the agent was asked to do.
+      type: String
+    - contextPath: Automatio.Task.Result
+      description: The answer of the agent.
+      type: String
+    - contextPath: Automatio.Task.StoppedEarly
+      description: Why the task ended before the agent was done, where it did.
+      type: String
+    - contextPath: Automatio.Task.CreditsSpent
+      description: The credits the task spent.
+      type: Number
+    - contextPath: Automatio.Task.Model
+      description: The id of the AI model that did the task.
+      type: String
+  - name: automatio-task-get
+    description: Returns the state of a task and its answer.
+    arguments:
+    - name: task_id
+      description: The id of the task.
+      required: true
+      default: true
+    outputs:
+    - contextPath: Automatio.Task.ID
+      description: The id of the task.
+      type: String
+    - contextPath: Automatio.Task.Status
+      description: The state of the task (running, awaiting_input, completed, failed or cancelled).
+      type: String
+    - contextPath: Automatio.Task.Goal
+      description: What the agent was asked to do.
+      type: String
+    - contextPath: Automatio.Task.Result
+      description: The answer of the agent.
+      type: String
+    - contextPath: Automatio.Task.StoppedEarly
+      description: Why the task ended before the agent was done, where it did.
+      type: String
+    - contextPath: Automatio.Task.CreditsSpent
+      description: The credits the task spent.
+      type: Number
+    - contextPath: Automatio.Task.Model
+      description: The id of the AI model that did the task.
+      type: String
+  - name: automatio-task-cancel
+    description: Stops a running task that this API key started. The credits it has spent stay spent.
+    arguments:
+    - name: task_id
+      description: The id of the task.
+      required: true
+      default: true
+    outputs:
+    - contextPath: Automatio.Task.ID
+      description: The id of the task.
+      type: String
+    - contextPath: Automatio.Task.Status
+      description: The state of the task (running, awaiting_input, completed, failed or cancelled).
+      type: String
+    - contextPath: Automatio.Task.Goal
+      description: What the agent was asked to do.
+      type: String
+    - contextPath: Automatio.Task.Result
+      description: The answer of the agent.
+      type: String
+    - contextPath: Automatio.Task.StoppedEarly
+      description: Why the task ended before the agent was done, where it did.
+      type: String
+    - contextPath: Automatio.Task.CreditsSpent
+      description: The credits the task spent.
+      type: Number
+    - contextPath: Automatio.Task.Model
+      description: The id of the AI model that did the task.
+      type: String
+fromversion: 6.10.0
+marketplaces:
+- xsoar
+- marketplacev2
+- platform
+tests:
+- No tests (auto formatted)

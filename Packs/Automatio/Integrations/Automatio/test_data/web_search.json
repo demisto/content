@@ -1,0 +1,12 @@
+{
+    "success": true,
+    "data": {
+        "query_used": "example domains",
+        "total_results": 3,
+        "results": [
+            {"title": "IANA-managed Reserved Domains", "url": "https://www.iana.org/domains/reserved", "description": "Certain domains are set aside.", "content": ""},
+            {"title": "Example Domains", "url": "https://www.iana.org/help/example-domains", "description": "Basic information on the purpose of the domain.", "date": "Sep 27, 2026", "content": ""},
+            {"title": "example.com", "url": "https://en.wikipedia.org/wiki/Example.com", "description": "Reserved for documentation.", "content": ""}
+        ]
+    }
+}

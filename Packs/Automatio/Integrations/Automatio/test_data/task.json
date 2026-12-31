@@ -1,0 +1,8 @@
+{
+    "jobId": "job-1",
+    "status": "completed",
+    "result": "IANA runs example.com.",
+    "stoppedEarly": null,
+    "creditsSpent": 12,
+    "model": "zai/glm-5.3-flash"
+}
