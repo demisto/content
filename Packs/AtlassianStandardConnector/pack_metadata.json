@@ -1,6 +1,6 @@
 {
     "name": "Atlassian (Standard Connector)",
-    "description": "Satellite pack of the Atlassian packs used by the Atlassian Standard Connector. Shares its logic with the Jira, Confluence, Atlassian Confluence Cloud, Atlassian Jira Service Management, Bitbucket, Trello, OpsGenie and Atlassian IAM packs through ApiModules.",
+    "description": "Satellite pack of the Atlassian packs used by the Atlassian Standard Connector. Shares its logic with the Jira, Confluence, Atlassian Confluence Cloud, Atlassian Jira Service Management, Bitbucket, Trello, OpsGenie, Atlassian IAM and Atlassian Cloud MCP packs through ApiModules.",
     "support": "xsoar",
     "currentVersion": "1.0.0",
     "serverMinVersion": "8.15.0",
