@@ -8,8 +8,15 @@ Provide the owner (username) and the name of the repository to fetch indicators 
 2. In the left sidebar, click **Developer settings**.
 3. Under **Personal access tokens**, click **Tokens (classic)**.
 4. Select **Generate new token**, then click **Generate new token (classic)**.
-5. Enter a **Note** and an **Expiration**, and select the scopes the integration needs.
+5. Enter a **Note** and an **Expiration**, and select the scopes the integration needs (see **Permissions**).
 6. Click **Generate token**, then copy the token and save it in a secure location.
+
+### Permissions
+
+| Repository | Classic token scope | Fine-grained token permission |
+| --- | --- | --- |
+| Public | No scope | Repository **Contents** and **Metadata**: Read |
+| Private | `repo` | Repository **Contents** and **Metadata**: Read |
 
 ### Parameters
 
