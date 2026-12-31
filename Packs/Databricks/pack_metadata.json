@@ -2,7 +2,7 @@
     "name": "Databricks",
     "description": "Comprehensive integration with Databricks workspace APIs for managing clusters, jobs, SQL, pipelines, Unity Catalog, MLflow, IAM, and more.",
     "support": "community",
-    "currentVersion": "1.0.1",
+    "currentVersion": "1.0.2",
     "author": "Jon Huebner",
     "url": "https://docs.databricks.com/api/workspace/",
     "email": "jhuebner@paloaltonetworks.com",
@@ -29,5 +29,22 @@
         "xsoar",
         "marketplacev2",
         "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "asm",
+        "cloud",
+        "cloud_appsec",
+        "cloud_posture",
+        "cloud_runtime_security",
+        "data_pipeline_gb",
+        "data_security",
+        "edr",
+        "email_security",
+        "exposure_management",
+        "identity_threat",
+        "tim",
+        "xsiam",
+        "xti"
     ]
 }
