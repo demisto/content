@@ -39,7 +39,7 @@ type: python
 dependson:
   must:
   - Cherwell|||cherwell-create-business-object
-dockerimage: demisto/python3:3.12.13.10116658
+dockerimage: demisto/python3:3.12.16.14990175
 subtype: python3
 tests:
 - Cherwell Example Scripts - test
