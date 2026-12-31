@@ -1,7 +1,7 @@
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 from CommonServerUserPython import *  # noqa: F401
-from ContentClientApiModule import ContentClient
+from ContentClientApiModule import *
 
 import json
 import traceback
