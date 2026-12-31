@@ -18,6 +18,11 @@ The integration uses two authentication methods, one per command family:
 3. Enter the broker admin password in **Default Broker Admin Password**. Appliance commands use it when their `admin_password` argument is not given.
 4. Run the integration instance on a Cortex engine that can reach the brokers' addresses, or directly from Cortex when the brokers are reachable from it.
 5. Select **Trust any certificate (not secure)** while the brokers still use their self-signed certificate.
+6. When running appliance commands, enter broker addresses with their scheme and port, for example `https://192.0.2.10:4443`. When the scheme is missing, `https://` is added.
+
+### Signing in to brokers
+
+Appliance commands automatically authenticate to each broker before they run. You do not need to run `broker-appliance-token-create` first; use it only to check the admin password or to get a 10-minute access token for calling the broker API manually.
 
 ### Configuration
 
@@ -33,3 +38,4 @@ The integration uses two authentication methods, one per command family:
 - The **Test** button checks the tenant connection only.
 - On each broker, the password reset and token endpoints allow 5 calls per minute per source IP, and the network configuration endpoints allow 1 call per second.
 - `broker-appliance-token-create` shows the access token in the War Room, where anyone who sees it can use it for up to 10 minutes.
+- A wrong configuration in `broker-appliance-network-interface-update` can make a broker unreachable, and console recovery may be required.

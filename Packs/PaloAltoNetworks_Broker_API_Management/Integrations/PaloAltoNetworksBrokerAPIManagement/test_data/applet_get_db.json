@@ -1,0 +1,39 @@
+{
+    "reply": {
+        "device_id": "C3D4E5F6",
+        "applet": "db",
+        "database_connection": [
+            {
+                "connection": "MySQL",
+                "description": "Database Connection",
+                "host": "db.example.com",
+                "port": "3306",
+                "database": "exampledb",
+                "service_name": null,
+                "enable_ssl": true,
+                "username": "svc_reader",
+                "database_query": [
+                    {
+                        "sql_query": "SELECT * FROM events WHERE event_id > ? ORDER BY event_id ASC",
+                        "collect_every": {
+                            "number": "30",
+                            "units": "seconds"
+                        },
+                        "storage_method": "append",
+                        "rising_column": "event_id",
+                        "retrieval_value": "234",
+                        "unique_ids": null,
+                        "vendor": "examplevendor",
+                        "product": "exampleproduct",
+                        "target_dataset": null
+                    }
+                ],
+                "authentication_method": "SQL Server"
+            }
+        ],
+        "mssql_supported_authentication_methods": [
+            "SQL Server",
+            "Kerberos"
+        ]
+    }
+}

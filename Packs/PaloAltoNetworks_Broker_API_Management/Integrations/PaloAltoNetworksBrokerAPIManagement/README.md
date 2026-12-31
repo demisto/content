@@ -31,6 +31,17 @@ The integration uses two authentication methods, one per command family:
 3. Enter the broker admin password in **Default Broker Admin Password**. Appliance commands use it when their `admin_password` argument is not given.
 4. Run the integration instance on a Cortex engine that can reach the brokers' addresses, or directly from Cortex when the brokers are reachable from it.
 5. Select **Trust any certificate (not secure)** while the brokers still use their self-signed certificate.
+6. When running appliance commands, enter broker addresses with their scheme and port, for example `https://192.0.2.10:4443`. When the scheme is missing, `https://` is added.
+
+### Signing in to brokers
+
+Appliance commands automatically authenticate to each broker before they run. You do not need to run `broker-appliance-token-create` first; use it only to check the admin password or to get a 10-minute access token for calling the broker API manually. To use such a token in an appliance command, run the command with `get_token=false` and the token in `access_token`.
+
+### Backup, restore, and replicate
+
+- `broker-tenant-vm-backup` saves a broker's settings and the settings of its active applets to a JSON file. The DSPM Database and DSPM Fileshare applets can't be backed up.
+- `broker-tenant-vm-restore` applies a backup file to the same broker or another one. Certificates, the proxy password, and applet passwords and keys are not returned by the API, so they are not restored; the results list the applet fields to set again.
+- `broker-tenant-applet-replicate` copies applet settings from one broker to others, by device name, with the same limits on passwords and keys.
 
 ## Configure Palo Alto Networks Broker API Management in Cortex
 
@@ -593,6 +604,219 @@ There is no context output for this command.
 
 ```!broker-tenant-network-mapper-scan-run device_ids=ABC-123```
 
+### broker-tenant-vm-backup
+
+***
+Backs up the full configuration of a broker (broker settings and the settings of every active applet) to a JSON file in the War Room. Use the file with broker-tenant-vm-restore. Passwords, private keys, and certificate files are not returned by the API and are not in the file.
+
+#### Base Command
+
+`broker-tenant-vm-backup`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| device_id | The device ID of the broker to back up. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| PaloAltoNetworksBroker.Backup.device_id | String | The device ID of the backed-up broker. |
+| PaloAltoNetworksBroker.Backup.device_name | String | The name of the backed-up broker. |
+| PaloAltoNetworksBroker.Backup.file_name | String | The name of the backup file. |
+| PaloAltoNetworksBroker.Backup.applets | String | The applets whose settings are in the backup. |
+| PaloAltoNetworksBroker.Backup.skipped_applets | String | The active applets that cannot be backed up, by display name (for example, DSPM Database). |
+| PaloAltoNetworksBroker.Backup.failed_applets.applet | String | The applet whose settings could not be read. |
+| PaloAltoNetworksBroker.Backup.failed_applets.error | String | The error returned for the applet. |
+| File.Name | String | The file name. |
+| File.EntryID | String | The War Room entry ID of the file. |
+| File.Size | Number | The file size in bytes. |
+| File.SHA256 | String | The SHA256 hash of the file. |
+| File.Type | String | The file type. |
+
+#### Command example
+
+```!broker-tenant-vm-backup device_id=C3D4E5F6```
+
+#### Context Example
+
+```json
+{
+    "PaloAltoNetworksBroker": {
+        "Backup": {
+            "device_id": "C3D4E5F6",
+            "device_name": "broker-kvm-01",
+            "file_name": "broker_backup_C3D4E5F6_20261228T093000Z.json",
+            "applets": [
+                "db",
+                "wec"
+            ],
+            "skipped_applets": [
+                "DSPM Database"
+            ],
+            "failed_applets": []
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Broker Backup
+>
+>|Device ID|Name|File|Applets|Skipped Applets|
+>|---|---|---|---|---|
+>| C3D4E5F6 | broker-kvm-01 | broker_backup_C3D4E5F6_20261228T093000Z.json | db, wec | DSPM Database |
+
+### broker-tenant-vm-restore
+
+***
+Restores broker settings, applet settings, or both from a broker-tenant-vm-backup file, onto the same broker or onto another one. Applets that are not active on the target are activated. Certificates, the proxy password, and applet passwords and keys are not in the backup; the results list the applet fields to set again.
+
+#### Base Command
+
+`broker-tenant-vm-restore`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| backup_entry_id | The War Room entry ID of the backup file. | Required |
+| device_id | The device ID of the broker to restore onto. Default is the broker the backup was taken from. | Optional |
+| restore_scope | The scope of the settings to restore. Possible values are: both, broker_settings, applet_settings. Default is both. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| PaloAltoNetworksBroker.Restore.device_id | String | The device ID of the broker restored onto. |
+| PaloAltoNetworksBroker.Restore.action_id | String | The action ID of the broker settings change. Use it with broker-tenant-action-status-get. |
+| PaloAltoNetworksBroker.Restore.applets.applet | String | The applet name. |
+| PaloAltoNetworksBroker.Restore.applets.operation | String | The operation used to apply the applet settings (update or activate). |
+| PaloAltoNetworksBroker.Restore.applets.status | String | The status the API returned for the applet. |
+| PaloAltoNetworksBroker.Restore.applets.error | String | The error, when the applet could not be restored. |
+| PaloAltoNetworksBroker.Restore.applets.fields_to_reenter | String | The applet fields that hold a password or key and must be set again. |
+
+#### Command example
+
+```!broker-tenant-vm-restore backup_entry_id=123@abc device_id=D4E5F6A7```
+
+#### Context Example
+
+```json
+{
+    "PaloAltoNetworksBroker": {
+        "Restore": {
+            "device_id": "D4E5F6A7",
+            "action_id": "e5f5f126-a187-4586-806a-63a08ecbbd91",
+            "applets": [
+                {
+                    "applet": "db",
+                    "operation": "update",
+                    "status": "updating",
+                    "error": null,
+                    "fields_to_reenter": "password"
+                },
+                {
+                    "applet": "wec",
+                    "operation": "activate",
+                    "status": "activating",
+                    "error": null,
+                    "fields_to_reenter": null
+                }
+            ]
+        }
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Broker Restore
+>
+>|Item|Operation|Result|Action ID|Fields To Re-enter|
+>|---|---|---|---|---|
+>| Broker settings | update | Accepted | e5f5f126-a187-4586-806a-63a08ecbbd91 |  |
+>| Applet db | update | updating |  | password |
+>| Applet wec | activate | activating |  |  |
+>
+>SSL and trusted CA certificates, the proxy password, and applet passwords and keys are not in the backup. Set them again where needed.
+
+### broker-tenant-applet-replicate
+
+***
+Copies the full configuration of one or more applets from a source broker to one or more target brokers, addressed by device name. An applet that is active on a target has its configuration replaced; an applet that is not active is activated with the same configuration. Applet passwords and keys are not returned by the API; the results list the fields to set again.
+
+#### Base Command
+
+`broker-tenant-applet-replicate`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| source_device_name | The device name of the broker to copy from. | Required |
+| target_device_names | A comma-separated list of device names of the brokers to copy to. | Required |
+| applet_names | A comma-separated list of the applets to copy. Default is every applet active on the source broker. Possible values are: syslog, kafka, db, ftp, file, csv, wec, netflow, network_mapper, local_agent_settings. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| PaloAltoNetworksBroker.AppletReplication.source_device_id | String | The device ID of the source broker. |
+| PaloAltoNetworksBroker.AppletReplication.target_device_name | String | The device name of the target broker. |
+| PaloAltoNetworksBroker.AppletReplication.target_device_id | String | The device ID of the target broker. |
+| PaloAltoNetworksBroker.AppletReplication.applet | String | The applet name. |
+| PaloAltoNetworksBroker.AppletReplication.operation | String | The operation used to apply the configuration (update or activate). |
+| PaloAltoNetworksBroker.AppletReplication.status | String | The status the API returned. |
+| PaloAltoNetworksBroker.AppletReplication.fields_to_reenter | String | The applet fields that hold a password or key and must be set again on the target. |
+
+#### Command example
+
+```!broker-tenant-applet-replicate source_device_name=broker-kvm-01 target_device_names=broker-kvm-02```
+
+#### Context Example
+
+```json
+{
+    "PaloAltoNetworksBroker": {
+        "AppletReplication": [
+            {
+                "source_device_id": "C3D4E5F6",
+                "target_device_name": "broker-kvm-02",
+                "target_device_id": "D4E5F6A7",
+                "applet": "db",
+                "operation": "update",
+                "status": "updating",
+                "error": null,
+                "fields_to_reenter": "password"
+            },
+            {
+                "source_device_id": "C3D4E5F6",
+                "target_device_name": "broker-kvm-02",
+                "target_device_id": "D4E5F6A7",
+                "applet": "wec",
+                "operation": "activate",
+                "status": "activating",
+                "error": null,
+                "fields_to_reenter": null
+            }
+        ]
+    }
+}
+```
+
+#### Human Readable Output
+
+>### Applet Replication from broker-kvm-01
+>
+>|Target|Applet|Operation|Result|Fields To Re-enter|
+>|---|---|---|---|---|
+>| broker-kvm-02 | db | update | updating | password |
+>| broker-kvm-02 | wec | activate | activating |  |
+
 ### broker-appliance-initial-password-reset
 
 ***
@@ -606,7 +830,7 @@ Replaces the factory admin password of one or more brokers. Does not use the def
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | current_password | The factory admin password. | Required |
 | new_password | The new admin password. | Required |
 
@@ -621,7 +845,7 @@ There is no context output for this command.
 ### broker-appliance-token-create
 
 ***
-Gets a 10-minute access token from one or more brokers. The token is shown in the War Room.
+Gets a 10-minute access token from one or more brokers. The token is shown in the War Room. Other appliance commands sign in by themselves; use this command to check the admin password, or to get a token for manual API calls or for commands run with get_token=false.
 
 #### Base Command
 
@@ -631,7 +855,7 @@ Gets a 10-minute access token from one or more brokers. The token is shown in th
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
 | admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
 
 #### Context Output
@@ -658,8 +882,10 @@ Registers one or more brokers to a Cortex tenant.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 | registration_token | The registration token from broker-tenant-registration-token-create. | Required |
 | enforced | Whether to take over a broker registered to another tenant. This unregisters the broker and discards its cached logs unless keep_persistence is true. Possible values are: true, false. Default is false. | Optional |
 | keep_persistence | Whether to keep the broker's cached logs during an enforced takeover. Possible values are: true, false. Default is false. | Optional |
@@ -688,8 +914,10 @@ Downloads the local log bundle of one or more brokers to the War Room.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 
 #### Context Output
 
@@ -702,7 +930,7 @@ There is no context output for this command.
 ### broker-appliance-network-interface-update
 
 ***
-Configures or disables a network interface on one or more brokers.
+Configures or disables a network interface on one or more brokers, through the on-appliance API (the brokers themselves, not the Cortex tenant). WARNING: a wrong configuration can make a broker unreachable, and console recovery may be required.
 
 #### Base Command
 
@@ -712,8 +940,10 @@ Configures or disables a network interface on one or more brokers.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 | interface_name | The interface name (for example, eth1). | Required |
 | interface_type | The interface mode. Static mode requires address and netmask. Possible values are: dhcp, static, disabled. | Required |
 | address | The IPv4 address of the interface. | Optional |
@@ -743,8 +973,10 @@ Sets the internal subnet of one or more brokers. The broker is unavailable for 3
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 | docker_subnet | The parent address pool CIDR (for example, 172.20.0.0/18). | Required |
 
 #### Context Output
@@ -768,8 +1000,10 @@ Configures the outbound proxy of one or more brokers.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 | proxy_type | The proxy protocol. "none" disables the proxy. Possible values are: http, socks4, socks5, none. | Required |
 | proxy_host | The proxy host. Required when proxy_type is not none. | Optional |
 | proxy_port | The proxy port (1-65535). Required when proxy_type is not none. | Optional |
@@ -798,8 +1032,10 @@ Replaces the NTP servers of one or more brokers.
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 | ntp_servers | A comma-separated list of 1 to 10 NTP server hostnames or IP addresses. | Required |
 
 #### Context Output
@@ -823,8 +1059,10 @@ Installs a custom SSL serving certificate on one or more brokers. The certificat
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 | ssl_certificate | The PEM-encoded certificate chain text. | Optional |
 | ssl_certificate_entry_id | The War Room file entry ID of the PEM-encoded certificate chain. | Optional |
 | ssl_key | The PEM-encoded private key text. | Optional |
@@ -852,8 +1090,10 @@ Installs a custom trusted CA bundle on one or more brokers. The CA bundle is req
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| broker_addresses | A comma-separated list of broker hostnames or IP addresses. | Required |
-| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. | Optional |
+| broker_addresses | A comma-separated list of broker addresses with their port, for example `https://192.0.2.10:4443`. When an address has no scheme, `https://` is added. | Required |
+| admin_password | The broker admin password. Overrides the Default Broker Admin Password setting. Not used when get_token is false. | Optional |
+| get_token | Whether to sign in to each broker with the admin password before the action. When false, the command uses access_token instead. Possible values are: true, false. Default is true. | Optional |
+| access_token | A 10-minute access token from broker-appliance-token-create. Required when get_token is false. | Optional |
 | ca_bundle | The PEM-encoded CA bundle text. | Optional |
 | ca_bundle_entry_id | The War Room file entry ID of the PEM-encoded CA bundle. | Optional |
 
@@ -870,3 +1110,4 @@ There is no context output for this command.
 - The **Test** button checks the tenant connection only.
 - On each broker, the password reset and token endpoints allow 5 calls per minute per source IP, and the network configuration endpoints allow 1 call per second.
 - `broker-appliance-token-create` shows the access token in the War Room, where anyone who sees it can use it for up to 10 minutes.
+- A wrong configuration in `broker-appliance-network-interface-update` can make a broker unreachable, and console recovery may be required.
