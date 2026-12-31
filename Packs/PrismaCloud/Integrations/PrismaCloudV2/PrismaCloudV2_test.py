@@ -1999,7 +1999,9 @@ def test_filter_alerts(prisma_cloud_v2_client, limit, expected_incidents, expect
         input_data.truncated_alert7,
     ]
 
-    assert filter_alerts(prisma_cloud_v2_client, fetched_ids, response_items, limit) == expected_incidents
+    incidents, last_handled_alert_time = filter_alerts(prisma_cloud_v2_client, fetched_ids, response_items, limit)
+    assert incidents == expected_incidents
+    assert last_handled_alert_time == max(expected_updated_fetched_ids.values())
     assert fetched_ids == expected_updated_fetched_ids
 
 
@@ -2032,7 +2034,9 @@ def test_filter_alerts_with_updated_alert_time(prisma_cloud_v2_client, limit, ex
         input_data.truncated_alert7,
     ]
 
-    assert filter_alerts(prisma_cloud_v2_client, fetched_ids, response_items, limit) == expected_incidents
+    incidents, last_handled_alert_time = filter_alerts(prisma_cloud_v2_client, fetched_ids, response_items, limit)
+    assert incidents == expected_incidents
+    assert last_handled_alert_time == max(expected_updated_fetched_ids.values())
     assert fetched_ids == expected_updated_fetched_ids
 
 
@@ -2098,6 +2102,138 @@ def test_fetch_incidents(
         expected_fetched_ids,
         expected_updated_last_run_time,
     )
+
+
+class MockAlertsApi:
+    """Mocks the alert search API: returns the alerts of the time range in pages, sorted by their alert time."""
+
+    def __init__(self, alerts: list[dict]):
+        self.alerts = alerts
+        self.requested_limits: list[int] = []
+
+    def alert_search_request(self, time_range, filters, limit, detailed, sort_by, page_token=None):
+        self.requested_limits.append(limit)
+        start_time, end_time = time_range["value"]["startTime"], time_range["value"]["endTime"]
+        alerts_in_range = [alert for alert in self.alerts if start_time <= alert["alertTime"] <= end_time]
+        offset = int(page_token or 0)
+        items = [dict(alert) for alert in alerts_in_range[offset : offset + limit]]
+        return {"items": items, "nextPageToken": str(offset + len(items)) if items else None}
+
+
+@freeze_time("2023-02-10 11:00:00 UTC")
+def test_fetch_incidents_page_size_is_limited(mocker, prisma_cloud_v2_client):
+    """
+    Given:
+        - A burst of 3000 alerts with the same alert time, 2500 of them were already fetched.
+    When:
+        - Fetching incidents.
+    Then:
+        - No request asks for more than FETCH_PAGE_SIZE alerts, so the memory usage does not grow with the burst.
+        - The new alerts are found in the following pages, and only they are returned.
+    """
+    from PrismaCloudV2 import FETCH_PAGE_SIZE, fetch_incidents
+
+    alert_time = 1676026200000  # 2023-02-10 10:50:00 UTC
+    alerts = [{"id": f"P-{i}", "alertTime": alert_time, "policy": {"name": str(i)}} for i in range(3000)]
+    api = MockAlertsApi(alerts)
+    mocker.patch.object(prisma_cloud_v2_client, "alert_search_request", side_effect=api.alert_search_request)
+    last_run = {"time": alert_time, "fetched_ids": {alert["id"]: alert_time for alert in alerts[:2500]}}
+
+    incidents, fetched_ids, last_run_time = fetch_incidents(prisma_cloud_v2_client, last_run, {"max_fetch": "50"})
+
+    assert [incident["name"] for incident in incidents] == [f"{i} - P-{i}" for i in range(2500, 2550)]
+    assert api.requested_limits == [FETCH_PAGE_SIZE] * 3
+    assert len(fetched_ids) == 2550
+    assert last_run_time == alert_time
+
+
+@freeze_time("2023-02-10 11:00:00 UTC")
+def test_fetch_incidents_does_not_skip_unhandled_alerts(mocker, prisma_cloud_v2_client):
+    """
+    Given:
+        - A backlog of 200 alerts, one every 10 minutes, and a limit of 50 incidents per fetch.
+    When:
+        - Fetching incidents until there are no new alerts.
+    Then:
+        - All the alerts are fetched exactly once, including those that were returned after the limit was reached.
+    """
+    from PrismaCloudV2 import fetch_incidents
+
+    first_alert_time = 1675900800000  # 2023-02-09 00:00:00 UTC
+    alerts = [
+        {"id": f"P-{i}", "alertTime": first_alert_time + i * 10 * 60 * 1000, "policy": {"name": str(i)}} for i in range(200)
+    ]
+    api = MockAlertsApi(alerts)
+    mocker.patch.object(prisma_cloud_v2_client, "alert_search_request", side_effect=api.alert_search_request)
+
+    last_run: dict = {}
+    names = []
+    for _ in range(5):
+        incidents, fetched_ids, last_run_time = fetch_incidents(
+            prisma_cloud_v2_client, last_run, {"max_fetch": "50", "look_back": "60", "first_fetch": "3 days"}
+        )
+        last_run = {"fetched_ids": fetched_ids, "time": last_run_time}
+        names.extend(incident["name"] for incident in incidents)
+
+    assert names == [f"{i} - P-{i}" for i in range(200)]
+
+
+@freeze_time("2023-02-10 11:00:00 UTC")
+def test_fetch_incidents_last_run_time_does_not_go_back(mocker, prisma_cloud_v2_client):
+    """
+    Given:
+        - A last run time, and a new alert with an earlier alert time inside the look back.
+    When:
+        - Fetching incidents.
+    Then:
+        - The late alert is fetched, and the last run time does not move back.
+    """
+    from PrismaCloudV2 import fetch_incidents
+
+    last_run_time = 1676026200000  # 2023-02-10 10:50:00 UTC
+    late_alert = {"id": "P-1", "alertTime": last_run_time - 10 * 60 * 1000, "policy": {"name": "late"}}
+    api = MockAlertsApi([late_alert])
+    mocker.patch.object(prisma_cloud_v2_client, "alert_search_request", side_effect=api.alert_search_request)
+
+    incidents, _, updated_last_run_time = fetch_incidents(prisma_cloud_v2_client, {"time": last_run_time, "fetched_ids": {}}, {})
+
+    assert [incident["name"] for incident in incidents] == ["late - P-1"]
+    assert updated_last_run_time == last_run_time
+
+
+@freeze_time("2023-02-10 11:00:00 UTC")
+def test_fetch_incidents_number_of_pages_is_limited(mocker, prisma_cloud_v2_client):
+    """
+    Given:
+        - Already fetched alerts that span over more pages than FETCH_MAX_PAGES, followed by a new alert.
+    When:
+        - Fetching incidents twice.
+    Then:
+        - The first fetch stops after FETCH_MAX_PAGES pages, and moves the last run time to the last alert it handled.
+        - The second fetch continues from there and gets the new alert.
+    """
+    from PrismaCloudV2 import fetch_incidents
+
+    mocker.patch("PrismaCloudV2.FETCH_PAGE_SIZE", 10)
+    mocker.patch("PrismaCloudV2.FETCH_MAX_PAGES", 3)
+    first_alert_time = 1676016000000  # 2023-02-10 08:00:00 UTC
+    minute = 60 * 1000
+    alerts = [{"id": f"P-{i}", "alertTime": first_alert_time + i * minute, "policy": {"name": str(i)}} for i in range(41)]
+    api = MockAlertsApi(alerts)
+    mocker.patch.object(prisma_cloud_v2_client, "alert_search_request", side_effect=api.alert_search_request)
+    last_run = {"time": first_alert_time, "fetched_ids": {alert["id"]: alert["alertTime"] for alert in alerts[:40]}}
+
+    incidents, fetched_ids, last_run_time = fetch_incidents(prisma_cloud_v2_client, last_run, {"look_back": "5"})
+
+    assert incidents == []
+    assert len(api.requested_limits) == 3
+    assert last_run_time == alerts[29]["alertTime"]
+
+    last_run = {"time": last_run_time, "fetched_ids": fetched_ids}
+    incidents, _, last_run_time = fetch_incidents(prisma_cloud_v2_client, last_run, {"look_back": "5"})
+
+    assert [incident["name"] for incident in incidents] == ["40 - P-40"]
+    assert last_run_time == alerts[40]["alertTime"]
 
 
 """ MIRRORING FUNCTIONS TESTS """
