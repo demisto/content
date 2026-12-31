@@ -14,7 +14,7 @@ If you are upgrading from a previous version of this integration, see [Breaking 
 | Fetch incidents |  | False |
 | Incident type |  | False |
 | Fetch incidents from type |  | False |
-| Fetch incidents from UAM Alert type | The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. The fetch limit applies to each selected view type separately. Each selected view type keeps its own fetch position: deselecting a view type and selecting it again later resumes from where it left off, and any alerts created in between are fetched gradually, up to the fetch limit per cycle. When you switch between 'ALL' and specific view types, fetching continues from where it stopped. 'ALL' starts from the oldest saved position of the other view types, and switching from 'ALL' moves the saved positions of the other view types up to the 'ALL' position. Resetting the last run restarts every selected view type from the first fetch timestamp. | False |
+| Fetch incidents from UAM Alert type | The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. If you deselect a view type and select it again later, it continues from its saved position, and alerts created in between are fetched gradually, up to the fetch limit per cycle. A view type with no saved position of its own, such as one fetched only through 'ALL' and added after you already switched away from 'ALL', starts from the first fetch time, which can repeat or miss alerts. When you switch between 'ALL' and specific view types, fetching continues from where it stopped. 'ALL' starts from the oldest saved position of the other view types, and switching from 'ALL' moves the saved positions of the other view types up to the 'ALL' position. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. Resetting the last run restarts every selected view type from the first fetch time. | False |
 | UAM Alert Severity | The UAM alert severities to fetch. Supported values: Critical, High, Medium, Low, Info. Leave empty to fetch UAM alerts of all severities. | False |
 | First fetch timestamp (&lt;number&gt; &lt;time unit&gt;, e.g., 12 hours, 7 days, 3 months, 1 year) |  | False |
 | Minimum risk score for importing incidents (0-10), where 0 is low risk and 10 is high risk. Relevant for API version 2.0. |  | False |
@@ -1541,7 +1541,7 @@ Get the list of alerts that matches the filter provided. Relevant for API versio
 ### sentinelone-get-platform-rules
 
 ***
-Get the Detection Library platform rules that carry a given tag. "Emerging Threat" is a label on the rule and not on the alert, so alerts cannot be filtered by it directly. Use this command to list the Emerging Threats rules, then pass their names in the rule_name argument of the sentinelone-get-uam-alerts-by-rule-name command to retrieve the alerts they triggered. Relevant for API version 2.1.
+Gets the Detection Library platform rules that carry a given tag. "Emerging Threat" is a label on the rule and not on the alert, so alerts cannot be filtered by it directly. Use this command to list the Emerging Threats rules, then pass their names in the rule_name argument of the sentinelone-get-uam-alerts-by-rule-name command to retrieve the alerts they triggered. Relevant for API version 2.1.
 
 #### Base Command
 
@@ -1617,7 +1617,7 @@ Get the Detection Library platform rules that carry a given tag. "Emerging Threa
 ### sentinelone-get-uam-alerts-by-rule-name
 
 ***
-Get the UAM alerts triggered by the given rules, by rule name. Use it with the rule names returned by the sentinelone-get-platform-rules command to retrieve the alerts triggered by Emerging Threats rules. Relevant for API version 2.1.
+Gets the UAM alerts triggered by the given rules, by rule name. Use it with the rule names returned by the sentinelone-get-platform-rules command to retrieve the alerts triggered by Emerging Threats rules. Relevant for API version 2.1.
 
 #### Base Command
 
@@ -1628,8 +1628,8 @@ Get the UAM alerts triggered by the given rules, by rule name. Use it with the r
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
 | rule_name | A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2". | Required |
-| created_from | The start of the creation time range (greater than or equal to). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no start time. | Optional |
-| created_until | The end of the creation time range (less than). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no end time. | Optional |
+| created_from | The start of the creation date and time range (greater than or equal to). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no start time. | Optional |
+| created_until | The end of the creation date and time range (less than). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no end time. | Optional |
 | scope_level | The scope level to get the alerts from. With "global", the alerts are not limited to a scope. Possible values are: global, account, site, group. Default is global. | Optional |
 | scope_id | A comma-separated list of the account, site or group IDs matching the scope level. Required unless scope_level is "global", and must be omitted when it is "global". | Optional |
 | limit | The maximum number of alerts to return in total, newest first. Default is 50. | Optional |
@@ -1645,8 +1645,8 @@ Get the UAM alerts triggered by the given rules, by rule name. Use it with the r
 | SentinelOne.UAMAlert.Status | String | The UAM alert status. |
 | SentinelOne.UAMAlert.AnalystVerdict | String | The UAM alert analyst verdict. |
 | SentinelOne.UAMAlert.Classification | String | The UAM alert classification. |
-| SentinelOne.UAMAlert.CreatedAt | String | The time the UAM alert was created in ISO 8601 format (e.g., 2024-01-15T12:34:56Z). |
-| SentinelOne.UAMAlert.UpdatedAt | String | The time the UAM alert was last updated in ISO 8601 format (e.g., 2024-01-15T12:34:56Z). |
+| SentinelOne.UAMAlert.CreatedAt | String | The date and time the UAM alert was created in ISO 8601 format (for example, 2024-01-15T12:34:56Z). |
+| SentinelOne.UAMAlert.UpdatedAt | String | The date and time the UAM alert was last updated in ISO 8601 format (for example, 2024-01-15T12:34:56Z). |
 | SentinelOne.UAMAlert.DetectionProduct | String | The product that detected the UAM alert. |
 | SentinelOne.UAMAlert.AnalyticsUid | String | The ID of the detection analytic (rule) that triggered the UAM alert. |
 | SentinelOne.UAMAlert.AssetName | String | The name of the asset the UAM alert was triggered on. |
@@ -2247,7 +2247,7 @@ For UAM alerts, outgoing mirroring adds a note to the alert in SentinelOne after
 | --- | --- |
 | The alert status is changed (for example, to *In Progress*). | `XSOAR - Updated the UAM alert status to <status>` |
 | The analyst verdict is changed. | `XSOAR - Updated the UAM alert analyst verdict to <verdict>` |
-| The alert is marked as resolved (for example, when the incident is closed). | `XSOAR - Marked as resolved` followed by the closing notes of the incident. |
+| The *SentinelOne UAM Alert Status* field is changed to *Resolved*. Closing the incident without changing this field does not resolve the alert. | `XSOAR - Marked as resolved`, followed by the closing notes if they are part of the same update. |
 
 - Only these changes are written as notes. Entries added to the War Room are not mirrored, and notes added in SentinelOne are not mirrored into Cortex XSOAR.
 - If a note cannot be added, the status or verdict change is still applied, and the failure is written to the integration debug log.

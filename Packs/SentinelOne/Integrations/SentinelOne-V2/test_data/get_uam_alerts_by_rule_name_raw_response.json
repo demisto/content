@@ -48,7 +48,7 @@
               "id": "dummyassetid0000000000000001",
               "name": "DUMMY-HOST-01",
               "agentUuid": "00000000000000000000000000000001",
-              "agentVersion": "24.1.1.160",
+              "agentVersion": "25.4.1.24",
               "assetTypeClassifier": "Windows desktop",
               "category": "Workstation",
               "subcategory": "Desktop",
@@ -62,11 +62,11 @@
             },
             "detectionTime": {
               "asset": {
-                "agentVersion": "24.1.1.160",
+                "agentVersion": "25.4.1.24",
                 "consoleIpAddress": null,
                 "domain": "WORKGROUP",
-                "ipV4": "192.0.2.10",
-                "ipV6": "2001:db8::10",
+                "ipV4": "8.88.8.8",
+                "ipV6": "abc::123",
                 "lastLoggedInUser": "dummy.user",
                 "osName": "Windows 11 Pro",
                 "osRevision": "22598",

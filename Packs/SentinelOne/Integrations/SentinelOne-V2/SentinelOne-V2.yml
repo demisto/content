@@ -61,7 +61,7 @@ configuration:
   - STAR
   - THIRD_PARTY
   required: false
-  additionalinfo: The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. When you switch between 'ALL' and specific view types, fetching continues from where it stopped. 'ALL' starts from the oldest saved position of the other view types, and switching from 'ALL' moves the saved positions of the other view types up to the 'ALL' position. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched.
+  additionalinfo: The UAM alert view types to fetch. 'ALL' cannot be combined with other view types. Each selected view type keeps its own fetch position, and the fetch limit applies to each selected view type separately. If you deselect a view type and select it again later, it continues from its saved position, and alerts created in between are fetched gradually, up to the fetch limit per cycle. A view type with no saved position of its own, such as one fetched only through 'ALL' and added after you already switched away from 'ALL', starts from the first fetch time, which can repeat or miss alerts. When you switch between 'ALL' and specific view types, fetching continues from where it stopped. 'ALL' starts from the oldest saved position of the other view types, and switching from 'ALL' moves the saved positions of the other view types up to the 'ALL' position. If you upgraded from a version where this was a single selection, your previous value is still active but may appear empty here. Select it again before saving, otherwise UAM alerts are no longer fetched. Resetting the last run restarts every selected view type from the first fetch time.
 - name: fetch_uam_severity
   display: UAM Alert Severity
   type: 16
@@ -3139,7 +3139,7 @@ script:
       description: 'The cursor position returned by the last request. Should be used for iterating over more than the requested limit of items. Example: "YWdlbnRfaWQ6NTgwMjkzODE=".'
     name: sentinelone-get-platform-rules
     description: |-
-      Get the Detection Library platform rules that carry a given tag. "Emerging Threat" is a label on the rule and not on the alert, so alerts cannot be filtered by it directly. Use this command to list the Emerging Threats rules, then pass their names in the rule_name argument of the sentinelone-get-uam-alerts-by-rule-name command to retrieve the alerts they triggered. Relevant for API version 2.1.
+      Gets the Detection Library platform rules that carry a given tag. "Emerging Threat" is a label on the rule and not on the alert, so alerts cannot be filtered by it directly. Use this command to list the Emerging Threats rules, then pass their names in the rule_name argument of the sentinelone-get-uam-alerts-by-rule-name command to retrieve the alerts they triggered. Relevant for API version 2.1.
     outputs:
     - contextPath: SentinelOne.PlatformRule.ID
       description: The platform rule ID.
@@ -3174,9 +3174,9 @@ script:
       isArray: true
       description: 'A comma-separated list of rule names, for example the names returned by the sentinelone-get-platform-rules command. All the names are searched in a single request. Example: "rule1,rule2".'
     - name: created_from
-      description: 'The start of the creation time range (greater than or equal to). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no start time.'
+      description: 'The start of the creation date and time range (greater than or equal to). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no start time.'
     - name: created_until
-      description: 'The end of the creation time range (less than). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no end time.'
+      description: 'The end of the creation date and time range (less than). Example: "2018-02-27T04:49:26.257525Z", "10 days", "2 hours", "5 months". By default there is no end time.'
     - name: scope_level
       auto: PREDEFINED
       predefined:
@@ -3200,7 +3200,7 @@ script:
       - "false"
       - "true"
     name: sentinelone-get-uam-alerts-by-rule-name
-    description: Get the UAM alerts triggered by the given rules, by rule name. Use it with the rule names returned by the sentinelone-get-platform-rules command to retrieve the alerts triggered by Emerging Threats rules. Relevant for API version 2.1.
+    description: Gets the UAM alerts triggered by the given rules, by rule name. Use it with the rule names returned by the sentinelone-get-platform-rules command to retrieve the alerts triggered by Emerging Threats rules. Relevant for API version 2.1.
     outputs:
     - contextPath: SentinelOne.UAMAlert.ID
       description: The UAM alert ID.
@@ -3221,10 +3221,10 @@ script:
       description: The UAM alert classification.
       type: String
     - contextPath: SentinelOne.UAMAlert.CreatedAt
-      description: The time the UAM alert was created in ISO 8601 format (e.g., 2024-01-15T12:34:56Z).
+      description: The date and time the UAM alert was created in ISO 8601 format (for example, 2024-01-15T12:34:56Z).
       type: String
     - contextPath: SentinelOne.UAMAlert.UpdatedAt
-      description: The time the UAM alert was last updated in ISO 8601 format (e.g., 2024-01-15T12:34:56Z).
+      description: The date and time the UAM alert was last updated in ISO 8601 format (for example, 2024-01-15T12:34:56Z).
       type: String
     - contextPath: SentinelOne.UAMAlert.DetectionProduct
       description: The product that detected the UAM alert.
