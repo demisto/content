@@ -1022,10 +1022,12 @@ async def generate_login_url(
     authorization_endpoint: str = "",
     redirect_uri: str = "",
     troubleshooting_redirect: bool = False,
+    auth_code_param_display: str = "Redirect URL or Authorization Code",
 ) -> CommandResults:
     """
     Generates the login URL for the OAuth Authorization Code flow.
     This function handles both static and dynamic registration flows.
+    `auth_code_param_display` is the display name of the integration parameter the user pastes the redirect URL into.
     """
     if auth_type not in (AuthMethods.AUTHORIZATION_CODE, AuthMethods.DYNAMIC_CLIENT_REGISTRATION):
         raise ValueError(
@@ -1064,7 +1066,7 @@ async def generate_login_url(
         "  You will be automatically redirected to a link with the following structure:\n"
         f"  ```{redirect_structure}```\n"
         "2. Copy the **entire URL** from your browser's address bar and paste it "
-        "in the instance configuration under the **Redirect URL or Authorization Code** parameter.\n"
+        f"in the instance configuration under the **{auth_code_param_display}** parameter.\n"
         f"  Pasting the full URL lets Cortex verify the {verified_params}.\n"
         f"  Pasting only the `AUTH_CODE` still works, but {verification_noun} skipped, and "
         "support for it is deprecated and will be removed in a future version.\n"
