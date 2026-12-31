@@ -571,6 +571,7 @@ class Client(CoreClient):
         gte_creation_time_milliseconds=0,
         lte_creation_time_milliseconds=0,
         statuses=[],
+        alert_sources: Optional[List[str]] = None,
         starred=None,
         starred_incidents_fetch_window=None,
         page_number=0,
@@ -608,6 +609,8 @@ class Client(CoreClient):
             filters.append({"field": "incident_id_list", "operator": "in", "value": incident_id_list})
         if statuses:
             filters.append({"field": "status", "operator": "in", "value": statuses})
+        if alert_sources:
+            filters.append({"field": "alert_sources", "operator": "in", "value": alert_sources})
         if lte_creation_time_milliseconds:
             filters.append({"field": "creation_time", "operator": "lte", "value": lte_creation_time_milliseconds})
         demisto.debug(f"{excluded_alert_fields=}, {remove_nulls_from_alerts=}, {exclude_artifacts=}")
@@ -1639,6 +1642,7 @@ def fetch_incidents(
     starred_incidents_fetch_window: str = None,
     excluded_alert_fields: list = [],
     remove_nulls_from_alerts: bool = True,
+    alert_sources: Optional[List[str]] = None,
 ):
     global ALERTS_LIMIT_PER_INCIDENTS
     # Get the last fetch time, if exists
@@ -1669,6 +1673,7 @@ def fetch_incidents(
             # adding len of deduped events so that we don't loop on the same incidents infinitely.
             # There might be a case where deduped incident doesn't come back and we are returning more than the limit.
             statuses=statuses,
+            alert_sources=alert_sources,
             limit=max_fetch + len(dedup_incidents),
             starred=starred,
             starred_incidents_fetch_window=starred_incidents_fetch_window,
@@ -2946,6 +2951,7 @@ def case_list_command(client: Client, args: Dict[str, Any]) -> CommandResults:
     case_domains = argToList(args.get("case_domain"))
     severities = argToList(args.get("severity"))
     statuses = argToList(args.get("status"))
+    alert_sources = argToList(args.get("alert_sources"))
     created_before = arg_to_timestamp(args.get("created_before"), "created_before") if args.get("created_before") else None
     created_after = arg_to_timestamp(args.get("created_after"), "created_after") if args.get("created_after") else None
     sort_field = args.get("sort_field")
@@ -2970,6 +2976,7 @@ def case_list_command(client: Client, args: Dict[str, Any]) -> CommandResults:
             client=client,
             case_ids=case_ids,
             statuses=statuses,
+            alert_sources=alert_sources,
             created_after=created_after,
             created_before=created_before,
             sort_field=sort_field,
@@ -3036,6 +3043,7 @@ def case_list_with_extra_data(
     sort_order: Optional[str],
     search_from: int,
     search_to: int,
+    alert_sources: Optional[List[str]] = None,
 ) -> CommandResults:
     mapped_sort_field = {
         "case_id": "incident_id",
@@ -3046,6 +3054,7 @@ def case_list_with_extra_data(
         exclude_artifacts=False,
         incident_id_list=case_ids,
         statuses=statuses,
+        alert_sources=alert_sources or [],
         gte_creation_time_milliseconds=arg_to_number(created_after) or 0,
         lte_creation_time_milliseconds=arg_to_number(created_before) or 0,
         sort_field=mapped_sort_field,
@@ -3429,6 +3438,7 @@ def main():  # pragma: no cover
     proxy = params.get("proxy")
     verify_cert = not params.get("insecure", False)
     statuses = params.get("status")
+    alert_sources = argToList(params.get("alert_sources"))
     starred = True if params.get("starred") else None
     starred_incidents_fetch_window = params.get("starred_incidents_fetch_window", "3 days")
     exclude_artifacts = argToBoolean(params.get("exclude_fields", True))
@@ -3472,6 +3482,7 @@ def main():  # pragma: no cover
                 starred_incidents_fetch_window=starred_incidents_fetch_window,
                 excluded_alert_fields=excluded_alert_fields,
                 remove_nulls_from_alerts=remove_nulls_from_alerts,
+                alert_sources=alert_sources,
             )
             demisto.debug(f"Finished a fetch incidents cycle, {next_run=}.Fetched {len(incidents)} incidents.")
             # demisto.debug(f"{incidents=}") # uncomment to debug, otherwise spams the log
