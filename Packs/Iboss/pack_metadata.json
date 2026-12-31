@@ -2,7 +2,7 @@
     "name": "iboss",
     "description": "Manage block lists, manage allow lists, and perform domain, IP, and/or URL reputation and categorization lookups.",
     "support": "partner",
-    "currentVersion": "1.0.12",
+    "currentVersion": "2.0.0",
     "author": "iboss",
     "url": "https://www.iboss.com/support/",
     "email": "support@iboss.com",
@@ -21,9 +21,11 @@
         "platform"
     ],
     "devEmail": [
-        "michael.forgione@iboss.com"
+        "johnathon.hein@iboss.com"
     ],
-    "githubUser": [],
+    "githubUser": [
+        "johnathonhein"
+    ],
     "supportedModules": [
         "agentix",
         "xsiam"
