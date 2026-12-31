@@ -50,7 +50,7 @@ def test_test_module_when_valid_response_is_returned(requests_mock):
 
 
 @pytest.mark.parametrize("status_code, error_msg", input_data.exception_handler_params)
-def test_exception_handler(status_code, error_msg, requests_mock):
+def test_exception_handler(status_code, error_msg, requests_mock, mocker):
     """
     To test exception handler in various http error code.
     Given
@@ -60,6 +60,7 @@ def test_exception_handler(status_code, error_msg, requests_mock):
     Then
         - raise DemistoException
     """
+    mocker.patch.object(demisto, "error")  # 401/403 responses are logged, which prints to stdout in tests
     requests_mock.get(BASE_URL, status_code=status_code)
 
     with pytest.raises(DemistoException) as ve:
@@ -1348,6 +1349,39 @@ class TestOAuthFunctions:
         assert "Authorization Instructions" in result.readable_output
         assert "https://auth.atlassian.com/authorize" in result.readable_output
 
+    @pytest.mark.parametrize(
+        "args, expected_scope, unexpected_scope",
+        [
+            ({}, "read:confluence-content.all", "read:page:confluence"),
+            ({"extended_scopes": "false"}, "read:confluence-content.all", "read:page:confluence"),
+            ({"extended_scopes": "true"}, "read:page:confluence", "read:confluence-content.all"),
+        ],
+    )
+    @patch("AtlassianApiModule.get_integration_context", return_value={})
+    @patch("AtlassianApiModule.set_integration_context")
+    def test_oauth_start_command_extended_scopes(self, mock_set_ctx, mock_get_ctx, args, expected_scope, unexpected_scope):
+        """
+        Given: A Confluence Cloud OAuth client and the extended_scopes argument missing, false, or true.
+        When: Running confluence-cloud-oauth-start.
+        Then: Legacy classic scopes are requested by default, and the granular v2 scopes only when extended_scopes is true.
+        """
+        from urllib.parse import parse_qs, urlparse
+
+        from AtlassianApiModule import ConfluenceCloudOAuthClient
+
+        oauth_client = ConfluenceCloudOAuthClient(
+            client_id="test-id",
+            client_secret="test-secret",
+            callback_url="https://localhost/callback",
+            cloud_id="test-cloud-id",
+        )
+        result = oauth_start_command(oauth_client, args)
+
+        url = result.readable_output.split("\n")[2]
+        requested_scopes = parse_qs(urlparse(url).query)["scope"][0].split(" ")
+        assert expected_scope in requested_scopes
+        assert unexpected_scope not in requested_scopes
+
     @patch("AtlassianApiModule.get_integration_context", return_value={})
     @patch("AtlassianApiModule.set_integration_context")
     @patch("requests.post")
@@ -2018,3 +2052,247 @@ def test_generic_file_get_command_missing_url():
 
     with pytest.raises(ValueError, match="'url' argument is required"):
         confluence_cloud_generic_file_get_command(client, {})
+
+
+class TestV2CommandScopeHandling:
+    """Tests for OAuth scope mismatch handling in the REST API v2 commands."""
+
+    SCOPE_MISMATCH_BODY = {"code": 401, "message": "Unauthorized; scope does not match"}
+
+    @pytest.fixture(autouse=True)
+    def mock_error_log(self, mocker):
+        """Mock demisto.error, which prints to stdout and fails the test run."""
+        return mocker.patch.object(demisto, "error")
+
+    @pytest.mark.parametrize("status_code", [401, 403])
+    def test_exception_handler_raises_scope_mismatch_error(self, requests_mock, status_code):
+        """
+        Given: Atlassian responds with a "scope does not match" error.
+        When: Making a request through the client.
+        Then: A ScopeMismatchError is raised instead of the generic credentials error.
+        """
+        from AtlassianConfluenceCloud import ScopeMismatchError
+
+        requests_mock.get(BASE_URL, json=self.SCOPE_MISMATCH_BODY, status_code=status_code)
+
+        with pytest.raises(ScopeMismatchError) as e:
+            Client.http_request(client, method="GET")
+
+        assert "missing a required OAuth scope" in str(e.value)
+        assert "scope does not match" in str(e.value)
+
+    def test_exception_handler_401_without_scope_message_unchanged(self, requests_mock):
+        """
+        Given: Atlassian responds with a 401 that is not a scope mismatch.
+        When: Making a request through the client.
+        Then: The existing credentials error is raised, not a ScopeMismatchError.
+        """
+        from AtlassianConfluenceCloud import HTTP_ERROR, ScopeMismatchError
+
+        requests_mock.get(BASE_URL, json={"code": 401, "message": "Unauthorized"}, status_code=401)
+
+        with pytest.raises(DemistoException) as e:
+            Client.http_request(client, method="GET")
+
+        assert not isinstance(e.value, ScopeMismatchError)
+        assert str(e.value) == HTTP_ERROR[401]
+
+    @pytest.mark.parametrize(
+        "integration_context, expected",
+        [
+            ({}, False),
+            ({"scopes": ""}, False),
+            ({"scopes": "read:audit-log:confluence read:confluence-content.all offline_access"}, False),
+            ({"scopes": "read:audit-log:confluence read:page:confluence offline_access"}, True),
+        ],
+    )
+    def test_is_token_authorized_with_extended_scopes(self, mocker, integration_context, expected):
+        """
+        Given: The scopes stored in the integration context for the current token.
+        When: Checking whether the token was authorized with the extended scopes.
+        Then: True only when the token has a scope that exists only in the extended set.
+        """
+        import AtlassianConfluenceCloud
+
+        mocker.patch.object(AtlassianConfluenceCloud, "get_integration_context", return_value=integration_context)
+
+        assert AtlassianConfluenceCloud.is_token_authorized_with_extended_scopes() is expected
+
+    @pytest.mark.parametrize(
+        "granted_scopes, expected_message_key",
+        [
+            ("read:audit-log:confluence read:confluence-content.all offline_access", "V2_COMMAND_MISSING_EXTENDED_SCOPES"),
+            ("read:audit-log:confluence read:page:confluence offline_access", "V2_COMMAND_EXTENDED_SCOPES_NOT_CONFIGURED"),
+        ],
+    )
+    def test_run_v2_command_scope_mismatch(self, mocker, granted_scopes, expected_message_key):
+        """
+        Given: A v2 command that fails with an OAuth scope mismatch, and a token with legacy or extended scopes.
+        When: Running the command through run_v2_command.
+        Then: The error tells the user to re-authorize with extended_scopes=true, or to configure the
+            missing scopes when the token already has the extended scopes.
+        """
+        import AtlassianConfluenceCloud
+        from AtlassianConfluenceCloud import ScopeMismatchError, run_v2_command
+
+        mocker.patch.object(AtlassianConfluenceCloud, "get_integration_context", return_value={"scopes": granted_scopes})
+        command_func = MagicMock(side_effect=ScopeMismatchError("scope does not match"))
+
+        with pytest.raises(DemistoException) as e:
+            run_v2_command(command_func, client, {})
+
+        assert str(e.value).startswith(MESSAGES[expected_message_key])
+        assert "Details: scope does not match" in str(e.value)
+        assert "extended_scopes=true" in str(e.value)
+        assert "confluence-cloud-oauth-complete" in str(e.value)
+
+    def test_run_v2_command_success_and_other_errors_pass_through(self):
+        """
+        Given: A v2 command that succeeds, and one that fails with an unrelated error.
+        When: Running them through run_v2_command.
+        Then: The result is returned unchanged, and the unrelated error is not replaced.
+        """
+        from AtlassianConfluenceCloud import run_v2_command
+
+        expected_result = CommandResults(readable_output="ok")
+        assert run_v2_command(MagicMock(return_value=expected_result), client, {}) is expected_result
+
+        with pytest.raises(DemistoException, match="The resource cannot be found."):
+            run_v2_command(MagicMock(side_effect=DemistoException("The resource cannot be found.")), client, {})
+
+    def test_v2_commands_exist_in_yml(self):
+        """
+        Given: The set of REST API v2 command names.
+        When: Comparing it to the integration YAML.
+        Then: Every v2 command name is a real command, so the scope handling is never silently skipped.
+        """
+        import yaml
+        from AtlassianConfluenceCloud import V2_COMMANDS
+
+        with open("AtlassianConfluenceCloud.yml", encoding="utf-8") as f:
+            yml_commands = {command["name"] for command in yaml.safe_load(f)["script"]["commands"]}
+
+        assert yml_commands >= V2_COMMANDS
+
+    @pytest.mark.parametrize("command", ["confluence-cloud-page-list", "confluence-cloud-space-listv2"])
+    def test_main_v2_command_scope_mismatch_with_oauth(self, mocker, command):
+        """
+        Given: An OAuth 2.0 instance whose token lacks the extended scopes.
+        When: Running a v2 command that Atlassian rejects with a scope mismatch.
+        Then: The War Room error tells the user to configure the scopes and run oauth-start with extended_scopes=true.
+        """
+        import AtlassianConfluenceCloud
+
+        mocker.patch.object(demisto, "command", return_value=command)
+        mocker.patch.object(
+            demisto,
+            "params",
+            return_value={
+                "auth_method": "OAuth 2.0",
+                "client_credentials": {"identifier": "id", "password": "secret"},
+                "cloud_id": "cloud-id",
+                "callback_url": "https://localhost/callback",
+                "url": BASE_URL,
+            },
+        )
+        mocker.patch.object(demisto, "args", return_value={})
+        mocker.patch.object(AtlassianConfluenceCloud, "create_client", return_value=client)
+        mocker.patch.object(AtlassianConfluenceCloud, "get_integration_context", return_value={"scopes": "offline_access"})
+        mocker.patch.object(
+            AtlassianConfluenceCloud,
+            "paginate_v2_results",
+            side_effect=AtlassianConfluenceCloud.ScopeMismatchError("scope does not match"),
+        )
+        return_error_mock = mocker.patch.object(AtlassianConfluenceCloud, "return_error")
+
+        AtlassianConfluenceCloud.main()
+
+        error_message = return_error_mock.call_args[0][0]
+        assert MESSAGES["V2_COMMAND_MISSING_EXTENDED_SCOPES"] in error_message
+
+    def test_oauth_start_command_extended_scopes_hint(self, mocker):
+        """
+        Given: A Confluence Cloud OAuth client.
+        When: Running confluence-cloud-oauth-start with and without extended_scopes.
+        Then: The scope configuration hint is shown only when extended_scopes is true.
+        """
+        import AtlassianApiModule
+        from AtlassianApiModule import ConfluenceCloudOAuthClient
+
+        mocker.patch.object(AtlassianApiModule, "get_integration_context", return_value={})
+        mocker.patch.object(AtlassianApiModule, "set_integration_context")
+        oauth_client = ConfluenceCloudOAuthClient(
+            client_id="test-id",
+            client_secret="test-secret",
+            callback_url="https://localhost/callback",
+            cloud_id="test-cloud-id",
+        )
+
+        extended_output = oauth_start_command(oauth_client, {"extended_scopes": "true"}).readable_output
+        default_output = oauth_start_command(oauth_client, {}).readable_output
+
+        assert MESSAGES["HR_EXTENDED_SCOPES_HINT"] in extended_output
+        assert MESSAGES["HR_EXTENDED_SCOPES_HINT"] not in default_output
+
+    def test_scope_mismatch_detected_by_failure_category_header(self, requests_mock):
+        """
+        Given: A 401 whose body has no scope message, but whose x-failure-category header reports a scope check failure.
+        When: Making a request through the client.
+        Then: A ScopeMismatchError is raised.
+        """
+        from AtlassianConfluenceCloud import ScopeMismatchError
+
+        requests_mock.get(
+            BASE_URL,
+            json={"code": 401, "message": "Unauthorized"},
+            status_code=401,
+            headers={"x-failure-category": "FAILURE_CLIENT_SCOPE_CHECK"},
+        )
+
+        with pytest.raises(ScopeMismatchError):
+            Client.http_request(client, method="GET")
+
+    @pytest.mark.parametrize(
+        "body, expected_classification",
+        [
+            ({"code": 401, "message": "Unauthorized; scope does not match"}, True),
+            ({"code": 401, "message": "Unauthorized"}, False),
+        ],
+    )
+    def test_authorization_error_response_is_logged(self, mock_error_log, requests_mock, body, expected_classification):
+        """
+        Given: Atlassian responds with a 401, with or without a scope mismatch.
+        When: Making a request through the client.
+        Then: The full response is logged with demisto.error, including status, URL, headers and body,
+            whether or not it was classified as a scope mismatch, and cookies are not logged.
+        """
+        error_log = mock_error_log
+        requests_mock.get(
+            BASE_URL, json=body, status_code=401, headers={"x-request-id": "req-123", "Set-Cookie": "session=secret"}
+        )
+
+        with pytest.raises(DemistoException):
+            Client.http_request(client, method="GET")
+
+        logged = " ".join(str(call.args[0]) for call in error_log.call_args_list)
+        assert "status=401" in logged
+        assert "method=GET" in logged
+        assert BASE_URL in logged
+        assert "req-123" in logged
+        assert body["message"] in logged
+        assert f"classified_as_scope_mismatch={expected_classification}" in logged
+        assert "session=secret" not in logged
+
+    def test_non_authorization_error_is_not_logged_as_authorization_error(self, mock_error_log, requests_mock):
+        """
+        Given: Atlassian responds with a 404.
+        When: Making a request through the client.
+        Then: No authorization error log entry is written.
+        """
+        error_log = mock_error_log
+        requests_mock.get(BASE_URL, status_code=404)
+
+        with pytest.raises(DemistoException):
+            Client.http_request(client, method="GET")
+
+        assert not any("Authorization error response" in str(call.args[0]) for call in error_log.call_args_list)

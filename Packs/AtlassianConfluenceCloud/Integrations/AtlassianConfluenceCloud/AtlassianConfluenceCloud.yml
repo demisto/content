@@ -2684,7 +2684,14 @@ script:
     - contextPath: FileContent.Url
       description: The original URL used to retrieve the content.
       type: String
-  - arguments: []
+  - arguments:
+    - auto: PREDEFINED
+      defaultValue: "false"
+      description: Whether to request the extended granular OAuth scopes required by the REST API v2 commands (pages, blog posts, footer comments, and spaces). Set to true only if your OAuth 2.0 app is configured with the granular scopes. When false, only the classic scopes required by the legacy commands and event fetching are requested.
+      name: extended_scopes
+      predefined:
+      - "true"
+      - "false"
     name: confluence-cloud-oauth-start
     description: Starts the OAuth 2.0 authentication flow. Returns an authorization URL that the user must visit to authorize the integration.
   - arguments:

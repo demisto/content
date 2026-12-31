@@ -115,6 +115,22 @@ MESSAGES = {
     "HR_BLOGPOST_DELETE": "Blog post with ID {} was deleted successfully.",
     "HR_FOOTER_COMMENT_CREATE": "Footer comment with ID {} was created successfully.",
     "HR_SPACE_CREATE_V2": "Space with ID {} was created successfully.",
+    "OAUTH_SCOPE_MISMATCH": "Atlassian rejected the request because the access token is missing a required OAuth scope. "
+    "Response: {}",
+    "V2_COMMAND_MISSING_EXTENDED_SCOPES": "This command uses the Confluence REST API v2, which requires the extended "
+    "OAuth 2.0 scopes, but the current access token was authorized without them. To use this command:\n"
+    "1. Make sure the extended granular scopes listed in the integration's setup instructions are configured for your "
+    "OAuth 2.0 app in the Atlassian Developer Console.\n"
+    "2. Run !confluence-cloud-oauth-start extended_scopes=true and authorize the app.\n"
+    "3. Run !confluence-cloud-oauth-complete code=<your_code>.",
+    "V2_COMMAND_EXTENDED_SCOPES_NOT_CONFIGURED": "The current access token was authorized with the extended OAuth 2.0 "
+    "scopes, but Atlassian rejected the request because a required scope is missing. Make sure all the extended "
+    "granular scopes listed in the integration's setup instructions are configured for your OAuth 2.0 app in the "
+    "Atlassian Developer Console, then try again by running !confluence-cloud-oauth-start extended_scopes=true and "
+    "!confluence-cloud-oauth-complete code=<your_code>.",
+    "HR_EXTENDED_SCOPES_HINT": "**Note:** You requested the extended OAuth 2.0 scopes. If the authorization page shows a "
+    "scope error, configure all the extended granular scopes listed in the integration's setup instructions for your "
+    "OAuth 2.0 app in the Atlassian Developer Console, and then run this command again.",
 }
 OUTPUT_PREFIX = {
     "GROUP": "ConfluenceCloud.Group",
@@ -158,6 +174,29 @@ ONE_WEEK_IN_MILL_SECONDS = 604800000
 _last_run_cache = None
 
 # --- Confluence Cloud REST API v2 constants ---
+# Commands that call the REST API v2 and therefore need the extended (granular) OAuth 2.0 scopes.
+V2_COMMANDS: Final[frozenset[str]] = frozenset(
+    {
+        "confluence-cloud-page-create",
+        "confluence-cloud-page-list",
+        "confluence-cloud-page-update",
+        "confluence-cloud-page-delete",
+        "confluence-cloud-blogpost-create",
+        "confluence-cloud-blogpost-list",
+        "confluence-cloud-blogpost-update",
+        "confluence-cloud-blogpost-delete",
+        "confluence-cloud-footer-comment-create",
+        "confluence-cloud-space-listv2",
+        "confluence-cloud-space-createv2",
+    }
+)
+# Atlassian returns HTTP 401 {"code": 401, "message": "Unauthorized; scope does not match"} when the
+# access token lacks a scope required by the endpoint.
+OAUTH_SCOPE_MISMATCH_MARKER: Final[str] = "scope does not match"
+# The Atlassian API gateway may also report the failure reason in this response header.
+FAILURE_CATEGORY_HEADER: Final[str] = "x-failure-category"
+# Response headers that are never written to the logs.
+SENSITIVE_RESPONSE_HEADERS: Final[frozenset[str]] = frozenset({"set-cookie"})
 LEGAL_BODY_REPRESENTATION_V2 = ["storage", "atlas_doc_format", "wiki"]
 LEGAL_COMMENT_BODY_REPRESENTATION_V2 = ["storage", "atlas_doc_format"]
 LEGAL_BODY_FORMAT_V2 = ["storage", "atlas_doc_format", "view"]
@@ -206,6 +245,42 @@ CONTENT_V2_CONFIG: dict[str, dict[str, Any]] = {
 """ CLIENT CLASS """
 
 
+def is_scope_mismatch_response(response: requests.Response) -> bool:
+    """
+    Check whether an error response means the access token is missing a required scope.
+
+    :type response: ``requests.Response``
+    :param response: The error response returned by Atlassian.
+
+    :return: True if the body contains the scope mismatch message or the failure category header mentions a scope.
+    """
+    failure_category = response.headers.get(FAILURE_CATEGORY_HEADER, "")
+    return OAUTH_SCOPE_MISMATCH_MARKER in response.text.lower() or "scope" in failure_category.lower()
+
+
+def log_authorization_error_response(response: requests.Response, is_scope_mismatch: bool) -> None:
+    """
+    Log the full details of a 401/403 response so the exact error returned by Atlassian can be investigated.
+
+    :type response: ``requests.Response``
+    :param response: The error response returned by Atlassian.
+
+    :type is_scope_mismatch: ``bool``
+    :param is_scope_mismatch: Whether the response was classified as an OAuth scope mismatch.
+    """
+    headers = {name: value for name, value in response.headers.items() if name.lower() not in SENSITIVE_RESPONSE_HEADERS}
+    method = response.request.method if response.request else ""
+    demisto.error(
+        f"{LOGGING_INTEGRATION_NAME} Authorization error response: status={response.status_code}, "
+        f"method={method}, url={response.url}, classified_as_scope_mismatch={is_scope_mismatch}, "
+        f"headers={headers}, body={response.text}"
+    )
+
+
+class ScopeMismatchError(DemistoException):
+    """Raised when Atlassian rejects a request because the access token is missing a required scope."""
+
+
 class Client(BaseClient):
     """Client class to interact with the service API
 
@@ -236,6 +311,12 @@ class Client(BaseClient):
 
         :raises: raise DemistoException based on status code of response.
         """
+        if response.status_code in (401, 403):
+            is_scope_mismatch = is_scope_mismatch_response(response)
+            log_authorization_error_response(response, is_scope_mismatch)
+            if is_scope_mismatch:
+                raise ScopeMismatchError(MESSAGES["OAUTH_SCOPE_MISMATCH"].format(f"HTTP {response.status_code} {response.text}"))
+
         err_msg = ""
         if response.status_code in HTTP_ERROR:
             err_msg = HTTP_ERROR[response.status_code]
@@ -2414,18 +2495,74 @@ def confluence_cloud_generic_file_get_command(client: Client, args: dict[str, st
     )
 
 
-def oauth_start_command(oauth_client) -> CommandResults:
-    """Start OAuth authentication flow."""
-    url = oauth_client.oauth_start()
-    return CommandResults(
-        readable_output=(
-            f"### Authorization Instructions\n"
-            f"1. Click on the following link to authorize:\n{url}\n\n"
-            f"2. After authorizing, you will be redirected to the callback URL\n"
-            f"3. Copy the authorization code from the 'code' parameter in the URL\n"
-            f"4. Run the command: `!confluence-cloud-oauth-complete code=<your_code>`"
-        )
+def is_token_authorized_with_extended_scopes() -> bool:
+    """
+    Check whether the stored OAuth access token was issued with the extended (granular) scopes.
+
+    The granted scopes are saved in the integration context by the OAuth client when the token is issued.
+
+    :return: True if the token includes at least one scope that only exists in the extended scope set.
+    """
+    granted_scopes = set(str(get_integration_context().get("scopes", "")).split())
+    extended_only_scopes = set(ConfluenceCloudOAuthClient.EXTENDED_OAUTH_SCOPES) - set(
+        ConfluenceCloudOAuthClient.LEGACY_OAUTH_SCOPES
     )
+    return bool(granted_scopes & extended_only_scopes)
+
+
+def run_v2_command(command_func: Callable, client: Client, args: dict[str, str]) -> CommandResults:
+    """
+    Run a REST API v2 command and replace an OAuth scope mismatch error with re-authorization instructions.
+
+    :type command_func: ``Callable``
+    :param command_func: The v2 command function to run.
+
+    :type client: ``Client``
+    :param client: Client object to use.
+
+    :type args: ``Dict[str, str]``
+    :param args: The command arguments.
+
+    :return: The CommandResults returned by the command.
+    :raises DemistoException: With instructions that depend on whether the token has the extended scopes.
+    """
+    try:
+        return command_func(client, args)
+    except ScopeMismatchError as e:
+        message_key = (
+            "V2_COMMAND_EXTENDED_SCOPES_NOT_CONFIGURED"
+            if is_token_authorized_with_extended_scopes()
+            else "V2_COMMAND_MISSING_EXTENDED_SCOPES"
+        )
+        raise DemistoException(f"{MESSAGES[message_key]}\n\nDetails: {e}") from e
+
+
+def oauth_start_command(oauth_client, args: dict | None = None) -> CommandResults:
+    """
+    Start OAuth authentication flow.
+
+    :type oauth_client: ``AtlassianOAuthClient``
+    :param oauth_client: The OAuth client instance.
+
+    :type args: ``dict``
+    :param args: The command arguments. When 'extended_scopes' is true, the granular scopes required
+        by the v2 commands are requested instead of the legacy classic scopes.
+
+    :return: CommandResults with the authorization instructions.
+    """
+    extended_scopes = argToBoolean((args or {}).get("extended_scopes", False))
+    demisto.debug(f"{LOGGING_INTEGRATION_NAME} Starting OAuth flow with extended_scopes={extended_scopes}")
+    url = oauth_client.oauth_start(scopes=oauth_client.get_oauth_scopes(extended_scopes=extended_scopes))
+    readable_output = (
+        f"### Authorization Instructions\n"
+        f"1. Click on the following link to authorize:\n{url}\n\n"
+        f"2. After authorizing, you will be redirected to the callback URL\n"
+        f"3. Copy the authorization code from the 'code' parameter in the URL\n"
+        f"4. Run the command: `!confluence-cloud-oauth-complete code=<your_code>`"
+    )
+    if extended_scopes:
+        readable_output += f"\n\n{MESSAGES['HR_EXTENDED_SCOPES_HINT']}"
+    return CommandResults(readable_output=readable_output)
 
 
 def oauth_complete_command(oauth_client, code: str) -> CommandResults:
@@ -2652,7 +2789,7 @@ def main() -> None:  # pragma: no cover
         if command == "confluence-cloud-oauth-start":
             if not oauth_client:
                 raise DemistoException("OAuth commands are only available when using OAuth 2.0 authentication")
-            return_results(oauth_start_command(oauth_client))
+            return_results(oauth_start_command(oauth_client, args))
 
         elif command == "confluence-cloud-oauth-complete":
             if not oauth_client:
@@ -2679,7 +2816,10 @@ def main() -> None:  # pragma: no cover
 
         elif command in commands:
             client = create_client(params, oauth_client)
-            return_results(commands[command](client, args))
+            if is_oauth and command in V2_COMMANDS:
+                return_results(run_v2_command(commands[command], client, args))
+            else:
+                return_results(commands[command](client, args))
 
         elif command == "fetch-events":
             client = create_client(params, oauth_client)

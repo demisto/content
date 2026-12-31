@@ -265,9 +265,41 @@ class TestConfluenceCloudOAuthClient:
             proxy=False,
         )
 
-    def test_get_oauth_scopes(self, oauth_client):
-        """Test that correct Confluence OAuth scopes are returned."""
+    def test_get_oauth_scopes_default_is_legacy(self, oauth_client):
+        """
+        Given: A Confluence Cloud OAuth client.
+        When: Calling get_oauth_scopes without extended_scopes.
+        Then: Only the classic scopes used before the v2 commands are returned, with no granular scopes mixed in.
+        """
         scopes = oauth_client.get_oauth_scopes()
+        assert set(scopes) == {
+            "read:audit-log:confluence",
+            "read:confluence-content.all",
+            "read:confluence-space.summary",
+            "read:confluence-user",
+            "read:confluence-groups",
+            "write:confluence-content",
+            "write:confluence-space",
+            "offline_access",
+        }
+        assert scopes == oauth_client.get_oauth_scopes(extended_scopes=False)
+        assert "read:page:confluence" not in scopes
+
+    def test_get_oauth_scopes_returns_copy(self, oauth_client):
+        """
+        Given: A Confluence Cloud OAuth client.
+        When: Mutating the list returned by get_oauth_scopes.
+        Then: The class-level scope constants are not affected.
+        """
+        oauth_client.get_oauth_scopes().append("injected")
+        oauth_client.get_oauth_scopes(extended_scopes=True).append("injected")
+        assert "injected" not in oauth_client.get_oauth_scopes()
+        assert "injected" not in oauth_client.get_oauth_scopes(extended_scopes=True)
+
+    def test_get_oauth_scopes_extended(self, oauth_client):
+        """Test that the granular Confluence OAuth scopes are returned when extended_scopes is True."""
+        scopes = oauth_client.get_oauth_scopes(extended_scopes=True)
+        assert "read:confluence-content.all" not in scopes
         assert "read:content:confluence" in scopes
         assert "write:content:confluence" in scopes
         assert "read:content-details:confluence" in scopes
@@ -389,6 +421,22 @@ class TestConfluenceCloudOAuthClient:
         assert "client_id=test-client-id" in url
         assert "response_type=code" in url
         assert_scopes_are_percent20_separated(url, oauth_client.get_oauth_scopes())
+
+    @patch("AtlassianApiModule.set_integration_context")
+    @patch("AtlassianApiModule.get_integration_context")
+    def test_oauth_start_with_scopes_override(self, mock_get_context, mock_set_context, oauth_client):
+        """
+        Given: A Confluence Cloud OAuth client.
+        When: Calling oauth_start with the extended scope set.
+        Then: The authorization URL requests exactly the extended scopes instead of the default legacy ones.
+        """
+        mock_get_context.return_value = {}
+        extended_scopes = oauth_client.get_oauth_scopes(extended_scopes=True)
+
+        url = oauth_client.oauth_start(scopes=extended_scopes)
+
+        assert_scopes_are_percent20_separated(url, extended_scopes)
+        assert "read%3Aconfluence-content.all" not in url
 
     def test_oauth2_retrieve_access_token_both_params(self, oauth_client):
         """Test error when both code and refresh_token are provided for Confluence."""
