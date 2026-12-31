@@ -1,3 +1,5 @@
+sectionorder:
+- Connect
 commonfields:
   id: CiscoWebexTeamsV2
   version: -1
@@ -9,15 +11,18 @@ description: Send messages, manage rooms, memberships, teams, and webhooks via t
 configuration:
 - display: Server URL
   name: server
+  section: Connect
   defaultvalue: https://webexapis.com
   type: 0
   required: true
 - display: Trust any certificate (not secure)
   name: insecure
+  section: Connect
   type: 8
   required: false
 - display: Use system proxy settings
   name: proxy
+  section: Connect
   type: 8
   required: false
 script:
