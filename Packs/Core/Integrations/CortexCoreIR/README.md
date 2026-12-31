@@ -14,72 +14,72 @@ The [Command mapping](#command-mapping) section below provides the command-by-co
 
 The following table maps each command in this integration to its Cortex built-in command. Argument names and output paths can differ between a command and its built-in replacement, so review the built-in command's arguments before migrating. See the [Cortex Built-In Commands Guide](https://cortex-docs.paloaltonetworks.com/cortex-commands-guide) for details.
 
-| Deprecated command | Built-in command | Category |
-|---|---|---|
-| `core-isolate-endpoint` | `isolateEndpoint` | endpoints |
-| `core-unisolate-endpoint` | `unisolateEndpoint` | endpoints |
-| `core-get-endpoints` | `getEndpoints` | endpoints |
-| `core-endpoint-alias-change` | `setEndpointAlias` | endpoints |
-| `core-get-distribution-versions` | `getDistributionVersions` | distributions |
-| `core-create-distribution` | `createDistribution` | distributions |
-| `core-get-distribution-url` | `getDistributionURL` | distributions |
-| `core-get-create-distribution-status` | `getDistributionStatus` | distributions |
-| `core-get-audit-management-logs` | `getAuditManagementLogs` | audit |
-| `core-get-audit-agent-reports` | `getAuditAgentReports` | audit |
-| `core-blocklist-files` | `addFileToBlocklist` | hash_exceptions |
-| `core-allowlist-files` | `addFileToAllowlist` | hash_exceptions |
-| `core-quarantine-files` | `quarantineFile` | files |
-| `core-get-quarantine-status` | `getFileQuarantineStatus` | files |
-| `core-restore-file` | `restoreFile` | files |
-| `core-endpoint-scan` | `endpointScan` | endpoints |
-| `core-endpoint-scan-abort` | `abortEndpointScan` | endpoints |
-| `core-get-policy` | `getEndpointPolicy` | endpoints |
-| `core-get-scripts` | `getScripts` | scripts |
-| `core-delete-endpoints` | `deleteEndpoints` | endpoints |
-| `core-get-endpoint-device-control-violations` | `getEndpointDeviceControlViolations` | endpoints |
-| `core-retrieve-files` | `retrieveFiles` | endpoints |
-| `core-retrieve-file-details` | `retrieveFileDetails` | actions |
-| `core-get-script-metadata` | `getScriptMetadata` | scripts |
-| `core-get-script-code` | `getScriptCode` | scripts |
-| `core-action-status-get` | `getActionStatus` | actions |
-| `core-run-script` | `scriptRun` | scripts |
-| `core-run-snippet-code-script` | `runSnippetCodeScript` | scripts |
-| `core-get-script-execution-status` | `getScriptExecutionStatus` | scripts |
-| `core-get-script-execution-results` | `getScriptExecutionResults` | scripts |
-| `core-get-script-execution-result-files` | `getScriptExecutionResultFiles` | scripts |
-| `core-run-script-execute-commands` | `runScriptExecuteCommands` | scripts |
-| `core-run-script-delete-file` | `runScriptDeleteFile` | scripts |
-| `core-run-script-file-exists` | `runScriptFileExists` | scripts |
-| `core-run-script-kill-process` | `runScriptKillProcess` | scripts |
-| `endpoint` | `endpoint` | endpoints |
-| `core-report-incorrect-wildfire` | `reportIncorrectWildfire` | files |
-| `core-remove-allowlist-files` | `removeFileFromAllowlist` | hash_exceptions |
-| `core-remove-blocklist-files` | `removeFileFromBlocklist` | hash_exceptions |
-| `core-add-exclusion` | `addExclusion` | exclusions |
-| `core-delete-exclusion` | `deleteExclusion` | exclusions |
-| `core-get-exclusion` | `getExclusions` | exclusions |
-| `core-get-cloud-original-alerts` | `getRawAlerts` | issues |
-| `core-get-dynamic-analysis` | `getRawAlerts` | issues |
-| `core-get-hash-analytics-prevalence` | `getHashAnalyticsPrevalence` | prevalence |
-| `core-get-IP-analytics-prevalence` | `getIPAnalyticsPrevalence` | prevalence |
-| `core-get-domain-analytics-prevalence` | `getDomainAnalyticsPrevalence` | prevalence |
-| `core-get-process-analytics-prevalence` | `getProcessAnalyticsPrevalence` | prevalence |
-| `core-get-registry-analytics-prevalence` | `getRegistryAnalyticsPrevalence` | prevalence |
-| `core-get-cmd-analytics-prevalence` | `getCmdAnalyticsPrevalence` | prevalence |
-| `core-add-endpoint-tag` | `addEndpointTag` | endpoints |
-| `core-remove-endpoint-tag` | `removeEndpointTag` | endpoints |
-| `core-list-users` | `getSystemUsers` | users |
-| `core-list-risky-users` | `getRiskyUsers` | risk |
-| `core-list-risky-hosts` | `getRiskyHosts` | risk |
-| `core-list-user-groups` | `getUserGroups` | users |
-| `core-script-run` | `scriptRun` | scripts |
-| `core-terminate-process` | `terminateProcess` | endpoints |
-| `core-terminate-causality` | `terminateCausality` | endpoints |
-| `core-execute-command` | `runScriptExecuteCommands` | scripts |
-| `core-add-indicator-rule` | `addIOCRule` | indicators |
-| `core-get-contributing-event` | `getContributingEvents` | correlations |
-| `core-block-ip` | `blockIPs` | endpoints |
-| `core-get-asset-details` | `getAssets` | assets |
+| Deprecated command | Built-in command | Category | Input changes | Output changes |
+|---|---|---|---|---|
+| `core-isolate-endpoint` | `isolateEndpoint` | endpoints | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | No change. |
+| `core-unisolate-endpoint` | `unisolateEndpoint` | endpoints | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | No change. |
+| `core-get-endpoints` | `getEndpoints` | endpoints | `endpoint_id_list` → `endpoint_ids` (old name still accepted); `ip_list` → `ip_address` (old name still accepted); `public_ip_list` → `ip_address` (old name still accepted); `isolate` → `is_isolated` (old name still accepted). Removed: `convert_timestamp_to_datestring`. 11 new optional arguments (`endpoint_type`, `operating_system`, `agent_version`, ...). | 26 fields added (e.g. `Core.Endpoint.assigned_extensions_policy`, `Core.Endpoint.assigned_prevention_policy`). |
+| `core-endpoint-alias-change` | `setEndpointAlias` | endpoints | No change. | No change. |
+| `core-get-distribution-versions` | `getDistributionVersions` | distributions | No change. | No change. |
+| `core-create-distribution` | `createDistribution` | distributions | Added: `interval_in_seconds`, `timeout_in_seconds`. | Added: `Core.Distribution.package_type`. |
+| `core-get-distribution-url` | `getDistributionURL` | distributions | `package_type` → `installation_type` (old name still accepted). Removed: `download_package`. | No longer documented: `Core.Distribution.id`, `Core.Distribution.url`. |
+| `core-get-create-distribution-status` | `getDistributionStatus` | distributions | No change. | No change. |
+| `core-get-audit-management-logs` | `getAuditManagementLogs` | audit | `email` → `emails`; `type` → `types`; `sub_type` → `sub_types`; `result` → `results`. | No change. |
+| `core-get-audit-agent-reports` | `getAuditAgentReports` | audit | `type` → `types`; `sub_type` → `sub_types`; `result` → `results`. | No change. |
+| `core-blocklist-files` | `addFileToBlocklist` | hash_exceptions | `incident_id` → `case_id`. | Context root `Core.blocklist` → `Core.Blocklist`. No longer documented: `Core.Blocklist.added_hashes`, `Core.Blocklist.excluded_hashes`. Added: `Core.Blocklist.FileHash`, `Core.Blocklist.Status`. |
+| `core-allowlist-files` | `addFileToAllowlist` | hash_exceptions | `incident_id` → `case_id`. | Context root `Core.allowlist` → `Core.Allowlist`. No longer documented: `Core.Allowlist.added_hashes`, `Core.Allowlist.excluded_hashes`. Added: `Core.Allowlist.FileHash`, `Core.Allowlist.Status`. |
+| `core-quarantine-files` | `quarantineFile` | files | `incident_id` → `case_id`; `endpoint_id_list` → `endpoint_ids`. Internal polling argument `action_id` removed. | Context root `Core.GetActionStatus` → `Core.quarantineFiles`. 9 fields no longer documented (e.g. `Core.quarantineFiles.ErrorReasons.bucket`, `Core.quarantineFiles.ErrorReasons.errorData`). Added: `Core.quarantineFiles.actionIds.actionId`, `Core.quarantineFiles.actionIds.endpointIdList`, `Core.quarantineFiles.actionIds.fileHash`, `Core.quarantineFiles.actionIds.filePath`. |
+| `core-get-quarantine-status` | `getFileQuarantineStatus` | files | No change. | Added: `Core.QuarantineFiles.status.endpointId`, `Core.QuarantineFiles.status.fileHash`, `Core.QuarantineFiles.status.filePath`, `Core.QuarantineFiles.status.status`. |
+| `core-restore-file` | `restoreFile` | files | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | Context root `Core.GetActionStatus` → `Core.restoredFiles`. 9 fields no longer documented (e.g. `Core.restoredFiles.ErrorReasons.bucket`, `Core.restoredFiles.ErrorReasons.errorData`). Added: `Core.restoredFiles.actionId`. |
+| `core-endpoint-scan` | `endpointScan` | endpoints | `incident_id` → `case_id`; `endpoint_id_list` → `endpoint_ids`. Internal polling argument `action_id` removed. Added: `filter_object`. | The `Core.GetActionStatus.*` polling status fields are no longer documented. |
+| `core-endpoint-scan-abort` | `abortEndpointScan` | endpoints | No change. | No change. |
+| `core-get-policy` | `getEndpointPolicy` | endpoints | No change. | No change. |
+| `core-get-scripts` | `getScripts` | scripts | `script_name` → `script_names`; `description` → `script_descriptions`. | No longer documented: `Core.Scripts.script_id`. |
+| `core-delete-endpoints` | `deleteEndpoints` | endpoints | No change. | No change. |
+| `core-get-endpoint-device-control-violations` | `getEndpointDeviceControlViolations` | endpoints | `type` → `types`; `vendor` → `vendors`; `vendor_id` → `vendor_ids`; `product` → `products`; `product_id` → `product_ids`; `serial` → `serials`; `hostname` → `hostnames`; `username` → `usernames`. | The `violations` level is no longer part of the path. Added: `Core.EndpointViolations.date`. |
+| `core-retrieve-files` | `retrieveFiles` | endpoints | `incident_id` → `alert_id`. Removed: `paths_separator`. Internal polling argument `action_id` removed. | Context roots `Core.GetActionStatus`, `Core.RetrievedFiles` → `File`. |
+| `core-retrieve-file-details` | `retrieveFileDetails` | actions | No change. | No longer documented: `File.SHA512`. Added: `File.Info`, `File.SSDeep`. |
+| `core-get-script-metadata` | `getScriptMetadata` | scripts | No change. | No longer documented: `Core.ScriptMetadata.script_output_dictionary_definitions`. Added: `Core.ScriptMetadata.script_output_dictionary_definitions.friendly_name`, `Core.ScriptMetadata.script_output_dictionary_definitions.name`, `Core.ScriptMetadata.script_output_dictionary_definitions.type`, `Core.ScriptMetadata.script_uid`. |
+| `core-get-script-code` | `getScriptCode` | scripts | No change. | No change. |
+| `core-action-status-get` | `getActionStatus` | actions | No change. | 9 fields no longer documented (e.g. `Core.GetActionStatus.ErrorReasons.bucket`, `Core.GetActionStatus.ErrorReasons.errorData`). Added: `Core.GetActionStatus.error_description`. |
+| `core-run-script` | `scriptRun` | scripts | `incident_id` → `case_id`. Added: `polling_interval_in_seconds`, `polling_timeout_in_seconds`. | Context root `Core.ScriptRun` → `Core.ScriptResult`. No longer documented: `Core.ScriptResult.endpoints_count`. 13 fields added (e.g. `Core.ScriptResult.command`, `Core.ScriptResult.command_output`). |
+| `core-run-snippet-code-script` | `runSnippetCodeScript` | scripts | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | The `Core.GetActionStatus.*` polling status fields are no longer documented. |
+| `core-get-script-execution-status` | `getScriptExecutionStatus` | scripts | `action_id` → `action_ids`. | No longer documented: `Core.ScriptStatus.endpoints_aborted`, `Core.ScriptStatus.endpoints_completed_successfully`, `Core.ScriptStatus.error_message`. Added: `Core.ScriptStatus.endpoints_succeeded`. |
+| `core-get-script-execution-results` | `getScriptExecutionResults` | scripts | `action_id` → `action_ids`. | The `results` level is no longer part of the path. |
+| `core-get-script-execution-result-files` | `getScriptExecutionResultFiles` | scripts | No change. | 11 fields no longer documented (e.g. `File.EntryID`, `File.Extension`). |
+| `core-run-script-execute-commands` | `runScriptExecuteCommands` | scripts | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | The `Core.GetActionStatus.*` polling status fields are no longer documented. |
+| `core-run-script-delete-file` | `runScriptDeleteFile` | scripts | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | The `Core.GetActionStatus.*` polling status fields are no longer documented. |
+| `core-run-script-file-exists` | `runScriptFileExists` | scripts | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | The `Core.GetActionStatus.*` polling status fields are no longer documented. |
+| `core-run-script-kill-process` | `runScriptKillProcess` | scripts | `incident_id` → `case_id`. Internal polling argument `action_id` removed. | The `Core.GetActionStatus.*` polling status fields are no longer documented. |
+| `endpoint` | `endpoint` | endpoints | No change. | Added: `Endpoint.Domain`. |
+| `core-report-incorrect-wildfire` | `reportIncorrectWildfire` | files | No change. | No change. |
+| `core-remove-allowlist-files` | `removeFileFromAllowlist` | hash_exceptions | `incident_id` → `case_id`. | Context root `Core.allowlist` → `Core.Allowlist`. No longer documented: `Core.Allowlist.removed_hashes`. Added: `Core.Allowlist.FileHash`, `Core.Allowlist.Status`. |
+| `core-remove-blocklist-files` | `removeFileFromBlocklist` | hash_exceptions | `incident_id` → `case_id`. | Context root `Core.blocklist` → `Core.Blocklist`. No longer documented: `Core.Blocklist.removed_hashes`. Added: `Core.Blocklist.FileHash`, `Core.Blocklist.Status`. |
+| `core-add-exclusion` | `addExclusion` | exclusions | `filterObject` → `filter_object`. Removed: `comment`. | Context root `Core.exclusion` → `Core.Exclusion`. |
+| `core-delete-exclusion` | `deleteExclusion` | exclusions | No change. | Context root `Core.deletedExclusion` → `Core.DeletedExclusion`. |
+| `core-get-exclusion` | `getExclusions` | exclusions | `filterObject` → `filter_object`. Removed: `tenant_ID`. | Context root `Core.exclusion` → `Core.Exclusion`. 9 fields no longer documented (e.g. `Core.Exclusion.ALERT_WHITELIST_BACKWARDS_SCAN_TIMESTAMP`, `Core.Exclusion.ALERT_WHITELIST_INDICATOR.filter.AND.SEARCH_FIELD`). |
+| `core-get-cloud-original-alerts` | `getRawAlerts` | issues | `alert_ids` → `issue_ids`. Removed: `filter_alert_fields`. Added: `dynamic_analysis`. | 42 fields no longer documented (e.g. `Core.OriginalAlert.event._time`, `Core.OriginalAlert.event.caller_ip`). Added: `Core.OriginalAlert.internal_id`. |
+| `core-get-dynamic-analysis` | `getRawAlerts` | issues | `alert_ids` → `issue_ids`. Removed: `filter_alert_fields`. Added: `events_from_decider_format`, `dynamic_analysis`. | Context root `Core.DynamicAnalysis` → `Core.OriginalAlert`. 131 fields no longer documented (e.g. `Core.OriginalAlert.additionalData`, `Core.OriginalAlert.biocId`). Added: `Core.OriginalAlert.internal_id`. |
+| `core-get-hash-analytics-prevalence` | `getHashAnalyticsPrevalence` | prevalence | No change. | Added: `Core.AnalyticsPrevalence.Hash.data.global_prevalence.description`, `Core.AnalyticsPrevalence.Hash.data.local_prevalence.description`, `Core.AnalyticsPrevalence.Hash.data.prevalence.description`, `Core.AnalyticsPrevalence.Hash.sha256`. |
+| `core-get-IP-analytics-prevalence` | `getIPAnalyticsPrevalence` | prevalence | No change. | Added: `Core.AnalyticsPrevalence.Ip.data.global_prevalence.description`, `Core.AnalyticsPrevalence.Ip.data.local_prevalence.description`, `Core.AnalyticsPrevalence.Ip.data.prevalence.description`, `Core.AnalyticsPrevalence.Ip.ip_address`. |
+| `core-get-domain-analytics-prevalence` | `getDomainAnalyticsPrevalence` | prevalence | No change. | Added: `Core.AnalyticsPrevalence.Domain.data.global_prevalence.description`, `Core.AnalyticsPrevalence.Domain.data.local_prevalence.description`, `Core.AnalyticsPrevalence.Domain.data.prevalence.description`, `Core.AnalyticsPrevalence.Domain.domain_name`. |
+| `core-get-process-analytics-prevalence` | `getProcessAnalyticsPrevalence` | prevalence | No change. | Added: `Core.AnalyticsPrevalence.Process.data.global_prevalence.description`, `Core.AnalyticsPrevalence.Process.data.local_prevalence.description`, `Core.AnalyticsPrevalence.Process.data.prevalence.description`, `Core.AnalyticsPrevalence.Process.process_name`. |
+| `core-get-registry-analytics-prevalence` | `getRegistryAnalyticsPrevalence` | prevalence | No change. | 5 fields added (e.g. `Core.AnalyticsPrevalence.Registry.data.global_prevalence.description`, `Core.AnalyticsPrevalence.Registry.data.local_prevalence.description`). |
+| `core-get-cmd-analytics-prevalence` | `getCmdAnalyticsPrevalence` | prevalence | No change. | Added: `Core.AnalyticsPrevalence.Cmd.data.global_prevalence.description`, `Core.AnalyticsPrevalence.Cmd.data.local_prevalence.description`, `Core.AnalyticsPrevalence.Cmd.data.prevalence.description`, `Core.AnalyticsPrevalence.Cmd.process_command_line`. |
+| `core-add-endpoint-tag` | `addEndpointTag` | endpoints | `endpoint_ids` (required) replaced by the optional filter `endpoint_id_list`; also filter by `dist_name`, `ip_list`, `group_name`, `platform`, `alias_name`, `isolate`, `hostname`, `first_seen_gte`, `first_seen_lte`, `last_seen_gte`, `last_seen_lte`, `status`. | No change. |
+| `core-remove-endpoint-tag` | `removeEndpointTag` | endpoints | `endpoint_ids` (required) replaced by the optional filter `endpoint_id_list`; also filter by `dist_name`, `ip_list`, `group_name`, `platform`, `alias_name`, `isolate`, `hostname`, `first_seen_gte`, `first_seen_lte`, `last_seen_gte`, `last_seen_lte`, `status`. | No change. |
+| `core-list-users` | `getSystemUsers` | users | Added: `emails`, `names`, `limit`. | No change. |
+| `core-list-risky-users` | `getRiskyUsers` | risk | No change. | Added: `Core.RiskyUser.email`, `Core.RiskyUser.norm_risk_score`, `Core.RiskyUser.risk_level`. |
+| `core-list-risky-hosts` | `getRiskyHosts` | risk | No change. | Added: `Core.RiskyHost.norm_risk_score`, `Core.RiskyHost.risk_level`. |
+| `core-list-user-groups` | `getUserGroups` | users | No change. | No change. |
+| `core-script-run` | `scriptRun` | scripts | `incident_id` → `case_id`. | The `results` level is no longer part of the path. Added: `Core.ScriptResult.command`, `Core.ScriptResult.command_output`. |
+| `core-terminate-process` | `terminateProcess` | endpoints | `incident_id` → `alert_id`. Internal polling argument `action_id` removed. | No longer documented: `Core.GetActionStatus.ErrorReasons.terminate_result`. Added: `Core.GetActionStatus.ErrorReasons.terminate_result.path`, `Core.GetActionStatus.ErrorReasons.terminate_result.status`, `Core.GetActionStatus.error_description`. |
+| `core-terminate-causality` | `terminateCausality` | endpoints | `incident_id` → `alert_id`. Internal polling argument `action_id` removed. | No longer documented: `Core.GetActionStatus.ErrorReasons.terminate_result`. Added: `Core.GetActionStatus.ErrorReasons.terminate_result.path`, `Core.GetActionStatus.ErrorReasons.terminate_result.status`, `Core.GetActionStatus.error_description`. |
+| `core-execute-command` | `runScriptExecuteCommands` | scripts | `polling_interval_in_seconds` → `interval_in_seconds`; `polling_timeout_in_seconds` → `timeout_in_seconds`; `command` → `commands`; `incident_id` → `case_id`. Removed: `command_separator`. | Context root `Core.ScriptResult` → `Core.ScriptRun`. 12 fields no longer documented (e.g. `Core.ScriptRun.results.command`, `Core.ScriptRun.results.domain`). Added: `Core.ScriptRun.endpoints_count`. |
+| `core-add-indicator-rule` | `addIOCRule` | indicators | No change. | No change. |
+| `core-get-contributing-event` | `getContributingEvents` | correlations | `page_number` → `page`. | No change. |
+| `core-block-ip` | `blockIPs` | endpoints | `endpoint_list` → `endpoint_ids`; `addresses` → `ip_addresses`. Added: `interval_in_seconds`, `timeout_in_seconds`. | No longer documented: `Core.ip_block_results`. Added: `Core.ip_block_results.endpoint_id`, `Core.ip_block_results.ip_address`, `Core.ip_block_results.reason`. |
+| `core-get-asset-details` | `getAssets` | assets | `asset_id` → `asset_ids`. 14 new optional arguments (`page_size`, `page_number`, `asset_names`, ...). | Context root `Core.CoreAsset` → `Core.Asset`. The `xdm__asset__` prefix is removed from field names (for example `xdm__asset__id` → `id`). 6 fields no longer documented (e.g. `Core.Asset.all_sources`, `Core.Asset.asset_hierarchy`). 14 fields added (e.g. `Core.Asset.cases_breakdown`, `Core.Asset.cases_critical`). |
 
 The Cortex Core IR integration uses the Cortex API for detection and response, by natively integrating network, endpoint, and cloud data to stop sophisticated attacks.
 

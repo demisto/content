@@ -14,21 +14,21 @@ The [Command mapping](#command-mapping) section below provides the command-by-co
 
 The following table maps each command in this integration to its Cortex built-in command. Argument names and output paths can differ between a command and its built-in replacement, so review the built-in command's arguments before migrating. See the [Cortex Built-In Commands Guide](https://cortex-docs.paloaltonetworks.com/cortex-commands-guide) for details.
 
-| Deprecated command | Built-in command | Category |
-|---|---|---|
-| `xdr-xql-generic-query` | `runXQLQuery` | xql |
-| `xdr-xql-get-quota` | `getXQLQuota` | xql |
-| `xdr-xql-get-query-results` | `getXQLQueryResults` | xql |
-| `xdr-xql-file-event-query` | `runXQLFileEventQuery` | xql |
-| `xdr-xql-process-event-query` | `runXQLProcessEventQuery` | xql |
-| `xdr-xql-dll-module-query` | `runXQLDllModuleQuery` | xql |
-| `xdr-xql-network-connection-query` | `runXQLNetworkConnectionQuery` | xql |
-| `xdr-xql-registry-query` | `runXQLRegistryQuery` | xql |
-| `xdr-xql-event-log-query` | `runXQLEventLogQuery` | xql |
-| `xdr-xql-dns-query` | `runXQLDNSQuery` | xql |
-| `xdr-xql-file-dropper-query` | `runXQLFileDropperQuery` | xql |
-| `xdr-xql-process-instance-network-activity-query` | `runXQLProcessInstanceNetworkActivityQuery` | xql |
-| `xdr-xql-process-causality-network-activity-query` | `runXQLProcessCausalityNetworkActivityQuery` | xql |
+| Deprecated command | Built-in command | Category | Input changes | Output changes |
+|---|---|---|---|---|
+| `xdr-xql-generic-query` | `runXQLQuery` | xql | `time_frame` → `timeframe`. Removed: `tenant_id`, `max_fields`, `parse_result_file_to_context`, `source_id`, `source_name`. Added: `widget_name`, `widget_description`, `wait_for_results`, `execution_id`. | Context root `PaloAltoNetworksXQL.GenericQuery` → `GenericXQLQuery`. `GenericXQLQuery.results` documented as a single object; its sub-fields are no longer listed. No longer documented: `GenericXQLQuery.query_cost`, `GenericXQLQuery.remaining_quota`. 9 fields added (e.g. `GenericXQLQuery.error_details`, `GenericXQLQuery.graph_data`). |
+| `xdr-xql-get-quota` | `getXQLQuota` | xql | No change. | No longer documented: `PaloAltoNetworksXQL.Quota.current_concurrent_active_queries`. Added: `PaloAltoNetworksXQL.Quota.daily_used_quota`. |
+| `xdr-xql-get-query-results` | `getXQLQueryResults` | xql | Removed: `max_fields`, `parse_result_file_to_context`. Added: `query_name`, `interval_in_seconds`. | Context root `PaloAltoNetworksXQL.GenericQuery` → `GenericXQLQuery`. `GenericXQLQuery.results` documented as a single object; its sub-fields are no longer listed. No longer documented: `GenericXQLQuery.query_cost`, `GenericXQLQuery.remaining_quota`. 9 fields added (e.g. `GenericXQLQuery.error_details`, `GenericXQLQuery.graph_data`). |
+| `xdr-xql-file-event-query` | `runXQLFileEventQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | `PaloAltoNetworksXQL.FileEvent.results` documented as a single object; its sub-fields are no longer listed. No longer documented: `PaloAltoNetworksXQL.FileEvent.query_cost`, `PaloAltoNetworksXQL.FileEvent.remaining_quota`. 9 fields added (e.g. `PaloAltoNetworksXQL.FileEvent.error_details`, `PaloAltoNetworksXQL.FileEvent.graph_data`). |
+| `xdr-xql-process-event-query` | `runXQLProcessEventQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | `PaloAltoNetworksXQL.ProcessEvent.results` documented as a single object; its sub-fields are no longer listed. No longer documented: `PaloAltoNetworksXQL.ProcessEvent.query_cost`, `PaloAltoNetworksXQL.ProcessEvent.remaining_quota`. 9 fields added (e.g. `PaloAltoNetworksXQL.ProcessEvent.error_details`, `PaloAltoNetworksXQL.ProcessEvent.graph_data`). |
+| `xdr-xql-dll-module-query` | `runXQLDllModuleQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | `PaloAltoNetworksXQL.DllModule.results` documented as a single object; its sub-fields are no longer listed. No longer documented: `PaloAltoNetworksXQL.DllModule.query_cost`, `PaloAltoNetworksXQL.DllModule.remaining_quota`. 9 fields added (e.g. `PaloAltoNetworksXQL.DllModule.error_details`, `PaloAltoNetworksXQL.DllModule.graph_data`). |
+| `xdr-xql-network-connection-query` | `runXQLNetworkConnectionQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | No longer documented: `PaloAltoNetworksXQL.NetworkConnection.query_cost`, `PaloAltoNetworksXQL.NetworkConnection.remaining_quota`. Added: `PaloAltoNetworksXQL.NetworkConnection.query`. |
+| `xdr-xql-registry-query` | `runXQLRegistryQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | No longer documented: `PaloAltoNetworksXQL.Registry.query_cost`, `PaloAltoNetworksXQL.Registry.remaining_quota`. Added: `PaloAltoNetworksXQL.Registry.query`. |
+| `xdr-xql-event-log-query` | `runXQLEventLogQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | No longer documented: `PaloAltoNetworksXQL.EventLog.query_cost`, `PaloAltoNetworksXQL.EventLog.remaining_quota`. Added: `PaloAltoNetworksXQL.EventLog.query`. |
+| `xdr-xql-dns-query` | `runXQLDNSQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | No longer documented: `PaloAltoNetworksXQL.DNS.query_cost`, `PaloAltoNetworksXQL.DNS.remaining_quota`. Added: `PaloAltoNetworksXQL.DNS.query`. |
+| `xdr-xql-file-dropper-query` | `runXQLFileDropperQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | `PaloAltoNetworksXQL.FileDropper.results` documented as a single object; its sub-fields are no longer listed. No longer documented: `PaloAltoNetworksXQL.FileDropper.query_cost`, `PaloAltoNetworksXQL.FileDropper.remaining_quota`. 9 fields added (e.g. `PaloAltoNetworksXQL.FileDropper.error_details`, `PaloAltoNetworksXQL.FileDropper.graph_data`). |
+| `xdr-xql-process-instance-network-activity-query` | `runXQLProcessInstanceNetworkActivityQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | No longer documented: `PaloAltoNetworksXQL.ProcessInstanceNetworkActivity.query_cost`, `PaloAltoNetworksXQL.ProcessInstanceNetworkActivity.remaining_quota`. Added: `PaloAltoNetworksXQL.ProcessInstanceNetworkActivity.query`. |
+| `xdr-xql-process-causality-network-activity-query` | `runXQLProcessCausalityNetworkActivityQuery` | xql | `time_frame` → `timeframe`. Removed: `parse_result_file_to_context`. Added: `interval_in_seconds`, `timeout_in_seconds`. | No longer documented: `PaloAltoNetworksXQL.ProcessCausalityNetworkActivity.query_cost`, `PaloAltoNetworksXQL.ProcessCausalityNetworkActivity.remaining_quota`. Added: `PaloAltoNetworksXQL.ProcessCausalityNetworkActivity.query`. |
 
 XQL Query Engine enables you to run XQL queries on your data sources.
 
