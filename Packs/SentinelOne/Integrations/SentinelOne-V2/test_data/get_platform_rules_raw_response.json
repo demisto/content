@@ -1,0 +1,63 @@
+{
+  "data": [
+    {
+      "activeResponse": false,
+      "attackSurfaces": [
+        "Endpoint"
+      ],
+      "canDuplicate": false,
+      "createdAt": "2025-11-11T11:24:55.471000+00:00",
+      "createdBy": "SentinelOne",
+      "deletedRuleIds": [
+        "1000000000000000011"
+      ],
+      "description": "Detects creation of a new web browser process invoked with atypical or high-risk command-line parameters. This behavior is often leveraged by threat actors to enable covert browsing sessions, automate malicious interactions, or facilitate payload retrieval while reducing user visibility.",
+      "exclusionIds": [],
+      "generatedAlerts": 0,
+      "highestInheritedScopeLevel": "global",
+      "id": "1000000000000000010",
+      "labels": [
+        "emergingThreat",
+        "core"
+      ],
+      "mitre": [
+        {
+          "tactic": "Execution",
+          "tacticId": "TA0002",
+          "tacticLink": "https://attack.mitre.org/tactics/TA0002",
+          "techniques": [
+            {
+              "id": "T1059",
+              "link": "https://attack.mitre.org/techniques/T1059",
+              "title": "Command and Scripting Interpreter"
+            }
+          ]
+        }
+      ],
+      "name": "Browser Launch with Suspicious Calendaromatic Command-Line Arguments",
+      "networkQuarantine": false,
+      "notDeletedRuleIds": [
+        "1000000000000000012"
+      ],
+      "queryType": "events",
+      "s1ql": "dataSource.name = 'SentinelOne' and endpoint.os = 'windows' and event.type = 'Process Creation' and src.process.name in:anycase ('cmd.exe', 'powershell.exe') and src.process.cmdline contains '--new-window'\n",
+      "scopeLevel": "account",
+      "severity": "High",
+      "sources": [
+        "SentinelOne"
+      ],
+      "status": "Active",
+      "statusReason": "Rule was activated by dummy.user@example.com",
+      "tags": [
+        "autoDefault",
+        "emergingThreat"
+      ],
+      "treatAsThreat": null,
+      "updatedAt": "2026-06-22T05:54:46.478000+00:00"
+    }
+  ],
+  "pagination": {
+    "nextCursor": "",
+    "totalItems": 24
+  }
+}
