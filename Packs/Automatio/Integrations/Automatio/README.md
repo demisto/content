@@ -41,7 +41,7 @@ Reads a web page on Automatio's servers and returns its title and text. Accepts 
 
 #### Command example
 
-```!automatio-page-read url="hxxps://example[.]com"```
+```!automatio-page-read url="hxxps://www.iana[.]org/help/example-domains"```
 
 #### Context Example
 
@@ -49,10 +49,10 @@ Reads a web page on Automatio's servers and returns its title and text. Accepts 
 {
     "Automatio": {
         "Page": {
-            "Content": "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.",
-            "RequestedURL": "https://example.com",
-            "Title": "Example Domain",
-            "URL": "https://example.com/"
+            "Content": "A number of domains such as `example.com` and `example.org` are maintained for documentation purposes. These domains may be used as illustrative examples in documents without prior coordination with us. They are not available for registration or transfer.\n\nWe provide a web service on the example domain hosts to provide basic information on the purpose of the domain. These web services are provided as best effort, but are not designed to support production applications. We strongly recommend you do not design applications that require the example domains to have operating HTTP service.\n\n## Further Reading\n\n*   [IANA-managed Reserved Domains](https://www.iana.org/domains/reserved)\n*   [Special-Use Domain Names](https://www.iana.org/go/rfc6761) (RFC 6761)\n*   [Reserved Top Level DNS Names](https://www.iana.org/go/rfc2606) (RFC 2606)\n\nLast revised 3 months ago.",
+            "RequestedURL": "https://www.iana.org/help/example-domains",
+            "Title": "Example Domains",
+            "URL": "https://www.iana.org/help/example-domains"
         }
     }
 }
@@ -60,13 +60,25 @@ Reads a web page on Automatio's servers and returns its title and text. Accepts 
 
 #### Human Readable Output
 
->### Automatio read https://example.com/
+>### Automatio read https://www.iana.org/help/example-domains
 >
 >|Title|URL|
 >|---|---|
->| Example Domain | https://example.com/ |
+>| Example Domains | https://www.iana.org/help/example-domains |
 >
->This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.
+>```
+>A number of domains such as `example.com` and `example.org` are maintained for documentation purposes. These domains may be used as illustrative examples in documents without prior coordination with us. They are not available for registration or transfer.
+>
+>We provide a web service on the example domain hosts to provide basic information on the purpose of the domain. These web services are provided as best effort, but are not designed to support production applications. We strongly recommend you do not design applications that require the example domains to have operating HTTP service.
+>
+>## Further Reading
+>
+>*   [IANA-managed Reserved Domains](https://www.iana.org/domains/reserved)
+>*   [Special-Use Domain Names](https://www.iana.org/go/rfc6761) (RFC 6761)
+>*   [Reserved Top Level DNS Names](https://www.iana.org/go/rfc2606) (RFC 2606)
+>
+>Last revised 3 months ago.
+>```
 
 ### automatio-page-screenshot
 
@@ -105,9 +117,9 @@ Takes a screenshot of a web page on Automatio's servers and adds it to the War R
 {
     "Automatio": {
         "Screenshot": {
-            "ExpiresAt": "2027-01-30T07:16:53.373Z",
+            "ExpiresAt": "2027-01-30T22:22:49.292Z",
             "RequestedURL": "https://example.com",
-            "ScreenshotURL": "https://storage.example.com/page-screenshots/1.png",
+            "ScreenshotURL": "https://ue3kcebnzhso5m0y.public.blob.vercel-storage.com/page-screenshots/5229d6ac-1f6a-4cf6-a43c-5c71cd2e57e0-SsMy1Rh8ScmgWpn0BHDQaK2WTbe0Ve.png",
             "Title": "Example Domain",
             "URL": "https://example.com/"
         }
@@ -121,7 +133,7 @@ Takes a screenshot of a web page on Automatio's servers and adds it to the War R
 >
 >|URL|Title|Expires At|
 >|---|---|---|
->| https://example.com/ | Example Domain | 2027-01-30T07:16:53.373Z |
+>| https://example.com/ | Example Domain | 2027-01-30T22:22:49.292Z |
 
 ### automatio-web-search
 
@@ -153,7 +165,7 @@ Searches the web and returns titles, addresses and descriptions.
 
 #### Command example
 
-```!automatio-web-search query="IANA reserved example domains" limit=1```
+```!automatio-web-search query="IANA reserved example domains" limit=3```
 
 #### Context Example
 
@@ -167,6 +179,17 @@ Searches the web and returns titles, addresses and descriptions.
                     "Description": "Example domains As described in RFC 2606 and RFC 6761, a number of domains such as example.com and example.org are maintained for documentation purposes.",
                     "Title": "IANA-managed Reserved Domains",
                     "URL": "https://www.iana.org/domains/reserved"
+                },
+                {
+                    "Date": "Sep 27, 2026",
+                    "Description": "A number of domains such as example.com and example.org are maintained for documentation purposes. These domains may be used as illustrative ...",
+                    "Title": "Example Domains",
+                    "URL": "https://www.iana.org/help/example-domains"
+                },
+                {
+                    "Description": "The .example top-level domain is reserved against usage in the global Domain Name System so it may used tutorials, training, and other forms of documentation.",
+                    "Title": ".example Top-Level Domain",
+                    "URL": "https://www.iana.org/domains/root/db/example"
                 }
             ]
         }
@@ -178,9 +201,11 @@ Searches the web and returns titles, addresses and descriptions.
 
 >### Automatio web search: IANA reserved example domains
 >
->|Title|URL|Description|
->|---|---|---|
->| IANA-managed Reserved Domains | https://www.iana.org/domains/reserved | Example domains As described in RFC 2606 and RFC 6761, a number of domains such as example.com and example.org are maintained for documentation purposes. |
+>|Title|URL|Description|Date|
+>|---|---|---|---|
+>| IANA-managed Reserved Domains | https://www.iana.org/domains/reserved | Example domains As described in RFC 2606 and RFC 6761, a number of domains such as example.com and example.org are maintained for documentation purposes. |  |
+>| Example Domains | https://www.iana.org/help/example-domains | A number of domains such as example.com and example.org are maintained for documentation purposes. These domains may be used as illustrative ... | Sep 27, 2026 |
+>| .example Top-Level Domain | https://www.iana.org/domains/root/db/example | The .example top-level domain is reserved against usage in the global Domain Name System so it may used tutorials, training, and other forms of documentation. |  |
 
 ### automatio-task-run
 
@@ -225,9 +250,9 @@ Hands a task in plain words to the Automatio AI agent and waits for the answer. 
         "Task": {
             "CreditsSpent": 22,
             "Goal": "Which organization runs the domain example.com? Answer in one sentence.",
-            "ID": "8e62649e-f5a7-5b36-891a-81f851ba9cf8",
+            "ID": "4d8e9050-c18c-5f89-b9e3-d11b6f36655e",
             "Model": "zai/glm-5.3-flash",
-            "Result": "Example.com is a reserved documentation domain maintained by the Internet Assigned Numbers Authority (IANA), a function operated by ICANN, under RFC 2606.",
+            "Result": "example.com is run by IANA (the Internet Assigned Numbers Authority, operated by ICANN) and is reserved under RFC 2606 for use in documentation and examples.",
             "Status": "completed"
         }
     }
@@ -240,11 +265,11 @@ Hands a task in plain words to the Automatio AI agent and waits for the answer. 
 >
 >|ID|Status|Goal|Credits Spent|
 >|---|---|---|---|
->| 8e62649e-f5a7-5b36-891a-81f851ba9cf8 | completed | Which organization runs the domain example.com? Answer in one sentence. | 22 |
+>| 4d8e9050-c18c-5f89-b9e3-d11b6f36655e | completed | Which organization runs the domain example.com? Answer in one sentence. | 22 |
 >
 >### Answer
 >
->Example.com is a reserved documentation domain maintained by the Internet Assigned Numbers Authority (IANA), a function operated by ICANN, under RFC 2606.
+>example.com is run by IANA (the Internet Assigned Numbers Authority, operated by ICANN) and is reserved under RFC 2606 for use in documentation and examples.
 
 ### automatio-task-get
 
@@ -275,7 +300,7 @@ Returns the state of a task and its answer.
 
 #### Command example
 
-```!automatio-task-get task_id="8e62649e-f5a7-5b36-891a-81f851ba9cf8"```
+```!automatio-task-get task_id="4d8e9050-c18c-5f89-b9e3-d11b6f36655e"```
 
 #### Context Example
 
@@ -284,9 +309,9 @@ Returns the state of a task and its answer.
     "Automatio": {
         "Task": {
             "CreditsSpent": 22,
-            "ID": "8e62649e-f5a7-5b36-891a-81f851ba9cf8",
+            "ID": "4d8e9050-c18c-5f89-b9e3-d11b6f36655e",
             "Model": "zai/glm-5.3-flash",
-            "Result": "Example.com is a reserved documentation domain maintained by the Internet Assigned Numbers Authority (IANA), a function operated by ICANN, under RFC 2606.",
+            "Result": "example.com is run by IANA (the Internet Assigned Numbers Authority, operated by ICANN) and is reserved under RFC 2606 for use in documentation and examples.",
             "Status": "completed"
         }
     }
@@ -299,11 +324,11 @@ Returns the state of a task and its answer.
 >
 >|ID|Status|Credits Spent|
 >|---|---|---|
->| 8e62649e-f5a7-5b36-891a-81f851ba9cf8 | completed | 22 |
+>| 4d8e9050-c18c-5f89-b9e3-d11b6f36655e | completed | 22 |
 >
 >### Answer
 >
->Example.com is a reserved documentation domain maintained by the Internet Assigned Numbers Authority (IANA), a function operated by ICANN, under RFC 2606.
+>example.com is run by IANA (the Internet Assigned Numbers Authority, operated by ICANN) and is reserved under RFC 2606 for use in documentation and examples.
 
 ### automatio-task-cancel
 
@@ -334,7 +359,7 @@ Stops a running task that this API key started. The credits it has spent stay sp
 
 #### Command example
 
-```!automatio-task-cancel task_id="04a6f84f-586f-5459-90e7-c52c31d2a009"```
+```!automatio-task-cancel task_id="e8049fb4-1267-5a76-8d44-9b194ecb16d2"```
 
 #### Context Example
 
@@ -343,7 +368,7 @@ Stops a running task that this API key started. The credits it has spent stay sp
     "Automatio": {
         "Task": {
             "CreditsSpent": 0,
-            "ID": "04a6f84f-586f-5459-90e7-c52c31d2a009",
+            "ID": "e8049fb4-1267-5a76-8d44-9b194ecb16d2",
             "Model": "zai/glm-5.3-flash",
             "Status": "cancelled"
         }
@@ -357,6 +382,6 @@ Stops a running task that this API key started. The credits it has spent stay sp
 >
 >|ID|Status|Credits Spent|
 >|---|---|---|
->| 04a6f84f-586f-5459-90e7-c52c31d2a009 | cancelled | 0 |
+>| e8049fb4-1267-5a76-8d44-9b194ecb16d2 | cancelled | 0 |
 >
 >The task was cancelled.
