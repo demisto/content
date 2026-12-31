@@ -1,0 +1,16 @@
+{
+    "data": [
+        {
+            "timestamp": "2026-01-01T00:00:30Z",
+            "service_id": "example-service-id",
+            "customer_id": "example-customer-id",
+            "fastly_pop": "AMS",
+            "request_host": "www.example.com",
+            "request_method": "GET",
+            "request_path": "/about.html",
+            "response_status": 200,
+            "response_time": 0.15000000000000002,
+            "is_cache_hit": false
+        }
+    ]
+}
