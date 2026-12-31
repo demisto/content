@@ -75,7 +75,7 @@ script:
       required: true
     description: Manual command to fetch events and display them.
     name: github-get-events
-  dockerimage: demisto/py3-tools:1.0.0.14648826
+  dockerimage: demisto/github:1.0.0.16477411
   isfetchevents: true
   subtype: python3
 marketplaces:

@@ -1,0 +1,43 @@
+{
+    "name": "GitHub (Standard Connector)",
+    "description": "Manage GitHub repositories, issues, pull requests and organization members, and collect GitHub events and indicators, through the GitHub standard connector.",
+    "support": "xsoar",
+    "currentVersion": "1.0.0",
+    "author": "Cortex XSOAR",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "email": "",
+    "created": "2026-12-15T00:00:00Z",
+    "categories": [
+        "Code Repositories"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [
+        "GitHub"
+    ],
+    "dependencies": {
+        "IAM-SCIM": {
+            "mandatory": true,
+            "display_name": "IAM SCIM"
+        },
+        "Yara": {
+            "mandatory": false,
+            "display_name": "Yara"
+        }
+    },
+    "marketplaces": [
+        "platform"
+    ],
+    "managed": true,
+    "source": "connectus",
+    "supportedModules": [
+        "agentix",
+        "cloud",
+        "cloud_posture",
+        "cloud_runtime_security",
+        "data_security",
+        "edr",
+        "identity_threat",
+        "xsiam"
+    ]
+}
