@@ -1450,6 +1450,7 @@ def build_threat_incident(
     threat_details: dict = {}
     while page_number is not None:
         threat_details = client.get_details_of_a_threat_request(threat["threatId"], page_number=page_number, deadline=deadline)
+        # Receipt order and retry times can differ from remediationTimestamp. Check the entire page.
         for message in threat_details.get("messages", []):
             all_messages.append(message)
             timestamp = message.get("remediationTimestamp")
@@ -1458,8 +1459,6 @@ def build_threat_incident(
             remediation_datetime = try_str_to_datetime(timestamp)
             if window.window_start <= remediation_datetime < window.window_end:
                 all_filtered_messages.append(message)
-            if remediation_datetime < window.window_start:
-                break
         page_number = threat_details.get("nextPageNumber")
         if page_number is not None and page_number > max_page_number:
             break
