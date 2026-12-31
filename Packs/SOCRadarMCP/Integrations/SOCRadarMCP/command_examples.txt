@@ -1,0 +1,2 @@
+!socradar-mcp-generate-login-url
+!socradar-mcp-auth-test

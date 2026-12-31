@@ -1,0 +1,42 @@
+{
+    "name": "SOCRadar MCP",
+    "description": "Provides two MCP connectors for Cortex Agentic AI: SOCRadar MCP and SOCRadar MSSP MCP. Cortex discovers SOCRadar's Extended Threat Intelligence tools and exposes them as agentic actions: alarms and incidents, attack surface, dark web and identity intelligence, brand protection and takedown, supply chain, threat actors, vulnerabilities, IoC enrichment, and multi-tenant management for MSSPs.",
+    "support": "partner",
+    "currentVersion": "1.0.0",
+    "serverMinVersion": "8.13.0",
+    "author": "SOCRadar Cyber Intelligence Inc.",
+    "url": "https://socradar.io",
+    "email": "xsoar@socradar.io",
+    "created": "2026-12-21T00:00:00Z",
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "tags": [],
+    "useCases": [],
+    "keywords": [
+        "SOCRadar",
+        "MCP",
+        "MCP Connector",
+        "Threat Intelligence",
+        "CTI",
+        "Digital Risk Protection",
+        "Attack Surface Management",
+        "Dark Web",
+        "Brand Protection",
+        "MSSP"
+    ],
+    "marketplaces": [
+        "platform"
+    ],
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ],
+    "devEmail": [
+        "xsoar@socradar.io"
+    ],
+    "githubUser": [
+        "socradar",
+        "Radargoger"
+    ]
+}
