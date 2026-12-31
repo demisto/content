@@ -4,6 +4,7 @@
     "id": "Doppel_Incident_Classifier",
     "keyTypeMap": {
         "crypto": "Doppel Alert Crypto",
+        "darkweb": "Doppel Alert Darkweb",
         "domains": "Doppel Alert Domains",
         "ecommerce": "Doppel Alert Ecommerce",
         "email": "Doppel Alert Email",

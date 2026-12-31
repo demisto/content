@@ -15,7 +15,7 @@ Doppel is a Modern Digital Risk Protection Solution, that detects the phishing a
 
 ## Incident types and fields
 
-The pack classifies Doppel alerts into dedicated incident types per product vertical: **Doppel Alert Domains**, **Doppel Alert Social_Media**, **Doppel Alert Mobile_Apps**, **Doppel Alert Ecommerce**, **Doppel Alert Crypto**, **Doppel Alert Email**, **Doppel Alert Paid_Ads**, and **Doppel Alert Telco**.
+The pack classifies Doppel alerts into dedicated incident types per product vertical: **Doppel Alert Domains**, **Doppel Alert Social_Media**, **Doppel Alert Mobile_Apps**, **Doppel Alert Ecommerce**, **Doppel Alert Crypto**, **Doppel Alert Email**, **Doppel Alert Paid_Ads**, **Doppel Alert Telco**, and **Doppel Alert Darkweb**.
 
 Each incident type displays the alert's entity content in a dedicated grid field matching its product shape:
 
@@ -24,6 +24,14 @@ Each incident type displays the alert's entity content in a dedicated grid field
 - **Doppel Entity Content Mobile Apps** - mobile app listings.
 - **Doppel Entity Content Ecommerce** - ecommerce listings.
 - **Doppel Entity Content Telco** - telco entities.
+
+Dark web alerts (**Doppel Alert Darkweb**) have no grid. Their leak details are shown in separate fields:
+
+- **Doppel Leaked Email**, **Doppel Leaked Password**, and **Doppel Credential URL** - credential leaks.
+- **Doppel Card BIN** and **Doppel Card Last Four** - credit card leaks.
+- **Doppel Leak Name** - the name of the leak, for both.
+
+The leaked password is stored in clear text. Doppel returns the leak details only when the credentials of the instance are allowed to view dark web data; otherwise these fields stay empty. See the integration README for details.
 
 The **Doppel Audit Logs** grid field records the alert's change history from Doppel.
 

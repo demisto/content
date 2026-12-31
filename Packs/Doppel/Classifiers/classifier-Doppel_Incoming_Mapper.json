@@ -77,6 +77,150 @@
 				}
 			}
 		},
+		"Doppel Alert Darkweb": {
+			"dontMapEventToLabels": true,
+			"internalMapping": {
+				"Additional Indicators": {
+					"simple": "entity"
+				},
+				"Alert ID": {
+					"simple": "id"
+				},
+				"Alert Source": {
+					"simple": "source"
+				},
+				"Alert tags": {
+					"simple": "tags"
+				},
+				"Audit Logs": {
+					"simple": "audit_logs.[]."
+				},
+				"Doppel Audit Logs": {
+					"simple": "audit_logs"
+				},
+				"Block Indicators Status": {
+					"simple": "entity_state"
+				},
+				"Changed": {
+					"complex": {
+						"accessor": "[0].changed_by",
+						"filters": [],
+						"root": "audit_logs",
+						"transformers": []
+					}
+				},
+				"Doppel Brand": {
+					"simple": "brand"
+				},
+				"Doppel Entity": {
+					"simple": "entity"
+				},
+				"Doppel Leaked Email": {
+					"complex": {
+						"accessor": "[0].email",
+						"filters": [],
+						"root": "entity_content",
+						"transformers": []
+					}
+				},
+				"Doppel Leaked Password": {
+					"complex": {
+						"accessor": "[0].password",
+						"filters": [],
+						"root": "entity_content",
+						"transformers": []
+					}
+				},
+				"Doppel Leak Name": {
+					"complex": {
+						"accessor": "[0].leak_name",
+						"filters": [],
+						"root": "entity_content",
+						"transformers": []
+					}
+				},
+				"Doppel Credential URL": {
+					"complex": {
+						"accessor": "[0].credential_url",
+						"filters": [],
+						"root": "entity_content",
+						"transformers": []
+					}
+				},
+				"Doppel Card BIN": {
+					"complex": {
+						"accessor": "[0].bin",
+						"filters": [],
+						"root": "entity_content",
+						"transformers": []
+					}
+				},
+				"Doppel Card Last Four": {
+					"complex": {
+						"accessor": "[0].card_last_4",
+						"filters": [],
+						"root": "entity_content",
+						"transformers": []
+					}
+				},
+				"Doppel Link": {
+					"simple": "doppel_link"
+				},
+				"Doppel Notes": {
+					"simple": "notes"
+				},
+				"Doppel Platform": {
+					"simple": "platform"
+				},
+				"Doppel Product": {
+					"simple": "product"
+				},
+				"Doppel Queue State": {
+					"simple": "queue_state"
+				},
+				"Doppel Uploaded By": {
+					"simple": "uploaded_by"
+				},
+				"Selected Indicators": {
+					"simple": "entity"
+				},
+				"State": {
+					"complex": {
+						"filters": [],
+						"root": "queue_state",
+						"transformers": []
+					}
+				},
+				"Vulnerable Product": {
+					"simple": "brand"
+				},
+				"occurred": {
+					"simple": "created_at"
+				},
+				"severity": {
+					"simple": "severity"
+				},
+				"source": {
+					"complex": {
+						"filters": [],
+						"root": "source",
+						"transformers": []
+					}
+				},
+				"dbotMirrorDirection": {
+					"simple": "mirror_direction"
+				},
+				"dbotMirrorId": {
+					"simple": "id"
+				},
+				"dbotMirrorInstance": {
+					"simple": "mirror_instance"
+				},
+				"Doppel Screenshot URL": {
+					"simple": "screenshot_url"
+				}
+			}
+		},
 		"Doppel Alert Domains": {
 			"dontMapEventToLabels": false,
 			"internalMapping": {

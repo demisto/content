@@ -1,0 +1,35 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "Doppel Alert Darkweb"
+    ],
+    "caseInsensitive": true,
+    "cliName": "doppelleakname",
+    "closeForm": false,
+    "content": true,
+    "description": "The name of the leak that contains the credential or card.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_doppelleakname",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "Doppel Leak Name",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": true,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
+}

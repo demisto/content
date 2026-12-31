@@ -26,6 +26,7 @@ from Doppel import (
     _get_last_fetch_datetime,
     _get_mirroring_fields,
     _get_remote_updated_incident_data_with_entry,
+    _align_card_last_four,
     _normalize_entity_content_for_grid,
     _reopen_entry_if_revived,
     _parse_fetch_timeout,
@@ -563,6 +564,224 @@ def test_get_remote_updated_incident_data_normalizes_entity_content():
 
     assert updated_alert is not None
     assert updated_alert["entity_content"] == [{"domain": "1.com"}]
+
+
+# Dark web alerts. All values below are made up.
+CRED_LEAK = {
+    "email": "jane.doe@example.com",
+    "password": "example-password",
+    "credential_url": "login.example.com",
+    "leak_name": "Example Leak",
+    "network": None,
+}
+CARD_LEAK_FROM_ALERT_LIST = {"bin": 411111, "card_last_4": "0042", "leak_name": "Example Card Leak"}
+CARD_LEAK_FROM_SINGLE_ALERT = {"bin": 411111, "card_last4": "0042", "leak_name": "Example Card Leak"}
+DARKWEB_INCIDENT_TYPE = "Doppel Alert Darkweb"
+DARKWEB_FIELD_KEYS = {
+    "Doppel Leaked Email": "email",
+    "Doppel Leaked Password": "password",
+    "Doppel Leak Name": "leak_name",
+    "Doppel Credential URL": "credential_url",
+    "Doppel Card BIN": "bin",
+    "Doppel Card Last Four": "card_last_4",
+}
+
+
+def _pack_json(relative_path):
+    """Load a content item of this pack."""
+    from pathlib import Path
+
+    return json.loads((Path(__file__).resolve().parents[2] / relative_path).read_text())
+
+
+def _first_row_value(mapping, alert):
+    """Evaluate an incoming mapper entry of the form entity_content -> [0].<key> against an alert."""
+    complex_mapping = mapping["complex"]
+    assert complex_mapping["root"] == "entity_content"
+    assert complex_mapping["filters"] == []
+    assert complex_mapping["transformers"] == []
+    assert complex_mapping["accessor"].startswith("[0].")
+    rows = alert["entity_content"]
+    return rows[0].get(complex_mapping["accessor"][len("[0].") :]) if rows else None
+
+
+def test_normalize_entity_content_for_grid_cred_leak():
+    """A credential leak becomes one row that holds the leak fields."""
+    assert _normalize_entity_content_for_grid({"cred_leaks": dict(CRED_LEAK)}) == [CRED_LEAK]
+
+
+@pytest.mark.parametrize("archetype", ["cred_leaks", "credit_card_leaks"])
+def test_normalize_entity_content_for_grid_leak_details_withheld(archetype):
+    """When Doppel returns no leak details, the row carries none of the leak fields."""
+    rows = _normalize_entity_content_for_grid({archetype: None})
+    assert rows == [{archetype: None}]
+    assert not set(rows[0]) & set(DARKWEB_FIELD_KEYS.values())
+
+
+def test_normalize_entity_content_for_grid_card_leak_from_alert_list():
+    """The alert list already names the last four digits card_last_4; the row is unchanged."""
+    rows = _normalize_entity_content_for_grid({"credit_card_leaks": dict(CARD_LEAK_FROM_ALERT_LIST)})
+    assert rows == [CARD_LEAK_FROM_ALERT_LIST]
+
+
+def test_normalize_entity_content_for_grid_card_leak_from_single_alert():
+    """A single alert names the last four digits card_last4; the row also gets card_last_4."""
+    rows = _normalize_entity_content_for_grid({"credit_card_leaks": dict(CARD_LEAK_FROM_SINGLE_ALERT)})
+    assert rows == [{"bin": 411111, "card_last4": "0042", "card_last_4": "0042", "leak_name": "Example Card Leak"}]
+    # An already-normalized row (a second pass) is not changed again.
+    assert _normalize_entity_content_for_grid(rows) == rows
+
+
+def test_align_card_last_four_keeps_existing_key():
+    """card_last_4 wins when a row has both keys, and rows without the alias are returned as-is."""
+    both = {"card_last_4": "0042", "card_last4": "9999"}
+    assert _align_card_last_four(both) is both
+    other = {"domain": "1.com"}
+    assert _align_card_last_four(other) is other
+    assert _align_card_last_four({"card_last4": None}) == {"card_last4": None, "card_last_4": None}
+
+
+@pytest.mark.parametrize(
+    "entity_content, expected",
+    [
+        ({"cred_leaks": dict(CRED_LEAK)}, {**dict.fromkeys(DARKWEB_FIELD_KEYS.values()), **CRED_LEAK}),
+        ({"cred_leaks": None}, dict.fromkeys(DARKWEB_FIELD_KEYS.values())),
+        (
+            {"credit_card_leaks": dict(CARD_LEAK_FROM_ALERT_LIST)},
+            {**dict.fromkeys(DARKWEB_FIELD_KEYS.values()), **CARD_LEAK_FROM_ALERT_LIST},
+        ),
+        ({"credit_card_leaks": None}, dict.fromkeys(DARKWEB_FIELD_KEYS.values())),
+    ],
+)
+def test_darkweb_alert_fetch_fills_leak_fields(entity_content, expected):
+    """A fetched dark web alert is classified and mapped into the leak fields by the pack's own content."""
+    alert = {
+        "id": "TST-1",
+        "created_at": "2026-07-31T13:18:52.149692",
+        "product": "darkweb",
+        "platform": next(iter(entity_content)),
+        "entity_content": entity_content,
+    }
+    raw = json.loads(_alert_to_incident(alert, {"mirror_direction": "Both"})["rawJSON"])
+
+    classifier = _pack_json("Classifiers/classifier-Doppel_Incident_Classifier.json")
+    assert classifier["transformer"] == {"simple": "product"}
+    assert classifier["keyTypeMap"][raw["product"]] == DARKWEB_INCIDENT_TYPE
+
+    section = _pack_json("Classifiers/classifier-Doppel_Incoming_Mapper.json")["mapping"][DARKWEB_INCIDENT_TYPE]
+    mapped = {name: _first_row_value(section["internalMapping"][name], raw) for name in DARKWEB_FIELD_KEYS}
+    assert mapped == {name: expected[key] for name, key in DARKWEB_FIELD_KEYS.items()}
+
+
+def test_darkweb_alert_mirroring_fills_leak_fields():
+    """Incoming mirroring reads a single alert, which names the last four digits card_last4."""
+    mock_client = MagicMock()
+    mock_client.get_alert.return_value = {
+        "id": "TST-1",
+        "queue_state": "doppel_review",
+        "product": "darkweb",
+        "entity_content": {"credit_card_leaks": dict(CARD_LEAK_FROM_SINGLE_ALERT)},
+        "audit_logs": [],
+    }
+
+    updated_alert, _entries = _get_remote_updated_incident_data_with_entry(mock_client, "TST-1", "2025-02-24T14:30:00.120000Z")
+
+    section = _pack_json("Classifiers/classifier-Doppel_Incoming_Mapper.json")["mapping"][DARKWEB_INCIDENT_TYPE]
+    mapped = {name: _first_row_value(section["internalMapping"][name], updated_alert) for name in DARKWEB_FIELD_KEYS}
+    assert mapped == {
+        "Doppel Leaked Email": None,
+        "Doppel Leaked Password": None,
+        "Doppel Leak Name": "Example Card Leak",
+        "Doppel Credential URL": None,
+        "Doppel Card BIN": 411111,
+        "Doppel Card Last Four": "0042",
+    }
+
+
+def _debug_log_text(debug_mock) -> str:
+    """Everything the mocked demisto.debug was called with, as one string."""
+    return " ".join(str(call.args[0]) for call in debug_mock.call_args_list)
+
+
+def test_darkweb_alert_mirroring_keeps_leak_details_out_of_debug_log(mocker):
+    """Incoming mirroring logs the alert id, not the alert, which can hold leaked credentials."""
+    debug_mock = mocker.patch.object(demisto, "debug")
+    mock_client = MagicMock()
+    mock_client.get_alert.return_value = {
+        "id": "TST-1",
+        "queue_state": "doppel_review",
+        "product": "darkweb",
+        "entity_content": {"cred_leaks": dict(CRED_LEAK)},
+        "audit_logs": [],
+    }
+
+    updated_alert, _entries = _get_remote_updated_incident_data_with_entry(mock_client, "TST-1", "2025-02-24T14:30:00.120000Z")
+
+    assert updated_alert["entity_content"] == [CRED_LEAK]
+    logged = _debug_log_text(debug_mock)
+    assert "TST-1" in logged
+    assert CRED_LEAK["password"] not in logged
+    assert CRED_LEAK["email"] not in logged
+
+
+def test_doppel_get_alerts_command_keeps_leak_details_out_of_debug_log(client, mocker):
+    """doppel-get-alerts logs how many alerts were returned, not the alerts."""
+    debug_mock = mocker.patch.object(demisto, "debug")
+    alert = {"id": "TST-1", "product": "darkweb", "entity_content": {"cred_leaks": dict(CRED_LEAK)}}
+    mocker.patch.object(client, "get_alerts", return_value={"alerts": [alert]})
+
+    result = doppel_get_alerts_command(client, {"product": "darkweb"})
+
+    assert result.outputs["alerts"][0]["id"] == "TST-1"
+    logged = _debug_log_text(debug_mock)
+    assert "1 alert(s)" in logged
+    assert CRED_LEAK["password"] not in logged
+    assert CRED_LEAK["email"] not in logged
+
+
+def test_darkweb_mapper_section_keeps_alert_data_out_of_labels():
+    """The dark web section does not copy the alert to labels, and reads the leak row for the six leak fields only."""
+    mapper = _pack_json("Classifiers/classifier-Doppel_Incoming_Mapper.json")["mapping"]
+    section = mapper[DARKWEB_INCIDENT_TYPE]
+    assert section["dontMapEventToLabels"] is True
+    reads_entity_content = {
+        name
+        for name, mapping in section["internalMapping"].items()
+        if mapping.get("simple", "").startswith("entity_content") or mapping.get("complex", {}).get("root") == "entity_content"
+    }
+    assert reads_entity_content == set(DARKWEB_FIELD_KEYS)
+
+
+def test_darkweb_incident_type_content_is_wired():
+    """The new type has its fields, layout items, outgoing mapping and the shared Doppel fields."""
+    incident_type = _pack_json("IncidentTypes/incidenttype-Doppel_Alert_Darkweb.json")
+    telco_type = _pack_json("IncidentTypes/incidenttype-Doppel_Alert_Telco.json")
+    assert incident_type["id"] == incident_type["name"] == DARKWEB_INCIDENT_TYPE
+    assert incident_type["layout"] == telco_type["layout"]
+
+    outgoing = _pack_json("Classifiers/classifier-Doppel_Outgoing_Mapper.json")["mapping"]
+    assert outgoing[DARKWEB_INCIDENT_TYPE] == outgoing["Doppel Alert Telco"]
+
+    layout = _pack_json("Layouts/layoutscontainer-Doppel_Incident_Layout.json")
+    layout_items = {
+        item["fieldId"]: item
+        for tab in layout["detailsV2"]["tabs"]
+        for section in tab.get("sections") or []
+        for item in section.get("items") or []
+        if item.get("fieldId")
+    }
+    for name in DARKWEB_FIELD_KEYS:
+        field = _pack_json(f"IncidentFields/incidentfield-{name.replace(' ', '_')}.json")
+        assert field["name"] == name
+        assert field["associatedTypes"] == [DARKWEB_INCIDENT_TYPE]
+        assert field["type"] == "shortText"
+        assert field["unsearchable"] is True
+        shown_for = layout_items[field["cliName"]]["filters"][0][0]["right"]["value"]["simple"]
+        assert shown_for == DARKWEB_INCIDENT_TYPE
+
+    for shared_field in ("Brand", "Entity", "Entity_State", "Link", "Notes", "Platform", "Product", "Queue_State", "Audit_Logs"):
+        associated = _pack_json(f"IncidentFields/incidentfield-Doppel_{shared_field}.json")["associatedTypes"]
+        assert DARKWEB_INCIDENT_TYPE in associated
 
 
 def test_get_mapping_fields_command(client, mocker):

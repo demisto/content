@@ -638,6 +638,186 @@
 										}
 									]
 								]
+							},
+							{
+								"endCol": 2,
+								"fieldId": "doppelleakedemail",
+								"height": 26,
+								"id": "5d0c7c1e-6f0b-4a53-9a55-2f3f6a1b0c11",
+								"index": 7,
+								"sectionItemType": "field",
+								"startCol": 0,
+								"filters": [
+									[
+										{
+											"ignoreCase": false,
+											"left": {
+												"isContext": true,
+												"value": {
+													"simple": "type"
+												}
+											},
+											"operator": "isEqualString",
+											"right": {
+												"isContext": false,
+												"value": {
+													"simple": "Doppel Alert Darkweb"
+												}
+											},
+											"type": "singleSelect"
+										}
+									]
+								]
+							},
+							{
+								"endCol": 2,
+								"fieldId": "doppelleakedpassword",
+								"height": 26,
+								"id": "8a4e2f67-1c9d-4b7e-8f21-7d5a9c3e4b22",
+								"index": 8,
+								"sectionItemType": "field",
+								"startCol": 0,
+								"filters": [
+									[
+										{
+											"ignoreCase": false,
+											"left": {
+												"isContext": true,
+												"value": {
+													"simple": "type"
+												}
+											},
+											"operator": "isEqualString",
+											"right": {
+												"isContext": false,
+												"value": {
+													"simple": "Doppel Alert Darkweb"
+												}
+											},
+											"type": "singleSelect"
+										}
+									]
+								]
+							},
+							{
+								"endCol": 2,
+								"fieldId": "doppelleakname",
+								"height": 26,
+								"id": "c3b1d9a2-7e44-4f0a-b6c8-1e2d3f4a5b33",
+								"index": 9,
+								"sectionItemType": "field",
+								"startCol": 0,
+								"filters": [
+									[
+										{
+											"ignoreCase": false,
+											"left": {
+												"isContext": true,
+												"value": {
+													"simple": "type"
+												}
+											},
+											"operator": "isEqualString",
+											"right": {
+												"isContext": false,
+												"value": {
+													"simple": "Doppel Alert Darkweb"
+												}
+											},
+											"type": "singleSelect"
+										}
+									]
+								]
+							},
+							{
+								"endCol": 2,
+								"fieldId": "doppelcredentialurl",
+								"height": 26,
+								"id": "e7f6a5b4-3c2d-4e1f-9a8b-6c5d4e3f2a44",
+								"index": 10,
+								"sectionItemType": "field",
+								"startCol": 0,
+								"filters": [
+									[
+										{
+											"ignoreCase": false,
+											"left": {
+												"isContext": true,
+												"value": {
+													"simple": "type"
+												}
+											},
+											"operator": "isEqualString",
+											"right": {
+												"isContext": false,
+												"value": {
+													"simple": "Doppel Alert Darkweb"
+												}
+											},
+											"type": "singleSelect"
+										}
+									]
+								]
+							},
+							{
+								"endCol": 2,
+								"fieldId": "doppelcardbin",
+								"height": 26,
+								"id": "1f2e3d4c-5b6a-4978-8695-a4b3c2d1e055",
+								"index": 11,
+								"sectionItemType": "field",
+								"startCol": 0,
+								"filters": [
+									[
+										{
+											"ignoreCase": false,
+											"left": {
+												"isContext": true,
+												"value": {
+													"simple": "type"
+												}
+											},
+											"operator": "isEqualString",
+											"right": {
+												"isContext": false,
+												"value": {
+													"simple": "Doppel Alert Darkweb"
+												}
+											},
+											"type": "singleSelect"
+										}
+									]
+								]
+							},
+							{
+								"endCol": 2,
+								"fieldId": "doppelcardlastfour",
+								"height": 26,
+								"id": "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c66",
+								"index": 12,
+								"sectionItemType": "field",
+								"startCol": 0,
+								"filters": [
+									[
+										{
+											"ignoreCase": false,
+											"left": {
+												"isContext": true,
+												"value": {
+													"simple": "type"
+												}
+											},
+											"operator": "isEqualString",
+											"right": {
+												"isContext": false,
+												"value": {
+													"simple": "Doppel Alert Darkweb"
+												}
+											},
+											"type": "singleSelect"
+										}
+									]
+								]
 							}
 						],
 						"maxW": 3,

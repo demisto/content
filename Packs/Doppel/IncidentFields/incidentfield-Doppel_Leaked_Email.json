@@ -1,0 +1,35 @@
+{
+    "associatedToAll": false,
+    "associatedTypes": [
+        "Doppel Alert Darkweb"
+    ],
+    "caseInsensitive": true,
+    "cliName": "doppelleakedemail",
+    "closeForm": false,
+    "content": true,
+    "description": "The email address or username in the leaked credential.",
+    "editForm": true,
+    "group": 0,
+    "hidden": false,
+    "id": "incident_doppelleakedemail",
+    "isReadOnly": false,
+    "locked": false,
+    "name": "Doppel Leaked Email",
+    "neverSetAsRequired": false,
+    "openEnded": false,
+    "ownerOnly": true,
+    "required": false,
+    "sla": 0,
+    "system": false,
+    "threshold": 72,
+    "type": "shortText",
+    "unmapped": false,
+    "unsearchable": true,
+    "useAsKpi": false,
+    "version": -1,
+    "fromVersion": "6.10.0",
+    "supportedModules": [
+        "agentix",
+        "xsiam"
+    ]
+}

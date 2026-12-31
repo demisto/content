@@ -58,6 +58,25 @@ The Doppel API returns up to 50,000 results for one alert search. When a fetch m
 - Fetch requests are unchanged when Doppel does not refuse the search.
 - The ***doppel-get-alerts*** command does not narrow a search. It returns an error that contains *result_window_exceeded*. Narrow the search with *created_after* and *created_before*, or with *last_activity_timestamp* and *last_activity_before*.
 
+## Dark web alerts
+
+Dark web alerts (credential leaks and credit card leaks) are created with the **Doppel Alert Darkweb** incident type. The leak details of the alert are mapped to these incident fields:
+
+| **Incident field** | **Leak type** | **Content** |
+| --- | --- | --- |
+| Doppel Leaked Email | Credential leak | The email address or username in the leaked credential. |
+| Doppel Leaked Password | Credential leak | The password in the leaked credential, in clear text. |
+| Doppel Credential URL | Credential leak | The URL the leaked credential was used for. |
+| Doppel Leak Name | Credential leak, credit card leak | The name of the leak. |
+| Doppel Card BIN | Credit card leak | The bank identification number (BIN) of the leaked card. |
+| Doppel Card Last Four | Credit card leak | The last four digits of the leaked card. |
+
+- Doppel returns the leak details only when the credentials of the instance are allowed to view dark web data. With API Version V1, this requires the **User API Key** of a user who has access to dark web data. With API Version V2, the API client needs the `leaked_credential.read` scope. When Doppel does not return the leak details, the incident is still created with the **Doppel Alert Darkweb** incident type and the leak fields stay empty.
+- The leaked password is stored in clear text. Every user who can view the incident can read the **Doppel Leaked Password** field. Limit access to **Doppel Alert Darkweb** incidents accordingly.
+- The leak details are also part of the alert data that the integration fetches, and of the alert's entity content that the incoming mapper stores in the Doppel entity content grid fields. The layout does not show these grid fields for **Doppel Alert Darkweb** incidents. The leak details are not copied to the incident labels.
+- When incoming mirroring is enabled, the leak fields are updated together with the other mirrored fields.
+- Dark web alerts that were fetched by an earlier version of the pack were created without a Doppel incident type. They are not reclassified.
+
 ## Commands
 
 You can execute these commands from the Cortex XSOAR CLI, as part of an automation, or in a playbook.

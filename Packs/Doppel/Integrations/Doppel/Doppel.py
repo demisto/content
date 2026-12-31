@@ -52,6 +52,10 @@ RESULT_WINDOW_EXCEEDED_CODE = "result_window_exceeded"
 # lastRun key that holds the upper time limit of a fetch range while a refused backlog is read.
 # It is written only after Doppel refused a fetch search, and removed once that range is read.
 FETCH_WINDOW_END_KEY = "fetch_window_end"
+# Last four digits of a leaked card in a dark web alert's entity_content. The alert list names
+# the key card_last_4 and a single alert names it card_last4; the incoming mapper reads the first.
+CARD_LAST_FOUR_KEY = "card_last_4"
+CARD_LAST_FOUR_ALIAS = "card_last4"
 
 # Queue states that mean the alert needs attention again. When Doppel's Revival
 # Monitoring reopens an alert (same alert id, no new row), it lands in doppel_review
@@ -61,7 +65,7 @@ ACTIVE_QUEUE_STATES = {"doppel_review", "actioned", "needs_confirmation"}
 # Client attribution sent with every Doppel API request (usage attribution only; the header
 # is optional server-side and never affects request handling). The version is the pack
 # version and must be bumped on each release (pack_metadata.json is not readable at runtime).
-PACK_VERSION = "1.5.0"
+PACK_VERSION = "1.6.0"
 CLIENT_ATTRIBUTION = f"xsoar/{PACK_VERSION}"
 
 # --- API V2 (OAuth 2.0 client credentials) constants ---
@@ -387,13 +391,32 @@ class Client(BaseClient):
 """ HELPER FUNCTIONS """
 
 
+def _align_card_last_four(row: dict[str, Any]) -> dict[str, Any]:
+    """
+    Give a credit card leak row the ``card_last_4`` key the incoming mapper reads.
+
+    Doppel names the last four digits ``card_last_4`` in the alert list (fetch) and ``card_last4``
+    on a single alert (incoming mirroring). The original key is kept.
+    """
+    if CARD_LAST_FOUR_ALIAS in row and CARD_LAST_FOUR_KEY not in row:
+        return {**row, CARD_LAST_FOUR_KEY: row[CARD_LAST_FOUR_ALIAS]}
+    return row
+
+
 def _normalize_entity_content_for_grid(entity_content: Any) -> list[dict[str, Any]]:
     """
-    Convert Doppel entity_content into a list of row dicts for the grid incident field.
+    Convert Doppel entity_content into a list of row dicts for the incident fields.
 
     Domains alerts nest fields under ``root_domain``; the XSOAR grid field expects a list of
     flat objects whose keys match the grid columns (domain, registrar, ip_address, ...).
+    Dark web alerts nest the leak under ``cred_leaks`` or ``credit_card_leaks``; the incoming
+    mapper reads the leak fields from the first row.
     """
+    return [_align_card_last_four(row) for row in _entity_content_rows(entity_content)]
+
+
+def _entity_content_rows(entity_content: Any) -> list[dict[str, Any]]:
+    """Return Doppel entity_content as a list of flat row dicts."""
     if not entity_content:
         return []
     if isinstance(entity_content, list):
@@ -594,7 +617,8 @@ def _get_remote_updated_incident_data_with_entry(
         except Exception as e:
             demisto.debug(f"Doppel - Failed to attach screenshot for {doppel_alert_id}: {e}")
 
-    demisto.debug(f"Successfully returning the updated alert and entries: {updated_doppel_alert, entries}")
+    # Log only the alert id and the entry count: the alert can hold leaked credentials.
+    demisto.debug(f"Successfully returning the updated alert {doppel_alert_id} with {len(entries)} entries.")
     return updated_doppel_alert, entries
 
 
@@ -914,7 +938,8 @@ def doppel_get_alerts_command(client: Client, args: dict[str, Any]) -> CommandRe
                 f"and run the command again. Doppel API response: {str(exception)}"
             )
         raise Exception(f"No alerts were found with the given parameters :- {str(exception)}.")
-    demisto.debug(f"Results received: {results}")
+    # Log only the alert count: the alerts can hold leaked credentials.
+    demisto.debug(f"Results received: {len(results.get('alerts') or [])} alert(s).")
 
     alerts = results.get("alerts")
     title = "Alert Summary"
