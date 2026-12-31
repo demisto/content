@@ -8,7 +8,7 @@ commonfields:
   version: -1
 name: CertificateManagerSaaS
 display: Certificate Manager SaaS
-description: Search, inspect and enrich certificates held in CyberArk Certificate Manager SaaS, including where each certificate is installed and which application owns it.
+description: Searches, inspects and enriches certificates held in CyberArk Certificate Manager SaaS, including where each certificate is installed and which application owns it.
 configuration:
 - name: url
   display: Server URL
@@ -18,7 +18,6 @@ configuration:
   required: true
   section: Connect
 - name: credentials
-  display: API Key
   displaypassword: API Key
   additionalinfo: The Certificate Manager SaaS API key. Only the password half of the credential is used - leave the user name empty, or pick a saved credential from the vault.
   type: 9
@@ -26,7 +25,6 @@ configuration:
   hiddenusername: true
   section: Connect
 - name: keystore_passphrase
-  display: Keystore passphrase
   displaypassword: Keystore passphrase
   additionalinfo: Encrypts the private key in a keystore download when the command gets no passphrase argument. Pick a saved credential from the vault; only the password is used.
   type: 9
@@ -35,12 +33,14 @@ configuration:
   section: Connect
 - name: insecure
   display: Trust any certificate (not secure)
+  additionalinfo: Whether to skip TLS certificate verification. Use it only for testing.
   type: 8
   required: false
   section: Connect
   advanced: true
 - name: proxy
   display: Use system proxy settings
+  additionalinfo: Whether to use the system proxy settings.
   type: 8
   required: false
   section: Connect
@@ -74,26 +74,27 @@ configuration:
 - name: incidentFetchInterval
   display: Incidents Fetch Interval
   defaultvalue: '1'
-  additionalinfo: How often the platform polls this instance for expiring certificates, in minutes.
+  additionalinfo: How often Cortex polls this instance for expiring certificates, in minutes.
   type: 19
   required: false
   section: Collect
   advanced: true
 - name: isFetch
   display: Fetch incidents
-  additionalinfo: When selected, expiring certificates and failed key-compromise revocations are polled for and turned into incidents.
+  additionalinfo: Whether to poll for expiring certificates and failed key-compromise revocations and turn them into incidents.
   type: 8
   required: false
   section: Collect
 - name: incidentType
   display: Incident type
+  additionalinfo: 'Leave it empty: the pack''s classifier sets the incident type (CertManagerSaaS Certificate Expiry or CertManagerSaaS Revocation Failed).'
   type: 13
   required: false
   section: Collect
 - name: fetch_expiry_days
   display: Expiry window (days)
   defaultvalue: '30'
-  additionalinfo: Watch certificates expiring within this many days (current, active versions only; a renewed certificate's old version raises no incident). One incident is created per threshold crossed - 30 days (High) and 7 days (Critical); a wider window adds a Medium incident when it is entered. A certificate first seen past several thresholds, as on the first fetch, gets one incident for the most severe one. Applied as a server-side filter, so the size of the tenant does not affect the cost of a fetch.
+  additionalinfo: Watches certificates expiring within this many days (current, active versions only; a renewed certificate's old version raises no incident). One incident is created per threshold crossed - 30 days (High) and 7 days (Critical); a wider window adds a Medium incident when it is entered. A certificate first seen past several thresholds, as on the first fetch, gets one incident for the most severe one. Applied as a server-side filter, so the size of the tenant does not affect the cost of a fetch.
   type: 0
   required: false
   section: Collect
@@ -144,10 +145,10 @@ script:
       description: The serial number of the certificate.
       type: String
     - contextPath: Certificate.ValidityNotBefore
-      description: The timestamp from which the certificate is valid.
+      description: The timestamp from which the certificate is valid, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: Certificate.ValidityNotAfter
-      description: The timestamp at which the certificate expires.
+      description: The timestamp at which the certificate expires, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: Certificate.SHA256
       description: The SHA-256 digest of the certificate.
@@ -183,7 +184,7 @@ script:
       description: The Certificate Manager SaaS status of the certificate.
       type: String
     - contextPath: CertManagerSaaS.Certificate.ValidTo
-      description: The timestamp at which the certificate expires.
+      description: The timestamp at which the certificate expires, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.DaysUntilExpiry
       description: Whole days remaining until the certificate expires. Negative once expired.
@@ -216,14 +217,14 @@ script:
       description: The certificate status, matched exactly and case-insensitively.
       required: false
     - name: expires_in_days
-      description: Keep only certificates expiring within this many days.
+      description: The maximum number of days until expiry of the certificates to return.
       required: false
     - name: limit
-      description: Maximum number of certificates to return.
+      description: The maximum number of certificates to return.
       defaultValue: '50'
       required: false
     - name: max_pages
-      description: Maximum number of 100-certificate pages to scan while applying the client-side criteria.
+      description: The maximum number of 100-certificate pages to scan while applying the client-side criteria.
       defaultValue: '50'
       required: false
     outputs:
@@ -255,10 +256,10 @@ script:
       description: The issuer distinguished name of the certificate.
       type: String
     - contextPath: CertManagerSaaS.Certificate.ValidFrom
-      description: The timestamp from which the certificate is valid.
+      description: The timestamp from which the certificate is valid, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.ValidTo
-      description: The timestamp at which the certificate expires.
+      description: The timestamp at which the certificate expires, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.ValidityPeriodSeconds
       description: The validity period of the certificate, in seconds.
@@ -288,7 +289,7 @@ script:
       description: How the certificate entered the Certificate Manager SaaS inventory.
       type: String
     - contextPath: CertManagerSaaS.Certificate.LastModifiedTime
-      description: When the certificate record was last modified.
+      description: When the certificate record was last modified, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.SubjectAlternativeNames
       description: The subject alternative names of the certificate.
@@ -363,7 +364,7 @@ script:
       description: The revocation reason on the CA's revocation list.
       type: String
     - contextPath: CertManagerSaaS.Certificate.GlobalRevocation.RevokedTime
-      description: When the CA revoked the certificate, from its revocation list.
+      description: When the CA revoked the certificate, from its revocation list, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.TLSEndpoints.ID
       description: The identifier of a TLS server endpoint serving the certificate.
@@ -420,7 +421,7 @@ script:
       description: The Certificate Manager SaaS status of the certificate.
       type: String
     - contextPath: CertManagerSaaS.Certificate.ValidTo
-      description: The timestamp at which the certificate expires.
+      description: The timestamp at which the certificate expires, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.DaysUntilExpiry
       description: Whole days remaining until the certificate expires. Negative once expired.
@@ -474,7 +475,7 @@ script:
       description: The revocation reason on the CA's revocation list.
       type: String
     - contextPath: CertManagerSaaS.Certificate.GlobalRevocation.RevokedTime
-      description: When the CA revoked the certificate, from its revocation list.
+      description: When the CA revoked the certificate, from its revocation list, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.Installations.Host
       description: The normalized device host of the installation. Present only when "include_machine_details" is true and the machine exposes one.
@@ -501,11 +502,11 @@ script:
       defaultValue: 'false'
       required: false
     - name: limit
-      description: Maximum number of certificates to return.
+      description: The maximum number of certificates to return.
       defaultValue: '50'
       required: false
     - name: max_pages
-      description: Maximum number of 100-certificate pages to scan.
+      description: The maximum number of 100-certificate pages to scan.
       defaultValue: '50'
       required: false
     outputs:
@@ -525,7 +526,7 @@ script:
       description: The Certificate Manager SaaS status of the certificate.
       type: String
     - contextPath: CertManagerSaaS.Certificate.ValidTo
-      description: The timestamp at which the certificate expires.
+      description: The timestamp at which the certificate expires, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.DaysUntilExpiry
       description: Whole days remaining until the certificate expires. Negative once expired.
@@ -543,7 +544,7 @@ script:
     description: Lists the applications defined in Certificate Manager SaaS.
     arguments:
     - name: limit
-      description: Maximum number of applications to return.
+      description: The maximum number of applications to return.
       defaultValue: '50'
       required: false
     outputs:
@@ -560,7 +561,7 @@ script:
     description: Lists the machines known to Certificate Manager SaaS. This endpoint returns metadata only - use cmsaas-machine-get for a machine's connection details.
     arguments:
     - name: limit
-      description: Maximum number of machines to return.
+      description: The maximum number of machines to return.
       defaultValue: '50'
       required: false
     outputs:
@@ -580,10 +581,10 @@ script:
       description: The identifier of the VSatellite the machine is reached through.
       type: String
     - contextPath: CertManagerSaaS.Machine.CreationDate
-      description: When the machine record was created.
+      description: When the machine record was created, in ISO 8601 format (e.g., 2026-01-15T12:34:56.789+00:00).
       type: Date
     - contextPath: CertManagerSaaS.Machine.ModificationDate
-      description: When the machine record was last modified.
+      description: When the machine record was last modified, in ISO 8601 format (e.g., 2026-01-15T12:34:56.789+00:00).
       type: Date
   - name: cmsaas-machine-get
     description: Retrieves a single machine, including its connection details. This is the only place a device host is exposed.
@@ -614,6 +615,7 @@ script:
       description: The non-secret connection details of the machine (address, port, vault or project identifiers). Only allow-listed keys are returned.
       type: Unknown
   - name: cmsaas-certificate-revoke
+    execution: true
     description: 'Revokes a certificate. This command is destructive and cannot be undone: restrict it through Integration Permissions if only some analysts should be able to run it.'
     arguments:
     - name: fingerprint
@@ -631,7 +633,7 @@ script:
       defaultValue: UNSPECIFIED
       required: false
     - name: comment
-      description: Free text stored on the revocation. Use it to record the case or incident this revocation was performed for, so the action is traceable from Certificate Manager SaaS back to Cortex.
+      description: The free text stored on the revocation. Use it to record the case or incident this revocation was performed for, so the action is traceable from Certificate Manager SaaS back to Cortex.
       required: false
     outputs:
     - contextPath: CertManagerSaaS.Certificate.ID
@@ -647,7 +649,7 @@ script:
       description: The Certificate Manager SaaS status of the certificate.
       type: String
     - contextPath: CertManagerSaaS.Certificate.ValidTo
-      description: The timestamp at which the certificate expires.
+      description: The timestamp at which the certificate expires, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.Revocation.Status
       description: The revocation status of the certificate.
@@ -668,7 +670,7 @@ script:
       description: The revocation reason on the CA's revocation list.
       type: String
     - contextPath: CertManagerSaaS.Certificate.GlobalRevocation.RevokedTime
-      description: When the CA revoked the certificate, from its revocation list.
+      description: When the CA revoked the certificate, from its revocation list, in ISO 8601 format (e.g., 2026-01-15T12:34:56Z).
       type: Date
     - contextPath: CertManagerSaaS.Certificate.SourceBrand
       description: The brand of the integration that returned the certificate. Route follow-up commands for this certificate to that integration.
@@ -767,7 +769,7 @@ script:
       description: The subject distinguished name of the certificate request.
       type: String
     - contextPath: CertManagerSaaS.CertificateRequest.CreationDate
-      description: When the certificate request was created.
+      description: When the certificate request was created, in ISO 8601 format (e.g., 2026-01-15T12:34:56.789+00:00).
       type: Date
   - name: cmsaas-certificate-request-status
     description: Retrieves the status of a certificate request, including the identifiers of any certificates it produced and the reason it failed.
@@ -801,10 +803,10 @@ script:
       description: The validity period of the certificate request, as an ISO 8601 duration.
       type: String
     - contextPath: CertManagerSaaS.CertificateRequest.CreationDate
-      description: When the certificate request was created.
+      description: When the certificate request was created, in ISO 8601 format (e.g., 2026-01-15T12:34:56.789+00:00).
       type: Date
     - contextPath: CertManagerSaaS.CertificateRequest.ModificationDate
-      description: When the certificate request was last modified.
+      description: When the certificate request was last modified, in ISO 8601 format (e.g., 2026-01-15T12:34:56.789+00:00).
       type: Date
     - contextPath: CertManagerSaaS.CertificateRequest.CertificateAuthorityOrderID
       description: The order identifier assigned by the certificate authority.
@@ -830,7 +832,7 @@ script:
       defaultValue: PEM
       required: false
     - name: chain_order
-      description: Which certificates of the chain to include, and in what order. Only meaningful for PEM. Omit it to use the tenant default.
+      description: The certificates of the chain to include, and their order. Only meaningful for PEM. Omit it to use the tenant default.
       auto: PREDEFINED
       predefined:
       - EE_ONLY

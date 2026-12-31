@@ -8,6 +8,7 @@ own suites exercise the shared commands end to end through their clients.
 import base64
 import json
 import os
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -148,7 +149,7 @@ def test_client_names_the_product_when_graphql_returns_errors(client: Certificat
     "case, status_code, expected_message",
     [
         ("uses the product message for a known status", 401, "Example credential rejected."),
-        ("falls back to the shared 404 message", 404, "not available on this tenant"),
+        ("falls back to the shared 404 message without an errors body", 404, "not available on this tenant"),
         ("names the product for any other status", 500, "Request to Example Product failed with HTTP 500"),
     ],
 )
@@ -161,6 +162,29 @@ def test_client_raise_http_error(
     # act / assert
     with pytest.raises(Exception, match=expected_message):
         client.search_certificates(first=1)
+
+
+@pytest.mark.parametrize(
+    "case, errors, expected_message",
+    [
+        (
+            "quotes the error and its code",
+            [{"code": 10051, "message": "Unable to find certificateData for key cert-1", "args": []}],
+            "Not found (HTTP 404): Unable to find certificateData for key cert-1 (error 10051)",
+        ),
+        ("quotes an error without a code", [{"message": "Gone"}], "Not found (HTTP 404): Gone"),
+        ("ignores errors without a message", [{"code": 1}], "Not found (HTTP 404). This endpoint is not available"),
+    ],
+)
+def test_client_raise_http_error_quotes_the_404_errors_body(
+    case: str, errors: list, expected_message: str, client: CertificateManagerClient, requests_mock
+):
+    # arrange
+    requests_mock.get(f"{BASE_URL}/outagedetection/v1/certificaterequests/req-1", status_code=404, json={"errors": errors})
+
+    # act / assert
+    with pytest.raises(Exception, match=re.escape(expected_message)):
+        client.get_certificate_request("req-1")
 
 
 def test_revocation_verdict_attributes_the_description_to_the_vendor():
@@ -957,9 +981,10 @@ def test_build_certificate_request_body_clones_the_subject_on_a_key_generating_r
 
     # assert
     assert body["renewType"] == "CLONED_CSR_WITH_NEW_PRIVATE_KEY", "otherwise fields left out of csrAttributes are dropped"
-    assert body["csrAttributes"] == {"commonName": "new.example.com", "keyTypeParameters": {"keyType": "RSA"}}, (
-        "the service copies the old subject and SANs; sending SANs could turn an IP SAN into a DNS name"
-    )
+    assert body["csrAttributes"] == {
+        "commonName": "new.example.com",
+        "keyTypeParameters": {"keyType": "RSA"},
+    }, "the service copies the old subject and SANs; sending SANs could turn an IP SAN into a DNS name"
 
 
 def test_build_certificate_request_body_sends_no_renew_type_for_a_new_certificate_or_a_csr():
@@ -1097,9 +1122,9 @@ def test_fetch_incidents_raises_the_most_severe_threshold_each_certificate_has_c
     ], "crit.example.com is past both thresholds, so only the Critical one is raised"
     assert [json.loads(incident["rawJSON"])["CrossedThresholdDays"] for incident in incidents] == [30, 7, 30]
     assert {incident["type"] for incident in incidents} == {EXPIRY_TYPE}
-    assert {json.loads(incident["rawJSON"])["IssueType"] for incident in incidents} == {EXPIRY_TYPE}, (
-        "the Common pack classifier types the issue from this key; XSIAM ignores the incident's type"
-    )
+    assert {json.loads(incident["rawJSON"])["IssueType"] for incident in incidents} == {
+        EXPIRY_TYPE
+    }, "the Common pack classifier types the issue from this key; XSIAM ignores the incident's type"
     assert next_run["raised_expiry_thresholds"] == {"B" * 40: 30, "A" * 40: 7, "C" * 40: 30}
 
 
