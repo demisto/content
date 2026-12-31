@@ -460,25 +460,7 @@ def get_family_info_command(args: dict, intezer_api: IntezerApi) -> CommandResul
 
 
 def submit_alert_command(args: dict, intezer_api: IntezerApi) -> CommandResults:
-    raw_alert_data = args.get("raw_alert")
-    definition_mapping = json.loads(args["mapping"])
-    source = args.get("source")
-
-    if isinstance(raw_alert_data, str):
-        raw_alert_data = json.loads(raw_alert_data)
-
-    alert = Alert.send(raw_alert=raw_alert_data, source=source, alert_mapping=definition_mapping, api=intezer_api)
-
-    alert_id = alert.alert_id
-
-    context_json = {"ID": alert_id, "Status": "Created"}
-
-    return CommandResults(
-        outputs_prefix="Intezer.Alert",
-        outputs_key_field="ID",
-        outputs=context_json,
-        readable_output=f"Alert created successfully: {alert_id}",
-    )
+    raise DemistoException("This command is deprecated. Intezer no longer supports submitting raw alerts.")
 
 
 def submit_suspected_phishing_email_command(args: dict, intezer_api: IntezerApi) -> CommandResults:
