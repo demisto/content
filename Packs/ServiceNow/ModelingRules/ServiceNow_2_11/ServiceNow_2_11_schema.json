@@ -287,6 +287,98 @@
     "log_level": {
       "type": "string",
       "is_array": false
+    },
+    "login_status": {
+      "type": "string",
+      "is_array": false
+    },
+    "login_failure_reason": {
+      "type": "string",
+      "is_array": false
+    },
+    "ip": {
+      "type": "string",
+      "is_array": false
+    },
+    "authentication_method_used": {
+      "type": "string",
+      "is_array": false
+    },
+    "login_client": {
+      "type": "string",
+      "is_array": false
+    },
+    "mfa_enforced": {
+      "type": "string",
+      "is_array": false
+    },
+    "mfa_factor_used": {
+      "type": "string",
+      "is_array": false
+    },
+    "privileged_user": {
+      "type": "string",
+      "is_array": false
+    },
+    "idp_used": {
+      "type": "string",
+      "is_array": false
+    },
+    "device_name": {
+      "type": "string",
+      "is_array": false
+    },
+    "name": {
+      "type": "string",
+      "is_array": false
+    },
+    "parm1": {
+      "type": "string",
+      "is_array": false
+    },
+    "parm2": {
+      "type": "string",
+      "is_array": false
+    },
+    "instance": {
+      "type": "string",
+      "is_array": false
+    },
+    "user_name": {
+      "type": "string",
+      "is_array": false
+    },
+    "action": {
+      "type": "string",
+      "is_array": false
+    },
+    "changed_for_user": {
+      "type": "string",
+      "is_array": false
+    },
+    "changed_for_user_name": {
+      "type": "string",
+      "is_array": false
+    },
+    "ip_address": {
+      "type": "string",
+      "is_array": false
+    },
+    "source_table": {
+      "type": "string",
+      "is_array": false
+    },
+    "record_id": {
+      "type": "string",
+      "is_array": false
+    },
+    "transaction_url": {
+      "type": "string",
+      "is_array": false
+    },
+    "event_name": {
+      "type": "string",
+      "is_array": false
     }
   }
 }

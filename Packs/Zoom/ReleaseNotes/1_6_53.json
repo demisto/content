@@ -1,0 +1,4 @@
+{
+    "breakingChanges": true,
+    "breakingChangesNotes": "The *xdm.event.type* field now holds the XDM story type (authentication, entity management, alert) instead of the log type (operation_log / activity_log). Update queries and correlation rules that filter on this field."
+}
