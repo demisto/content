@@ -7,32 +7,36 @@ Mimecast uses quotas per period of time (i.e. rate limits) that apply to every A
 
 ## Configure Mimecast v2 in Cortex
 
-   | **Parameter** | **Required** |
-   | --- | --- |
-   | BaseUrl - API url including region, For example https://api.services.mimecast.com | True |
-   | Client ID | False |
-   | Client Secret | False |
-   | App ID | False |
-   | User Email Address (Use for auto token refresh) | False |
-   | Password | False |
-   | App key | False |
-   | AccessKey | False |
-   | SecretKey | False |
-   | Trust any certificate (not secure) | False |
-   | Use system proxy settings | False |
-   | Fetch incidents | False |
-   | Fetch URL incidents | False |
-   | Fetch attachment incidents | False |
-   | Fetch impersonation incidents | False |
-   | Incident type | False |
-   | Hours before first fetch to retrieve incidents | False |
-   | Incident type | False |
-   | Fetch incidents | False |
-   | Incident type | False |
-   | Fetch incidents | False |
-   | Incident type | False |
-   | Fetch incidents | False |
-   | Incidents Fetch Interval | False |
+| **Parameter** | **Description** | **Required** |
+| --- | --- | --- |
+| BaseUrl - API url |  | True |
+| Client ID | For API 2.0 |  |
+| Client Secret | For API 2.0 |  |
+| App ID | For API 1.0 |  |
+| User Email Address (Use for auto token refresh) | For API 1.0 | False |
+| Password |  | False |
+| App Key | For API 1.0 | False |
+| AccessKey | For API 1.0 | False |
+| Secret Key | For API 1.0 | False |
+| Fetch incidents |  | False |
+| Fetch incident types | Fetch specific incident types. Default value is "All". | False |
+| Incident type |  | False |
+| Hours before first fetch to retrieve incidents |  | False |
+| Max fetch limit | Limit for each fetched incident type. Recommended value is 100. Maximum value is 200. | False |
+| Url Incidents - Scan Result | The scan result to filter URL logs by. | False |
+| Url Incidents - Route | The email route to filter URL logs by. | False |
+| Attachments Incidents - Result | The scan result to filter attachment logs by. | False |
+| Attachments Incidents - Route | The email route to filter attachment logs by. | False |
+| Impersonation Incidents - Tagged Malicious | The malicious tag status to filter impersonation logs by. Options are tagged as malicious \(True\), not tagged as malicious \(False\), or both \(Any\). | False |
+| Impersonation Incidents - Identifiers | The identifiers to filter impersonation logs by. | False |
+| Impersonation Incidents - Actions | The actions to filter impersonation logs by. A log matches if one of these actions was taken. | False |
+| Impersonation Incidents - Search Field | The field to search with the Impersonation Incidents - Search Query value. Requires a search query. | False |
+| Impersonation Incidents - Search Query | The text to search for within the Impersonation Incidents - Search Field. If no search field is selected, all fields are searched. | False |
+| Held Messages Incidents - Search Field | The field to search with the Held Messages Incidents - Search Value. Ignored if no search value is set. | False |
+| Held Messages Incidents - Search Value | The text to search for within the Held Messages Incidents - Search Field. If no search field is selected, all fields are searched. | False |
+| Trust any certificate (not secure) |  | False |
+| Use system proxy settings |  | False |
+| Incidents Fetch Interval | Set the Incidents Fetch Interval to a maximum of 15 minutes if the number of incidents is expected to exceed the specified max fetch limit in each fetch cycle. | False |
 
 > **Note:** The fields `User Email Address (Use for auto token refresh)` and `Password` are not mandatory fields. You will only need them if you have expiry set on the auth of the user account you use to create the API keys. They will be used to auto refresh the API key once it expires.
 
