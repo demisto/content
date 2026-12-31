@@ -1,0 +1,73 @@
+# ============================================================
+# command_examples.txt  (TaegisXDRv3)
+# Used by: demisto-sdk generate-docs -i TaegisXDRv3.yml -e command_examples.txt
+#
+# demisto-sdk RUNS every non-comment line in the XSOAR playground and embeds the
+# real Context + Human Readable output in README.md. Lines starting with # are
+# skipped (demisto_sdk generate_integration_doc.command_example_filter).
+#
+# !! A command that ERRORS is silently dropped from README.md !!
+# (demisto_sdk generate_docs/common.py build_example_dict keeps only error-free runs.)
+# On Cortex XSOAR 8, a Standard API key acts as a user with an empty username,
+# so demisto-sdk cannot find a Playground and every example fails. Run the
+# examples in a dedicated scratch incident instead; never a real incident, since
+# the runner clears the target's context (!DeleteContext all=yes) before each one.
+#
+# Run ONLY against the Labs & Simulations demo tenant, never a customer tenant.
+#
+# Filled values (demo tenant 96072, Smiths Cogwheels):
+#   investigation c4d2df05-...  = XSOAR #133 "[Demo] Multi-vendor endpoint detections"
+#   comment       915e2b3f-...  = comment mirrored from XSOAR onto #133
+#   alert         alert://priv:event-filter:96072:... = first alert on #133
+#   user email    = "Demo User" persona (published as user5@example.com)
+#   test inv      375d0b2a-...  = INV01461 / XSOAR #136, throwaway (mutated, archived, closed)
+#   endpoint      67f2ce00-...  = PCNL0009 (SentinelOne), read-only fetch-endpoint
+#   isolate       4afb1e71-...  = Delve_Win10_3 (Red Cloak); it WILL be isolated.
+#                 isolateAsset only works for Red Cloak agents; the Taegis UI
+#                 isolates third-party EDRs through executeAction instead.
+#   playbook      UGxheWJvb2tJbnN0YW5jZTow... = playbook instance on the demo tenant; it WILL run
+#   execution     UGxheWJvb2tFeGVjdXRpb246... = execution from a manual run of that playbook
+#
+# Before generating, replace user5@example.com with a real demo-tenant user email.
+# After generating, scrub README.md: generated output carries personal and lab
+# identifiers (user emails and names, instance client IDs, public IPs, cloud
+# tenant and object IDs) that must not be published.
+#
+# Not listed (mirroring hooks called by the engine, plus its manual test command):
+#   get-modified-remote-data, get-remote-data, update-remote-system, get-mapping-fields,
+#   taegis-update-remote-system
+# ============================================================
+
+# --- Read-only ---
+!taegis-fetch-investigation id="c4d2df05-6707-46e9-b45d-3b7118992097"
+!taegis-fetch-comments id="c4d2df05-6707-46e9-b45d-3b7118992097"
+!taegis-fetch-comment id="915e2b3f-6ab0-4e22-a8f4-1c4c67639837"
+!taegis-fetch-investigation-alerts id="c4d2df05-6707-46e9-b45d-3b7118992097" page=0 page_size=5
+!taegis-fetch-alerts cql_query="FROM alert WHERE severity >= 0.6 EARLIEST=-30d" limit=1
+!taegis-fetch-alerts ids="alert://priv:event-filter:96072:1769776741055:8423be6b-a70d-5a9f-a8ae-f9477c3eaea8"
+!taegis-fetch-assets page=0 page_size=5
+!taegis-fetch-endpoint id="67f2ce00-8af0-40d3-b6fa-913014fabb8c"
+!taegis-fetch-users email="user5@example.com"
+!taegis-fetch-playbook-execution id="UGxheWJvb2tFeGVjdXRpb246M2JjNTNkM2QtMjNkMy00OGVjLWI4YjctMzAxMmU0ODhmZmZl"
+!taegis-get-remote-data id="375d0b2a-f805-43d6-b29c-98d7439e20a3"
+
+# --- Mutating: create (each docs run creates one new investigation) ---
+!taegis-create-investigation title="XSOAR docs generation test" priority=4 status=OPEN type=SECURITY_INVESTIGATION key_findings="Created by demisto-sdk generate-docs" assignee_id="@customer"
+!taegis-create-sharelink id="375d0b2a-f805-43d6-b29c-98d7439e20a3" type=investigationId
+
+# --- Mutating: comments and evidence on the throwaway investigation ---
+!taegis-create-comment id="375d0b2a-f805-43d6-b29c-98d7439e20a3" comment="Comment created from Cortex XSOAR"
+!taegis-update-comment id="915e2b3f-6ab0-4e22-a8f4-1c4c67639837" comment="Comment updated from Cortex XSOAR"
+!taegis-add-evidence-to-investigation id="375d0b2a-f805-43d6-b29c-98d7439e20a3" alerts="alert://priv:event-filter:96072:1769776741055:8423be6b-a70d-5a9f-a8ae-f9477c3eaea8"
+
+# --- Mutating: investigation state (order matters) ---
+!taegis-update-investigation id="375d0b2a-f805-43d6-b29c-98d7439e20a3" status=ACTIVE priority=3 key_findings="Updated from Cortex XSOAR"
+!taegis-push-assignee-status id="375d0b2a-f805-43d6-b29c-98d7439e20a3" assignee_id="@customer" status=AWAITING_ACTION
+!taegis-archive-investigation id="375d0b2a-f805-43d6-b29c-98d7439e20a3"
+!taegis-unarchive-investigation id="375d0b2a-f805-43d6-b29c-98d7439e20a3"
+!taegis-update-alert-status ids="alert://priv:event-filter:96072:1769776741055:8423be6b-a70d-5a9f-a8ae-f9477c3eaea8" status=NOT_ACTIONABLE reason="Updated from Cortex XSOAR"
+!taegis-close-investigation id="375d0b2a-f805-43d6-b29c-98d7439e20a3" status=CLOSED_INCONCLUSIVE reason="Closed from Cortex XSOAR docs test" alerts_resolution_status=NOT_ACTIONABLE
+
+# --- Real-world side effects: lab objects only ---
+!taegis-execute-playbook id="UGxheWJvb2tJbnN0YW5jZTowMmU5Yzk4OC0yYzMzLTRiY2QtYWY3Mi1iNGJlMzViMjYyMTM="
+!taegis-isolate-asset id="4afb1e71-84df-4450-96c8-4d8a9fc6f07e" reason="XSOAR docs generation test"

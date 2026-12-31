@@ -1,0 +1,16 @@
+commonfields:
+  id: TaegisXDRSetRequestedStatusFromRequestedAssignee
+  version: -1
+name: TaegisXDRSetRequestedStatusFromRequestedAssignee
+script: ""
+type: python
+subtype: python3
+dockerimage: demisto/python3:3.12.16.15725557
+tags:
+  - incident-action-button
+enabled: true
+comment: "Sets the Taegis XDR Requested Status (ACTIVE vs AWAITING_ACTION) when Taegis XDR Requested Assignee changes, using the same logic as TaegisXDRSetStatusFromAssignee."
+runonce: false
+fromversion: 6.13.0
+tests:
+  - No tests (auto formatted)
