@@ -981,9 +981,10 @@ def test_build_certificate_request_body_clones_the_subject_on_a_key_generating_r
 
     # assert
     assert body["renewType"] == "CLONED_CSR_WITH_NEW_PRIVATE_KEY", "otherwise fields left out of csrAttributes are dropped"
-    assert body["csrAttributes"] == {"commonName": "new.example.com", "keyTypeParameters": {"keyType": "RSA"}}, (
-        "the service copies the old subject and SANs; sending SANs could turn an IP SAN into a DNS name"
-    )
+    assert body["csrAttributes"] == {
+        "commonName": "new.example.com",
+        "keyTypeParameters": {"keyType": "RSA"},
+    }, "the service copies the old subject and SANs; sending SANs could turn an IP SAN into a DNS name"
 
 
 def test_build_certificate_request_body_sends_no_renew_type_for_a_new_certificate_or_a_csr():
@@ -1121,9 +1122,9 @@ def test_fetch_incidents_raises_the_most_severe_threshold_each_certificate_has_c
     ], "crit.example.com is past both thresholds, so only the Critical one is raised"
     assert [json.loads(incident["rawJSON"])["CrossedThresholdDays"] for incident in incidents] == [30, 7, 30]
     assert {incident["type"] for incident in incidents} == {EXPIRY_TYPE}
-    assert {json.loads(incident["rawJSON"])["IssueType"] for incident in incidents} == {EXPIRY_TYPE}, (
-        "the Common pack classifier types the issue from this key; XSIAM ignores the incident's type"
-    )
+    assert {json.loads(incident["rawJSON"])["IssueType"] for incident in incidents} == {
+        EXPIRY_TYPE
+    }, "the Common pack classifier types the issue from this key; XSIAM ignores the incident's type"
     assert next_run["raised_expiry_thresholds"] == {"B" * 40: 30, "A" * 40: 7, "C" * 40: 30}
 
 
