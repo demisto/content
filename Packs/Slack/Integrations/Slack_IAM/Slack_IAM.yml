@@ -9,6 +9,7 @@ commonfields:
 configuration:
 - name: credentials
   type: 9
+  section: Connect
   displaypassword: Access Token
   hiddenusername: true
   required: false
