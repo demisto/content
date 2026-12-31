@@ -90,15 +90,73 @@ class TestGetConnectionSettings:
         with pytest.raises(Exception, match="API Token is required for Bearer authentication."):
             get_connection_settings({})
 
-    def test_ucp_unsupported_profile_type_raises(self, mocker: MockerFixture):
+    def test_ucp_passthrough_profile_uses_dcr_with_callback_url(self, mocker: MockerFixture):
         """
-        Given: The integration runs under the connector with a non-plain credential envelope.
+        Given: The integration runs under the connector with the OAuth 2.0 (passthrough) profile and a pasted Callback URL.
         When: get_connection_settings is called.
-        Then: An error names the unsupported type.
+        Then: The auth type is Dynamic Client Registration, the Callback URL is the auth code,
+              and the Instance ID comes from the shared 'username' field.
+        """
+        callback_url = f"{GLEAN_REDIRECT_URI}?code=test-code&state=test-state"
+        patch_ucp(
+            mocker,
+            {"type": "passthrough", "passthrough": {"parameters": {"username": INSTANCE_ID, "callback_url": callback_url}}},
+        )
+
+        settings = get_connection_settings({"auth_type": BEARER_AUTH_TYPE, "token": {"password": "ignored"}})
+
+        assert settings == {
+            "instance_id": INSTANCE_ID,
+            "auth_type": DEFAULT_AUTH_TYPE,
+            "token": "",
+            "auth_code": callback_url,
+            "server_name": "default",
+            "verify": True,
+        }
+
+    def test_ucp_passthrough_profile_before_login_has_empty_auth_code(self, mocker: MockerFixture):
+        """
+        Given: The OAuth 2.0 profile on the first save, with the Callback URL not set (None).
+        When: get_connection_settings is called.
+        Then: The auth code is an empty string, so the user can still run the login URL command.
+        """
+        patch_ucp(mocker, {"type": "passthrough", "passthrough": {"parameters": {"username": INSTANCE_ID, "callback_url": None}}})
+
+        settings = get_connection_settings({})
+
+        assert settings["auth_type"] == DEFAULT_AUTH_TYPE
+        assert settings["auth_code"] == ""
+
+    def test_ucp_passthrough_falls_back_to_instance_id_param(self, mocker: MockerFixture):
+        """
+        Given: The OAuth 2.0 envelope does not carry the shared 'username' field.
+        When: get_connection_settings is called.
+        Then: The Instance ID comes from the 'instance_id' param.
         """
         patch_ucp(mocker, {"type": "passthrough", "passthrough": {"parameters": {}}})
 
-        with pytest.raises(Exception, match="Unsupported connector credential type: passthrough"):
+        assert get_connection_settings({"instance_id": INSTANCE_ID})["instance_id"] == INSTANCE_ID
+
+    def test_ucp_without_instance_id_raises(self, mocker: MockerFixture):
+        """
+        Given: Neither the envelope nor the params carry an Instance ID.
+        When: get_connection_settings is called.
+        Then: An error says the Instance ID is required.
+        """
+        patch_ucp(mocker, {"type": "passthrough", "passthrough": {"parameters": {}}})
+
+        with pytest.raises(Exception, match="Instance ID is required."):
+            get_connection_settings({})
+
+    def test_ucp_unsupported_profile_type_raises(self, mocker: MockerFixture):
+        """
+        Given: The integration runs under the connector with a credential type other than plain or passthrough.
+        When: get_connection_settings is called.
+        Then: An error names the unsupported type.
+        """
+        patch_ucp(mocker, {"type": "api_key", "api_key": {"key": "k"}})
+
+        with pytest.raises(Exception, match="Unsupported connector credential type: api_key"):
             get_connection_settings({})
 
     def test_legacy_params_used_outside_ucp(self, mocker: MockerFixture):
@@ -430,6 +488,46 @@ class TestMain:
         assert kwargs["token"] == "ucp-token"
         assert kwargs["base_url"] == "https://example-be.glean.com/mcp/default"
         mock_results.assert_called_once_with("ok")
+
+    @pytest.mark.asyncio
+    async def test_test_module_under_ucp_dcr_returns_ok(self, mocker: MockerFixture):
+        """
+        Given: The integration runs under the connector with the OAuth 2.0 profile, before the user signed in.
+        When: The test-module command is run.
+        Then: "ok" is returned without testing the connection, so the connector can save the instance.
+        """
+        patch_ucp(mocker, {"type": "passthrough", "passthrough": {"parameters": {"username": INSTANCE_ID}}})
+        client_cls = patch_client(mocker)
+        client_cls.return_value.test_connection = AsyncMock()
+        set_command(mocker, "test-module", {})
+        mock_results = mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        mock_results.assert_called_once_with("ok")
+        client_cls.return_value.test_connection.assert_not_awaited()
+        assert client_cls.call_args.kwargs["auth_type"] == DEFAULT_AUTH_TYPE
+
+    @pytest.mark.asyncio
+    async def test_generate_login_url_under_ucp_dcr(self, mocker: MockerFixture):
+        """
+        Given: The integration runs under the connector with the OAuth 2.0 profile.
+        When: The glean-mcp-generate-login-url command is run.
+        Then: generate_login_url is called with the DCR auth type and the loopback redirect URI.
+        """
+        patch_ucp(mocker, {"type": "passthrough", "passthrough": {"parameters": {"username": INSTANCE_ID}}})
+        patch_client(mocker)
+        generate_mock = mocker.patch(
+            "GleanMCP.generate_login_url", new=AsyncMock(return_value={"login_url": "https://example.com"})
+        )
+        set_command(mocker, "glean-mcp-generate-login-url", {})
+        mocker.patch("GleanMCP.return_results")
+
+        await main()
+
+        assert generate_mock.await_args is not None
+        assert generate_mock.await_args.kwargs["auth_type"] == DEFAULT_AUTH_TYPE
+        assert generate_mock.await_args.kwargs["redirect_uri"] == GLEAN_REDIRECT_URI
 
     @pytest.mark.asyncio
     async def test_unknown_command_reports_error(self, mocker: MockerFixture):
