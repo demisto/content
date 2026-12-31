@@ -23,7 +23,7 @@
 /Packs/QRadar/Integrations/QRadar_v3/* @ilappe
 /Packs/Slack/Integrations/* @amshamah419 @rshunim
 /Packs/SplunkPy/Integrations/SplunkPy/* @ilappe
-/Packs/ContentManagement/* @DeanArbel @kamalq97
+/Packs/ContentManagement/* @DeanArbel
 /Packs/rasterize/Integrations/rasterize/* @MosheEichler @DeanArbel
 
 # Important Scripts

@@ -2291,3 +2291,39 @@ class TestConnection:
         async with mock_client_instance._get_session() as (session, server_name):
             assert session is mock_session
             assert server_name == "MyMCPServer"
+
+    @pytest.mark.asyncio
+    async def test_get_session_keeps_the_httpx_default_timeout_when_none_is_given(
+        self, mocker: MockerFixture, mock_client_instance: Client
+    ):
+        """
+        Given: A client created without a timeout.
+        When: _get_session is entered.
+        Then: No timeout is passed to the HTTP client, so the httpx default applies as before.
+        """
+        mocker.patch.object(Client, "_resolve_headers", return_value={})
+        self._patch_session(mocker)
+        mock_async_client = mocker.patch("MCPApiModule.httpx2.AsyncClient")
+
+        async with mock_client_instance._get_session():
+            pass
+
+        assert "timeout" not in mock_async_client.call_args.kwargs
+
+    @pytest.mark.asyncio
+    async def test_get_session_passes_a_custom_timeout_to_the_http_client(self, mocker: MockerFixture):
+        """
+        Given: A client created with a custom timeout, for an MCP server whose tools are slow.
+        When: _get_session is entered.
+        Then: The timeout is passed to the HTTP client used for the MCP session.
+        """
+        timeout = httpx2.Timeout(240.0, connect=15.0)
+        client = Client(base_url="https://api.example.com", auth_type=AuthMethods.NO_AUTHORIZATION, timeout=timeout)
+        mocker.patch.object(Client, "_resolve_headers", return_value={})
+        self._patch_session(mocker)
+        mock_async_client = mocker.patch("MCPApiModule.httpx2.AsyncClient")
+
+        async with client._get_session():
+            pass
+
+        assert mock_async_client.call_args.kwargs["timeout"] is timeout
