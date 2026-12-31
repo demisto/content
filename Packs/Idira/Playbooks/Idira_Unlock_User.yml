@@ -1,0 +1,218 @@
+id: Idira - Unlock User
+version: -1
+name: Idira - Unlock User
+description: Unlocks the user in the Idira Identity Security Platform, reversing a lock or disable action and restoring their ability to authenticate.
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: 379d4279-3500-41ab-8323-6d414da13f0e
+    type: start
+    task:
+      id: 379d4279-3500-41ab-8323-6d414da13f0e
+      version: -1
+      name: ''
+      iscommand: false
+      brand: ''
+      description: ''
+    nexttasks:
+      '#none#':
+      - '4'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": -110
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '1':
+    id: '1'
+    taskid: d7cca18b-a376-4a6a-b039-8d052ee293de
+    type: regular
+    task:
+      id: d7cca18b-a376-4a6a-b039-8d052ee293de
+      version: -1
+      name: Unlock the user
+      description: Reverses a lock or disable action by setting the user state back to None.
+      script: IdiraIdentityResponse|||idira-identity-response-unlock-user
+      type: regular
+      iscommand: true
+      brand: IdiraIdentityResponse
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      user_id:
+        simple: ${inputs.UserID}
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 430
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '2':
+    id: '2'
+    taskid: c5804581-294c-4057-9efe-26a5e2ba8435
+    type: title
+    task:
+      id: c5804581-294c-4057-9efe-26a5e2ba8435
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ''
+      description: ''
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 610
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '4':
+    id: '4'
+    taskid: 9670a534-e443-4329-a99f-0053b83af3c4
+    type: condition
+    task:
+      id: 9670a534-e443-4329-a99f-0053b83af3c4
+      version: -1
+      name: Is AutoUnlock enabled?
+      description: Checks whether the action is allowed to run without manual approval.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '3'
+      'yes':
+      - '1'
+    separatecontext: false
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: inputs.AutoUnlock
+            iscontext: true
+          right:
+            value:
+              simple: 'true'
+          ignorecase: true
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  '3':
+    id: '3'
+    taskid: b66025fd-1fe2-4a1b-8d92-146d33bd8db8
+    type: condition
+    task:
+      id: b66025fd-1fe2-4a1b-8d92-146d33bd8db8
+      version: -1
+      name: Approve unlocking the user?
+      description: Manually approve or deny unlocking the user. Unlocking restores the user's ability to authenticate, including accounts that were locked or disabled on purpose.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      '#default#':
+      - '2'
+      'Yes':
+      - '1'
+    separatecontext: false
+    continueonerrortype: ''
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 240
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 785,
+        "width": 380,
+        "x": 450,
+        "y": -110
+      }
+    }
+  }
+inputs:
+- key: UserID
+  value: {}
+  required: true
+  description: 'The Idira Identity user unique ID to unlock. This playbook has no default, because no alert in the pack should unlock its own user; run it manually or from a parent playbook that passes the user explicitly. Use the idira-identity-response-get-user-by-name command to resolve a username to its unique ID.'
+  playbookInputQuery:
+- key: AutoUnlock
+  value:
+    simple: 'False'
+  required: false
+  description: 'Whether to unlock the user automatically, without manual approval. Possible values: True, False. When False, an analyst must approve the unlock before it runs. Keep False so accounts that were locked or disabled on purpose are not restored by mistake.'
+  playbookInputQuery:
+inputSections:
+- inputs:
+  - UserID
+  - AutoUnlock
+  name: General (Inputs group)
+  description: Generic group for inputs
+outputSections:
+- outputs: []
+  name: General (Outputs group)
+  description: Generic group for outputs
+outputs: []
+tests:
+- No tests (auto formatted)
+marketplaces:
+- marketplacev2
+- platform
+fromversion: 8.11.0
