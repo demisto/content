@@ -257,14 +257,21 @@ def test_fetch_events_without_org_id_skips_audit_types(client_without_org):
     assert all("audit" not in request.url.lower() for request in m.request_history)
 
 
-def test_test_module_without_org_id_tests_events_only(client_without_org):
+def test_test_module_without_org_id_with_audit_types(client_without_org):
     """
-    Given no Organization ID and all event types selected, when running test-module, then only Events is tested.
+    Given no Organization ID and all event types selected, when running test-module, then it asks for the org ID.
+    """
+    with pytest.raises(Exception, match="Organization ID is required"):
+        run_test_module(client_without_org, ALL_EVENT_TYPES)
+
+
+def test_test_module_without_org_id_events_only(client_without_org):
+    """
+    Given no Organization ID and only Events selected, when running test-module, then it passes.
     """
     with requests_mock.Mocker() as m:
         m.get(f"{BASE_URL}events", text=util_load_text("test_data/no_events.json"))
-        assert run_test_module(client_without_org, ALL_EVENT_TYPES) == "ok"
-    assert len(m.request_history) == 1
+        assert run_test_module(client_without_org, [COMPLIANCE_EVENTS]) == "ok"
 
 
 def test_test_module_without_org_id_only_audit_types(client_without_org):
@@ -320,14 +327,55 @@ def test_pagination_stops_on_empty_page(client):
     """
     Given a "next" link that keeps returning empty pages, when paginating, then it stops and clears the next URL.
     """
-    next_url = f"{BASE_URL}events?page=2"
+    next_url = f"{BASE_URL}adminAudit/events?page=2"
     with requests_mock.Mocker() as m:
         m.get(
-            f"{BASE_URL}events",
+            f"{BASE_URL}adminAudit/events",
             json={"items": [{"created": "2023-12-20T13:40:00.000Z"}]},
             headers={"Link": f'<{next_url}>; rel="next"'},
         )
         m.get(next_url, json={"items": []}, headers={"Link": f'<{next_url}>; rel="next"'})
-        events, returned_next_url = get_events_with_pagination(client, COMPLIANCE_EVENTS, "2023-12-20T00:00:00.000Z", 10)
+        events, returned_next_url = get_events_with_pagination(client, ADMIN_AUDIT_EVENTS, "2023-12-20T00:00:00.000Z", 500)
     assert len(events) == 1
     assert returned_next_url == ""
+
+
+def test_fetch_events_raises_when_all_types_fail(client):
+    """
+    Given every selected event type returns 401, when fetching, then it raises instead of reporting zero events.
+    """
+    with requests_mock.Mocker() as m:
+        for path in TYPE_TO_PATH.values():
+            m.get(f"{BASE_URL}{path}", status_code=401, json={})
+        with pytest.raises(Exception, match="Expired refresh token"):
+            fetch_events(client, {}, 10, ALL_EVENT_TYPES)
+
+
+@freeze_time("2023-12-20 13:40:00 UTC")
+def test_fetch_events_restarts_when_next_url_rejected(client):
+    """
+    Given Webex rejects the saved next URL with 400, when fetching, then it restarts from the checkpoint once.
+    """
+    saved_next_url = f"{BASE_URL}events?cursor=expired"
+    last_run = {"compliance_officer_events": {"since_datetime": "2023-12-13T13:40:00.000Z", "next_url": saved_next_url}}
+    with requests_mock.Mocker() as m:
+        m.get(saved_next_url, status_code=400, json={})
+        m.get(f"{BASE_URL}events", text=util_load_text("test_data/events.json"))
+        events, next_run = fetch_events(client, last_run, 10, [COMPLIANCE_EVENTS])
+
+    assert events
+    assert next_run["compliance_officer_events"]["next_url"] == ""
+
+
+def test_pagination_does_not_exceed_limit(client):
+    """
+    Given a limit of 300 and admin audit pages of 200, when paginating, then it returns one page and keeps the next URL.
+    """
+    next_url = f"{BASE_URL}adminAudit/events?page=2"
+    page = {"items": [{"created": "2023-12-20T13:40:00.000Z"}] * 200}
+    with requests_mock.Mocker() as m:
+        m.get(f"{BASE_URL}adminAudit/events", json=page, headers={"Link": f'<{next_url}>; rel="next"'})
+        m.get(next_url, json=page)
+        client_events, returned_next_url = get_events_with_pagination(client, ADMIN_AUDIT_EVENTS, "2023-12-20T00:00:00.000Z", 300)
+    assert len(client_events) == 200
+    assert returned_next_url == next_url

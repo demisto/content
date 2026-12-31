@@ -59,6 +59,8 @@ UCP_CAPABILITY = "log-collection"
 AUTHORIZATION_INCOMPLETE_MESSAGE = "Authorization incomplete. Select Authorize to approve the Webex application."
 UNAUTHORIZED_MESSAGE = "Expired refresh token. Re-authorize the Webex integration."
 ORG_ID_REQUIRED_MESSAGE = "Organization ID is required for Admin Audit Events and Security Audit Events."
+# Statuses Webex returns for a saved `next_url` it no longer accepts.
+REJECTED_CURSOR_STATUS_CODES = (400, 404, 410)
 
 """ HELPER FUNCTIONS """
 
@@ -173,11 +175,15 @@ class Client(BaseClient):
 def get_events_with_pagination(
     client: Client, event_type: str, from_date: str, limit: int, next_url: str = ""
 ) -> tuple[list, str]:
-    """Collects events page by page (following the `Link: next` header) until `limit` is reached."""
+    """
+    Collects events page by page (following the `Link: next` header). It stops before a page could exceed
+    `limit`, and returns the next URL so the following run continues from there.
+    """
+    page_size = min(limit, EVENT_TYPES[event_type]["page_size"])
     response = client.get_events(event_type, from_date, limit, next_url)
     events: list[dict] = response.json().get("items", [])
 
-    while (next_url := demisto.get(response.links, "next.url", "")) and len(events) < limit:
+    while (next_url := demisto.get(response.links, "next.url", "")) and len(events) + page_size <= limit:
         response = client.get_events(event_type, from_date, limit, next_url)
         page = response.json().get("items", [])
         if not page:  # an empty page ends the run, so a looping "next" link cannot spin forever
@@ -194,8 +200,7 @@ def test_module(client: Client, event_types: list[str]) -> str:
     if not event_types:
         raise DemistoException("Select at least one event type.")
 
-    event_types = collectable_event_types(event_types, client.org_id)
-    if not event_types:
+    if not client.org_id and any(EVENT_TYPES[event_type]["needs_org_id"] for event_type in event_types):
         raise DemistoException(ORG_ID_REQUIRED_MESSAGE)
     from_date = date_time_to_iso_format(utc_now() - timedelta(hours=1))
     errors = []
@@ -220,32 +225,47 @@ def get_events_command(client: Client, event_type: str, args: dict) -> tuple[Com
     return CommandResults(readable_output=tableToMarkdown(event_type, events)), events
 
 
+def fetch_event_type(client: Client, event_type: str, since_datetime: str, max_fetch: int, next_url: str) -> tuple[list, str]:
+    """Fetches one event type. If Webex rejects the saved `next_url`, restarts once from `since_datetime`."""
+    try:
+        return get_events_with_pagination(client, event_type, since_datetime, max_fetch, next_url)
+    except Exception as e:
+        status_code = getattr(getattr(e, "res", None), "status_code", None)
+        if not next_url or status_code not in REJECTED_CURSOR_STATUS_CODES:
+            raise
+        demisto.debug(f"{event_type}: the saved next URL was rejected ({status_code}), restarting from {since_datetime}")
+        return get_events_with_pagination(client, event_type, since_datetime, max_fetch)
+
+
 def fetch_events(client: Client, last_run: dict, max_fetch: int, event_types: list[str]) -> tuple[list, dict]:
     """
     Fetches each selected event type from its own checkpoint. A failure in one event type is logged and
-    leaves that type's checkpoint unchanged, without blocking the other types.
+    leaves that type's checkpoint unchanged, without blocking the other types. If every type fails, it raises.
     """
     all_events: list[dict] = []
     first_fetch = date_time_to_iso_format(utc_now() - timedelta(weeks=1))
     demisto.debug(f"Starting fetch with last_run: {last_run}")
 
-    for event_type in collectable_event_types(event_types, client.org_id):
+    collectable = collectable_event_types(event_types, client.org_id)
+    errors = []
+    for event_type in collectable:
         key = EVENT_TYPES[event_type]["last_run_key"]
         type_run = last_run.setdefault(key, {"since_datetime": first_fetch, "next_url": ""})
         since_datetime = type_run["since_datetime"]
         try:
-            events, next_url = get_events_with_pagination(
-                client, event_type, since_datetime, max_fetch, type_run.get("next_url", "")
-            )
+            events, next_url = fetch_event_type(client, event_type, since_datetime, max_fetch, type_run.get("next_url", ""))
         except Exception as e:
             log_api_diagnostics(event_type, e)
-            demisto.error(f"Failed fetching {event_type}: {describe_error(event_type, e)}")
+            errors.append(f"{event_type}: {describe_error(event_type, e)}")
+            demisto.error(f"Failed fetching {errors[-1]}")
             continue
         type_run["next_url"] = next_url
         if events:
             type_run["since_datetime"] = increase_datetime_for_next_fetch(events, since_datetime)
             all_events.extend(events)
 
+    if collectable and len(errors) == len(collectable):
+        raise DemistoException("\n".join(errors))
     demisto.debug(f"Fetched {len(all_events)} events, next last_run: {last_run}")
     return all_events, last_run
 
