@@ -1,11 +1,11 @@
 {
     "name": "CyberArk Central Credential Provider (CCP)",
     "description": "Securely pull hard-coded and embedded privileged credentials from the CyberArk Vault using CyberArk Secrets Manager.",
-    "support": "partner",
-    "currentVersion": "1.0.32",
-    "author": "CyberArk",
-    "url": "https://www.cyberark.com/products/secrets-management/",
-    "email": "https://www.cyberark.com/services-support/technical-support-contact/",
+    "support": "xsoar",
+    "currentVersion": "1.1.0",
+    "author": "Cortex XSOAR",
+    "url": "https://www.paloaltonetworks.com/cortex",
+    "email": "",
     "created": "2020-04-14T00:00:00Z",
     "categories": [
         "Identity and Access Management"
