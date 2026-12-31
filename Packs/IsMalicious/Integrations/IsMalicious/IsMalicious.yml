@@ -9,13 +9,13 @@ sectionorder:
 - Connect
 - Collect
 configuration:
-- displaypassword: X-API-KEY credential (Base64 of apiKey:apiSecret)
+- display: API key (only with the API secret below)
+  displaypassword: X-API-KEY value, or the API secret
   name: credentials
-  required: true
+  required: false
   type: 9
-  hiddenusername: true
   section: Connect
-  additionalinfo: Use the complete encoded credential, not the raw API key. Keep it secret.
+  additionalinfo: Paste the X-API-KEY value from your IsMalicious account page (Base64 of apiKey:apiSecret) in the password field and leave the username empty. Or put the API key in the username and the API secret in the password. An API key without its secret is refused.
 - display: Use system proxy settings
   name: proxy
   required: false

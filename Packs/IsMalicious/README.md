@@ -6,7 +6,7 @@ Enrich IP addresses, fully qualified domains, full HTTP(S) URLs and MD5/SHA1/SHA
 
 ## Authentication
 
-Create an API key and API secret in [your IsMalicious account](https://ismalicious.com/app/account). Store Base64 of the exact `apiKey:apiSecret` pair in the integration's **X-API-KEY credential** password field. The raw API key alone is insufficient. Keep this complete credential secret. Each check consumes the account's applicable REST request quota; this pack does not collect a TAXII feed.
+Create an API key and API secret in [your IsMalicious account](https://ismalicious.com/app/account). Paste the X-API-KEY value shown there (Base64 of `apiKey:apiSecret`) in the integration's password field, or put the API key in the username and the API secret in the password. An API key without its secret is refused before any request, with an explicit error, and a refused credential (HTTP 401) is reported with the API's explanation. Keep the secret and the X-API-KEY value secret. Each check consumes the account's applicable REST request quota; this pack does not collect a TAXII feed.
 
 TLS verification is mandatory. A system proxy is optional. Requests have a 25-second timeout, no automatic retries, and no redirects. HTTP errors, rate limits, timeouts and invalid responses fail explicitly and do not produce a benign verdict.
 

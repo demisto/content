@@ -1,10 +1,11 @@
+import base64
 from unittest.mock import Mock
 
 import pytest
 import requests
 
 from CommonServerPython import Common, DBotScoreReliability, DemistoException
-from IsMalicious import Client, dbot_verdict, reputation_command
+from IsMalicious import KEY_WITHOUT_SECRET, Client, build_credential, dbot_verdict, reputation_command
 
 import IsMalicious
 
@@ -175,4 +176,95 @@ def test_missing_credentials_report_error_before_client_creation(monkeypatch, pa
     IsMalicious.main()
 
     create_client.assert_not_called()
-    report_error.assert_called_once_with("IsMalicious integration failed: The complete X-API-KEY credential is required.")
+    report_error.assert_called_once_with(
+        "IsMalicious integration failed: The X-API-KEY value, or the API key and its API secret, is required."
+    )
+
+
+ENCODED = base64.b64encode(b"synthetic-key:synthetic-secret").decode("ascii")
+
+
+@pytest.mark.parametrize(
+    "identifier,password",
+    [
+        (None, ENCODED),
+        ("", f"  {ENCODED}\n"),
+        ("synthetic-key", "synthetic-secret"),
+        (" synthetic-key ", " synthetic-secret "),
+        (None, "synthetic-key:synthetic-secret"),
+        ("synthetic-key", ENCODED),
+    ],
+)
+def test_build_credential_accepts_value_or_key_and_secret(identifier, password):
+    assert build_credential(identifier, password) == ENCODED
+
+
+@pytest.mark.parametrize(
+    "identifier,password",
+    [
+        (None, "synthetic-key"),
+        ("", base64.b64encode(b"synthetic-key").decode("ascii")),
+        (None, "synthetic-key:"),
+        (None, ":synthetic-secret"),
+    ],
+)
+def test_build_credential_refuses_key_without_secret(identifier, password):
+    with pytest.raises(ValueError, match="without its secret"):
+        build_credential(identifier, password)
+
+
+def test_build_credential_refuses_pair_in_username():
+    with pytest.raises(ValueError, match="API key alone"):
+        build_credential("synthetic-key:synthetic-secret", "synthetic-secret")
+
+
+def test_key_without_secret_reports_error_before_client_creation(monkeypatch):
+    monkeypatch.setattr(IsMalicious.demisto, "params", Mock(return_value={"credentials": {"password": "synthetic-key"}}))
+    create_client = Mock()
+    report_error = Mock()
+    monkeypatch.setattr(IsMalicious, "Client", create_client)
+    monkeypatch.setattr(IsMalicious, "return_error", report_error)
+
+    IsMalicious.main()
+
+    create_client.assert_not_called()
+    report_error.assert_called_once_with(f"IsMalicious integration failed: {KEY_WITHOUT_SECRET}")
+
+
+def test_key_and_secret_send_encoded_value(monkeypatch, requests_mock):
+    params = {"credentials": {"identifier": "synthetic-key", "password": "synthetic-secret"}}
+    monkeypatch.setattr(IsMalicious.demisto, "params", Mock(return_value=params))
+    monkeypatch.setattr(IsMalicious.demisto, "command", Mock(return_value="test-module"))
+    monkeypatch.setattr(IsMalicious, "return_results", Mock())
+    requests_mock.get("https://api.ismalicious.com/check", json={"malicious": False})
+
+    IsMalicious.main()
+
+    assert requests_mock.last_request.headers["X-API-KEY"] == ENCODED
+    assert requests_mock.last_request.headers["User-Agent"] == "ismalicious-xsoar/1.0.1 (+https://ismalicious.com)"
+    IsMalicious.return_results.assert_called_once_with("ok")
+
+
+def test_user_agent_names_the_pack_version():
+    import json
+    from pathlib import Path
+
+    metadata = json.loads((Path(IsMalicious.__file__).resolve().parents[2] / "pack_metadata.json").read_text())
+    assert metadata["currentVersion"] == IsMalicious.PACK_VERSION
+    assert f"ismalicious-xsoar/{metadata['currentVersion']} (+https://ismalicious.com)" == IsMalicious.USER_AGENT
+
+
+def test_unauthorized_reports_api_message(requests_mock):
+    requests_mock.get(
+        "https://api.ismalicious.com/check",
+        status_code=401,
+        json={"error": "unauthorized", "message": "Synthetic explanation of the refused credential."},
+    )
+    with pytest.raises(DemistoException, match="Synthetic explanation of the refused credential."):
+        client().check("example.invalid")
+
+
+def test_unauthorized_without_message_keeps_generic_hint(requests_mock):
+    requests_mock.get("https://api.ismalicious.com/check", status_code=401, text="not json")
+    with pytest.raises(DemistoException, match="check the X-API-KEY value"):
+        client().check("example.invalid")

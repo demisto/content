@@ -5,13 +5,14 @@ API checks consume the applicable account quota. Unknown hashes, delisted indica
 
 ## Configure IsMalicious in Cortex
 
-Create an API key and API secret at https://ismalicious.com/app/account. Configure the password field with Base64 of the exact apiKey:apiSecret pair. Keep this complete credential secret. TLS verification is mandatory, redirects and retries are disabled. Test connection performs an example.com lookup to validate authentication, not safety.
+Create an API key and API secret at https://ismalicious.com/app/account. Paste the X-API-KEY value shown there (Base64 of apiKey:apiSecret) in the password field and leave the username empty, or put the API key in the username and the API secret in the password: the integration then builds the X-API-KEY value itself. An API key without its secret is refused before any request, with an explicit error. A refused credential (HTTP 401) is reported with the API's explanation. Keep the secret and the X-API-KEY value secret. TLS verification is mandatory, redirects and retries are disabled. Test connection performs an example.com lookup to validate authentication, not safety.
 
 URL strings are preserved, including commas. Pass URL batches as arrays. URLs containing user information or passwords are rejected before any request.
 
 | **Parameter** | **Description** | **Required** |
 | --- | --- | --- |
-| X-API-KEY credential (Base64 of apiKey:apiSecret) | Use the complete encoded credential, not the raw API key. Keep it secret. | True |
+| API key (only with the API secret below) | Paste the X-API-KEY value from your IsMalicious account page (Base64 of apiKey:apiSecret) in the password field and leave the username empty. Or put the API key in the username and the API secret in the password. An API key without its secret is refused. | False |
+| X-API-KEY value, or the API secret | The X-API-KEY value, or the API secret when the API key is in the username. | False |
 | Use system proxy settings | Route requests through the proxy configured in the Cortex system settings. | False |
 | Source Reliability | Choose the reliability assessed by your team; this is not the provider's risk or confidence score. | False |
 
