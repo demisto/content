@@ -153,7 +153,7 @@ configuration:
   section: Collect
   type: 16
   required: false
-- display: Fetch incidents
+- display: Fetch incidents (Deprecated)
   name: isFetch
   type: 8
   section: Collect
@@ -200,7 +200,7 @@ configuration:
   section: Collect
   advanced: true
   required: false
-description: The Microsoft Management Activity API integration enables you to subscribe or unsubscribe to different audits, receive their content, and fetch new content as incidents.
+description: The Microsoft Management Activity API integration enables you to subscribe or unsubscribe to different audits and receive their content. Fetching new content as incidents is deprecated.
 display: Microsoft Management Activity API (O365 Azure Events)
 name: Microsoft Management Activity API (O365 Azure Events)
 script:

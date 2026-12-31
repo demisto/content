@@ -1,6 +1,13 @@
-The Microsoft Management Activity API integration enables you to subscribe or unsubscribe to different audits, receive their content, and fetch new content as incidents. Through the integration you can subscribe to new content types or stop your subscription, list the available content of each content type, and most importantly, fetch new content records from content types of your choice as Cortex XSOAR incidents.
+The Microsoft Management Activity API integration enables you to subscribe or unsubscribe to different audits and receive their content. Through the integration you can subscribe to new content types or stop your subscription, and list the available content of each content type.
 
 This integration was integrated and tested with version 1.0 of Microsoft Management Activity API (O365 Azure Events).
+
+## Deprecation Announcement
+
+**Fetch incidents** is deprecated. The integration commands are not affected.
+
+* **Cortex XSIAM**: Use the native Office 365 log collector to ingest records as events, and correlation rules to create issues where needed.
+* **Cortex XSOAR**: There is no available replacement.
 
 # Authentication
 
@@ -43,13 +50,13 @@ There are two application authentication methods available:
 | First fetch time range | &lt;number&gt; &lt;time unit&gt;, for example 1 hour, 30 minutes. | False |
 | Timeout | The default timeout (in seconds) for API calls. Default is 15 seconds. | False |
 | Content types to fetch | The content types to fetch. | False |
-| Fetch incidents | Whether to fetch incidents. | False |
+| Fetch incidents | Deprecated. In Cortex XSIAM, use the native Office 365 log collector to ingest records as events, and correlation rules to create issues where needed. In Cortex XSOAR, there is no available replacement. | False |
 | Incident type | The incident type to apply. | False |
 | Record types to fetch | A comma-separated list of the record types you want to fetch. Content records with a record type that is not specified will not be fetched. If this field is left empty, all record types will be fetched. | False |
 | Workloads to fetch | A comma-separated list of the workloads you want to fetch. Content records with a workload that is not specified will not be fetched. If this field is left empty, all workloads will be fetched. | False |
 | Operations to fetch | A comma-separated list of the operations you want to fetch. Content records with an operation that is not specified will not be fetched. If this field is left empty, all operations will be fetched. Important: This field is case-sensitive. | False |
 
-## Fetch Alerts
+## Fetch Alerts (Deprecated)
 
 The **operations to fetch** parameter is case-sensitive. For example, `DlpRuleMatch` and `DLPRuleMatch` are treated as distinct operations that retrieve information from different workloads.
 For more information, see [Microsoft's technical blog](https://techcommunity.microsoft.com/blog/microsoftsentinelblog/ingest-office-365-dlp-events-into-azure-sentinel/1031820) and [Splunk portal article](https://splunk.my.site.com/customer/s/article/Email-data-model-was-not-populated-with-the-management-activity-logs-of-splunk-addon-for-o365).
