@@ -46,6 +46,8 @@ FETCH_DEFAULT_TIME = "3 days"
 FETCH_LOOK_BACK_TIME = 20
 # The maximum number of alerts requested in each page when fetching incidents. Each page is fully loaded to memory.
 FETCH_PAGE_SIZE = 1000
+# The maximum number of pages requested in a single fetch, the next fetch continues from the last handled alert.
+FETCH_MAX_PAGES = 100
 
 MIRROR_DIRECTION_MAPPING = {
     "None": None,
@@ -1377,7 +1379,7 @@ def fetch_request(
     updated_last_run_time_epoch = now
     page_token: Optional[str] = None
 
-    while True:
+    for _ in range(FETCH_MAX_PAGES):
         # when page_token is given only it is being used, also sending other arguments because it is not stated clearly in the
         # API documentation
         response = client.alert_search_request(
@@ -1401,6 +1403,10 @@ def fetch_request(
         if len(incidents) >= limit or not page_token:
             break
         del response, response_items  # free the page before requesting the next one
+    else:
+        demisto.debug(
+            f"Reached the maximum of {FETCH_MAX_PAGES} pages, the next fetch will continue from the last handled alert."
+        )
 
     return incidents, fetched_ids, updated_last_run_time_epoch
 
