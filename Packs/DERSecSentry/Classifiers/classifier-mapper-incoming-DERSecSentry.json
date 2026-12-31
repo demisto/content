@@ -1,0 +1,149 @@
+{
+    "id": "DERSec Sentry - Incoming Mapper",
+    "name": "DERSec Sentry - Incoming Mapper",
+    "type": "mapping-incoming",
+    "description": "Maps DERSec Sentry OCSF detection findings to the DERSec Sentry Alert fields.",
+    "defaultIncidentType": "DERSec Sentry Alert",
+    "mapping": {
+        "DERSec Sentry Alert": {
+            "dontMapEventToLabels": false,
+            "internalMapping": {
+                "DERSec Sentry Alert ID": {
+                    "simple": "finding_info.uid",
+                    "complex": null
+                },
+                "DERSec Sentry Site": {
+                    "simple": "unmapped.site_name",
+                    "complex": null
+                },
+                "DERSec Sentry Node": {
+                    "simple": "unmapped.sentry_id",
+                    "complex": null
+                },
+                "DERSec Sentry Protocol": {
+                    "simple": "",
+                    "complex": {
+                        "root": "evidences",
+                        "accessor": "connection_info.protocol_name",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Device ID": {
+                    "simple": "",
+                    "complex": {
+                        "root": "resources",
+                        "accessor": "uid",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Device Name": {
+                    "simple": "",
+                    "complex": {
+                        "root": "resources",
+                        "accessor": "name",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Device Type": {
+                    "simple": "",
+                    "complex": {
+                        "root": "resources",
+                        "accessor": "type",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Category": {
+                    "simple": "unmapped.category",
+                    "complex": null
+                },
+                "DERSec Sentry Rule Group": {
+                    "simple": "unmapped.rule_group",
+                    "complex": null
+                },
+                "DERSec Sentry Action": {
+                    "simple": "unmapped.action",
+                    "complex": null
+                },
+                "DERSec Sentry Source IP": {
+                    "simple": "",
+                    "complex": {
+                        "root": "evidences",
+                        "accessor": "src_endpoint.ip",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Source Port": {
+                    "simple": "",
+                    "complex": {
+                        "root": "evidences",
+                        "accessor": "src_endpoint.port",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Destination IP": {
+                    "simple": "",
+                    "complex": {
+                        "root": "evidences",
+                        "accessor": "dst_endpoint.ip",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Destination Port": {
+                    "simple": "",
+                    "complex": {
+                        "root": "evidences",
+                        "accessor": "dst_endpoint.port",
+                        "filters": [],
+                        "transformers": [
+                            {
+                                "operator": "FirstArrayElement"
+                            }
+                        ]
+                    }
+                },
+                "DERSec Sentry Severity": {
+                    "simple": "severity",
+                    "complex": null
+                }
+            }
+        }
+    },
+    "version": -1,
+    "feed": false,
+    "fromVersion": "6.10.0"
+}

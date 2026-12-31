@@ -1,0 +1,18 @@
+{
+    "principal": "token:abcdefghijklmnop",
+    "token_id": "abcdefghijklmnop",
+    "name": "Cortex",
+    "scopes": [
+        "alerts:read",
+        "assets:read"
+    ],
+    "sentries": [
+        "example-cloud"
+    ],
+    "tenants": [
+        "example"
+    ],
+    "rate_class": "standard",
+    "rate_limit_per_minute": 60,
+    "expires_at": "2027-01-16T08:00:00Z"
+}

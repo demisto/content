@@ -1,0 +1,12 @@
+{
+    "sites": [
+        {
+            "site_id": "site-solar",
+            "site_name": "Example Solar Site",
+            "metadata": {},
+            "cidrs": [
+                "192.0.2.0/24"
+            ]
+        }
+    ]
+}

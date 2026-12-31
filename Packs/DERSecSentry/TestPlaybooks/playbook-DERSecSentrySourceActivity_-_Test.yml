@@ -1,0 +1,153 @@
+id: DERSecSentrySourceActivity - Test
+version: -1
+name: DERSecSentrySourceActivity - Test
+description: 'Tests the DERSecSentrySourceActivity script: it searches DERSec Sentry issues from a documentation-range source address that has none, and reports that the thresholds are not met without changing the issue.'
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: b4bdaf61-051e-583b-a8fe-59ca084edfb1
+    type: start
+    task:
+      id: b4bdaf61-051e-583b-a8fe-59ca084edfb1
+      version: -1
+      name: ''
+      iscommand: false
+      brand: ''
+      description: ''
+    nexttasks:
+      '#none#':
+      - '1'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 50\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '1':
+    id: '1'
+    taskid: e2ceaa2a-2cc8-5bc5-b544-4c21d9eb4af8
+    type: regular
+    task:
+      id: e2ceaa2a-2cc8-5bc5-b544-4c21d9eb4af8
+      version: -1
+      name: DeleteContext
+      description: Delete all context entries before the test.
+      type: regular
+      brand: ''
+      scriptName: DeleteContext
+      iscommand: false
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      all:
+        simple: 'yes'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 220\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '2':
+    id: '2'
+    taskid: 5b0a652a-9543-582e-a442-7e68c2fc8e4d
+    type: regular
+    task:
+      id: 5b0a652a-9543-582e-a442-7e68c2fc8e4d
+      version: -1
+      name: Check a source address with no issues
+      description: Run DERSecSentrySourceActivity for a documentation-range address with raise_severity off.
+      type: regular
+      brand: ''
+      scriptName: DERSecSentrySourceActivity
+      iscommand: false
+    nexttasks:
+      '#none#':
+      - '3'
+    scriptarguments:
+      source_ip:
+        simple: 192.0.2.250
+      raise_severity:
+        simple: 'false'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 390\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '3':
+    id: '3'
+    taskid: a85542f8-dc5c-53aa-a8ae-93571d982902
+    type: condition
+    task:
+      id: a85542f8-dc5c-53aa-a8ae-93571d982902
+      version: -1
+      name: Verify the result
+      description: Fail the test unless the outputs have the expected values.
+      type: condition
+      iscommand: false
+      brand: ''
+    nexttasks:
+      'yes':
+      - '4'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.SourceActivity.SourceIP
+            iscontext: true
+          right:
+            value:
+              simple: 192.0.2.250
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.SourceActivity.ThresholdMet
+            iscontext: true
+          right:
+            value:
+              simple: 'false'
+      - - operator: isEqualString
+          left:
+            value:
+              simple: DERSecSentry.SourceActivity.SeverityRaised
+            iscontext: true
+          right:
+            value:
+              simple: 'false'
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 560\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+  '4':
+    id: '4'
+    taskid: d5f927f4-1d99-550d-8146-598d86676c43
+    type: title
+    task:
+      id: d5f927f4-1d99-550d-8146-598d86676c43
+      version: -1
+      name: Test Done
+      type: title
+      iscommand: false
+      brand: ''
+      description: ''
+    separatecontext: false
+    view: "{\n  \"position\": {\n    \"x\": 450,\n    \"y\": 730\n  }\n}"
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+view: "{\n  \"linkLabelsPosition\": {},\n  \"paper\": {\n    \"dimensions\": {\n      \"height\": 900,\n      \"width\": 380,\n      \"x\": 450,\n      \"y\": 50\n    }\n  }\n}"
+inputs: []
+outputs: []
+fromversion: 6.10.0

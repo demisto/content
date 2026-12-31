@@ -1,0 +1,885 @@
+id: DERSec Sentry - High Severity Response
+version: -1
+name: DERSec Sentry - High Severity Response
+description: Responds to a High or Critical DERSec Sentry issue. Enriches the source IP address (reputation, endpoint and
+  asset lookup), opens a ticket for the OT on-call team with ServiceNow v2 or Jira V3, and blocks the source IP address at
+  the site firewall after an analyst approves it. Blocking uses Block IP - Generic v3 and an indicator tag that an External
+  Dynamic List can serve to the firewall. Each step that needs an integration is skipped when that integration is not enabled.
+starttaskid: '0'
+tasks:
+  '0':
+    id: '0'
+    taskid: 8aa34a5b-1b1f-5166-a442-fb4d8ccc068e
+    type: start
+    task:
+      id: 8aa34a5b-1b1f-5166-a442-fb4d8ccc068e
+      version: -1
+      name: ''
+      description: ''
+      type: start
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '1'
+  '1':
+    id: '1'
+    taskid: a19a8c38-90d2-5c92-b2fb-998ef82f85f3
+    type: regular
+    task:
+      id: a19a8c38-90d2-5c92-b2fb-998ef82f85f3
+      version: -1
+      name: Summarize the DERSec Sentry context
+      description: Reads the DERSec Sentry context of the issue, fills the empty DERSec Sentry custom fields, and writes a
+        summary to the War Room.
+      type: regular
+      iscommand: false
+      brand: ''
+      scriptName: DERSecSentryContext
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 200
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '2'
+    scriptarguments:
+      update_fields:
+        simple: 'true'
+    continueonerror: true
+  '2':
+    id: '2'
+    taskid: 3cad73ac-c323-5154-af09-f0a57f9043e9
+    type: condition
+    task:
+      id: 3cad73ac-c323-5154-af09-f0a57f9043e9
+      version: -1
+      name: Is the issue High or Critical?
+      description: Continues only for High and Critical issues.
+      type: condition
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 370
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '3'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: greaterThanOrEqual
+          left:
+            value:
+              simple: incident.severity
+            iscontext: true
+          right:
+            value:
+              simple: '3'
+  '3':
+    id: '3'
+    taskid: 178cdffb-1d6b-5438-8f02-f7c9ca6ae7a3
+    type: condition
+    task:
+      id: 178cdffb-1d6b-5438-8f02-f7c9ca6ae7a3
+      version: -1
+      name: Is the source IP known?
+      description: Checks whether the issue has a source IP address to enrich.
+      type: condition
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 540
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#default#':
+      - '10'
+      'yes':
+      - '4'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: inputs.SourceIP
+            iscontext: true
+  '4':
+    id: '4'
+    taskid: bb13dfe5-4b48-5787-8d33-543487f836d4
+    type: title
+    task:
+      id: bb13dfe5-4b48-5787-8d33-543487f836d4
+      version: -1
+      name: Enrich the source IP
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 710
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '5'
+      - '6'
+  '5':
+    id: '5'
+    taskid: b13a459b-75a9-5398-8e35-a396a005faf2
+    type: playbook
+    task:
+      id: b13a459b-75a9-5398-8e35-a396a005faf2
+      version: -1
+      name: IP Enrichment - Generic v2
+      description: Enriches the source IP address with the threat intelligence and internal sources that are enabled.
+      type: playbook
+      iscommand: false
+      brand: ''
+      playbookName: IP Enrichment - Generic v2
+    separatecontext: true
+    view: |-
+      {
+        "position": {
+          "x": 230,
+          "y": 860
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: true
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '10'
+    scriptarguments:
+      IP:
+        simple: ${inputs.SourceIP}
+      InternalRange:
+        complex:
+          root: inputs.InternalRange
+      ResolveIP:
+        simple: 'False'
+      UseReputationCommand:
+        simple: 'False'
+    continueonerror: true
+    loop:
+      iscommand: false
+      exitCondition: ''
+      wait: 1
+      max: 0
+  '6':
+    id: '6'
+    taskid: 61a95d27-e6c7-5e02-b47e-66658a006df7
+    type: playbook
+    task:
+      id: 61a95d27-e6c7-5e02-b47e-66658a006df7
+      version: -1
+      name: Endpoint Enrichment - Generic v2.1
+      description: Looks up the endpoint and asset that use the source IP address, with the endpoint and asset integrations
+        that are enabled.
+      type: playbook
+      iscommand: false
+      brand: ''
+      playbookName: Endpoint Enrichment - Generic v2.1
+    separatecontext: true
+    view: |-
+      {
+        "position": {
+          "x": 670,
+          "y": 860
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: true
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '10'
+    scriptarguments:
+      IPAddress:
+        simple: ${inputs.SourceIP}
+      UseReputationCommand:
+        simple: 'False'
+    continueonerror: true
+    loop:
+      iscommand: false
+      exitCondition: ''
+      wait: 1
+      max: 0
+  '10':
+    id: '10'
+    taskid: cc42cbac-56e5-505c-bfb1-80b98a205851
+    type: title
+    task:
+      id: cc42cbac-56e5-505c-bfb1-80b98a205851
+      version: -1
+      name: Open a ticket for OT on-call
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1030
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '11'
+  '11':
+    id: '11'
+    taskid: 0b36612d-0bde-5ab1-9d76-581f71a0321d
+    type: condition
+    task:
+      id: 0b36612d-0bde-5ab1-9d76-581f71a0321d
+      version: -1
+      name: Is ServiceNow v2 enabled?
+      description: Checks whether an enabled ServiceNow v2 instance exists.
+      type: condition
+      iscommand: false
+      brand: ''
+      scriptName: IsIntegrationAvailable
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1170
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      'yes':
+      - '12'
+      'no':
+      - '13'
+    scriptarguments:
+      brandname:
+        simple: ServiceNow v2
+    results:
+    - 'yes'
+  '12':
+    id: '12'
+    taskid: 3f9504eb-5c29-50fd-b1ed-0d6522994041
+    type: regular
+    task:
+      id: 3f9504eb-5c29-50fd-b1ed-0d6522994041
+      version: -1
+      name: Open a ServiceNow ticket for OT on-call
+      description: Opens a ServiceNow incident for the OT on-call assignment group.
+      type: regular
+      iscommand: true
+      brand: ServiceNow v2
+      script: ServiceNow v2|||servicenow-create-ticket
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 160,
+          "y": 1340
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: true
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '20'
+    scriptarguments:
+      short_description:
+        simple: ${inputs.TicketSummaryPrefix} ${incident.name}
+      description:
+        simple: 'DERSec Sentry issue ${incident.id}: ${incident.name}. Severity: ${incident.severity}. Site: ${incident.dersecsentrysite}.
+          Device: ${incident.dersecsentrydevicename} (${incident.dersecsentrydevicetype}). Protocol: ${incident.dersecsentryprotocol}.
+          Source IP: ${inputs.SourceIP}.'
+      assignment_group:
+        simple: ${inputs.ServiceNowAssignmentGroup}
+      ticket_type:
+        simple: incident
+    continueonerror: true
+  '13':
+    id: '13'
+    taskid: c25634b4-1a5c-5cc1-b1e7-0a47e0a16409
+    type: condition
+    task:
+      id: c25634b4-1a5c-5cc1-b1e7-0a47e0a16409
+      version: -1
+      name: Is Jira V3 enabled?
+      description: Checks whether an enabled Jira V3 instance exists.
+      type: condition
+      iscommand: false
+      brand: ''
+      scriptName: IsIntegrationAvailable
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 600,
+          "y": 1340
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      'yes':
+      - '14'
+      'no':
+      - '15'
+    scriptarguments:
+      brandname:
+        simple: Jira V3
+    results:
+    - 'yes'
+  '14':
+    id: '14'
+    taskid: 7ff39375-4f8a-5138-91a4-115469ef6aef
+    type: regular
+    task:
+      id: 7ff39375-4f8a-5138-91a4-115469ef6aef
+      version: -1
+      name: Open a Jira issue for OT on-call
+      description: Opens a Jira issue in the OT on-call project.
+      type: regular
+      iscommand: true
+      brand: Jira V3
+      script: Jira V3|||jira-create-issue
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1510
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: true
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '20'
+    scriptarguments:
+      summary:
+        simple: ${inputs.TicketSummaryPrefix} ${incident.name}
+      description:
+        simple: 'DERSec Sentry issue ${incident.id}: ${incident.name}. Severity: ${incident.severity}. Site: ${incident.dersecsentrysite}.
+          Device: ${incident.dersecsentrydevicename} (${incident.dersecsentrydevicetype}). Protocol: ${incident.dersecsentryprotocol}.
+          Source IP: ${inputs.SourceIP}.'
+      project_key:
+        simple: ${inputs.JiraProjectKey}
+      issue_type_name:
+        simple: ${inputs.JiraIssueType}
+    continueonerror: true
+  '15':
+    id: '15'
+    taskid: d167734e-e9a8-5816-93ac-31051d0becd2
+    type: regular
+    task:
+      id: d167734e-e9a8-5816-93ac-31051d0becd2
+      version: -1
+      name: Notify the OT on-call engineer
+      description: No ticketing integration is enabled. Notify the OT on-call engineer of this issue and record the notification
+        in the War Room.
+      type: regular
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 780,
+          "y": 1510
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '20'
+  '20':
+    id: '20'
+    taskid: ee92515a-045b-57a5-a944-fc30bfd7b078
+    type: title
+    task:
+      id: ee92515a-045b-57a5-a944-fc30bfd7b078
+      version: -1
+      name: Block the source IP
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1680
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '21'
+  '21':
+    id: '21'
+    taskid: 75af6522-3437-5649-887b-fc41757226a3
+    type: condition
+    task:
+      id: 75af6522-3437-5649-887b-fc41757226a3
+      version: -1
+      name: Is the source IP known?
+      description: Checks whether the issue has a source IP address to block.
+      type: condition
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1820
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#default#':
+      - '30'
+      'yes':
+      - '22'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isNotEmpty
+          left:
+            value:
+              simple: inputs.SourceIP
+            iscontext: true
+  '22':
+    id: '22'
+    taskid: e50903b9-1330-5f89-9fbb-5875037c3185
+    type: condition
+    task:
+      id: e50903b9-1330-5f89-9fbb-5875037c3185
+      version: -1
+      name: Block automatically?
+      description: Checks the AutoBlock input. When it is not True, an analyst approves the block.
+      type: condition
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1990
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#default#':
+      - '23'
+      'yes':
+      - '24'
+    conditions:
+    - label: 'yes'
+      condition:
+      - - operator: isEqualString
+          left:
+            value:
+              simple: inputs.AutoBlock
+            iscontext: true
+          right:
+            value:
+              simple: 'True'
+  '23':
+    id: '23'
+    taskid: 4746e5ee-9671-547f-85d4-00f3f8d242d3
+    type: condition
+    task:
+      id: 4746e5ee-9671-547f-85d4-00f3f8d242d3
+      version: -1
+      name: Approve blocking the source IP at the site firewall?
+      description: Review the issue and the enrichment results, then approve or reject blocking the source IP address.
+      type: condition
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 700,
+          "y": 2160
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      'Yes':
+      - '24'
+      'No':
+      - '30'
+  '24':
+    id: '24'
+    taskid: dfd5c587-7151-5c69-94c2-08c855a98e4e
+    type: title
+    task:
+      id: dfd5c587-7151-5c69-94c2-08c855a98e4e
+      version: -1
+      name: Blocking
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 2330
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '25'
+      - '26'
+  '25':
+    id: '25'
+    taskid: b6785bac-6c95-5a1b-8089-6d22d82354cd
+    type: playbook
+    task:
+      id: b6785bac-6c95-5a1b-8089-6d22d82354cd
+      version: -1
+      name: Block IP - Generic v3
+      description: Blocks the source IP address with the firewall integrations that are enabled.
+      type: playbook
+      iscommand: false
+      brand: ''
+      playbookName: Block IP - Generic v3
+    separatecontext: true
+    view: |-
+      {
+        "position": {
+          "x": 230,
+          "y": 2480
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: true
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '30'
+    scriptarguments:
+      IP:
+        simple: ${inputs.SourceIP}
+      UserVerification:
+        simple: 'False'
+      AutoCommit:
+        simple: ${inputs.AutoCommit}
+      Tag:
+        simple: ${inputs.BlockListTag}
+      InternalRange:
+        complex:
+          root: inputs.InternalRange
+    continueonerror: true
+    loop:
+      iscommand: false
+      exitCondition: ''
+      wait: 1
+      max: 0
+  '26':
+    id: '26'
+    taskid: 52334bd7-6fb4-5be8-b628-d2ef726488f7
+    type: regular
+    task:
+      id: 52334bd7-6fb4-5be8-b628-d2ef726488f7
+      version: -1
+      name: Add the source IP to the block list
+      description: Creates or updates an IP indicator with the block list tag. An External Dynamic List that serves indicators
+        with this tag delivers the address to the site firewall.
+      type: regular
+      iscommand: true
+      brand: Builtin
+      script: Builtin|||createNewIndicator
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 670,
+          "y": 2480
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: true
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+    nexttasks:
+      '#none#':
+      - '30'
+    scriptarguments:
+      value:
+        simple: ${inputs.SourceIP}
+      type:
+        simple: IP
+      tags:
+        simple: ${inputs.BlockListTag}
+      verdict:
+        simple: Malicious
+    continueonerror: true
+  '30':
+    id: '30'
+    taskid: 3c9d0c13-3ff1-56fe-8700-7b2fc0bb26d3
+    type: title
+    task:
+      id: 3c9d0c13-3ff1-56fe-8700-7b2fc0bb26d3
+      version: -1
+      name: Done
+      description: ''
+      type: title
+      iscommand: false
+      brand: ''
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 2660
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 2675,
+        "width": 1000,
+        "x": 160,
+        "y": 50
+      }
+    }
+  }
+inputs:
+- key: SourceIP
+  value:
+    simple: ${incident.dersecsentrysourceip}
+  required: false
+  description: The source IP address to enrich and block. Default is the DERSec Sentry Source IP field of the issue.
+  playbookInputQuery: null
+- key: InternalRange
+  value:
+    complex:
+      root: lists
+      accessor: PrivateIPs
+      transformers:
+      - operator: RegexExtractAll
+        args:
+          error_if_no_match: {}
+          ignore_case: {}
+          multi_line: {}
+          period_matches_newline: {}
+          regex:
+            value:
+              simple: (\b(?:\d{1,3}\.){3}\d{1,3}\b/\d{1,2})
+          unpack_matches: {}
+      - operator: join
+        args:
+          separator:
+            value:
+              simple: ','
+  required: false
+  description: A comma-separated list of internal IP ranges, in CIDR notation. Addresses in these ranges are treated as internal
+    by the enrichment and block playbooks. Default is the PrivateIPs list.
+  playbookInputQuery: null
+- key: AutoBlock
+  value:
+    simple: 'False'
+  required: false
+  description: Whether to block the source IP address without analyst approval. Set to True to skip the approval task.
+  playbookInputQuery: null
+- key: AutoCommit
+  value:
+    simple: 'No'
+  required: false
+  description: Whether Block IP - Generic v3 commits firewall changes automatically (Yes or No).
+  playbookInputQuery: null
+- key: BlockListTag
+  value:
+    simple: DERSec Sentry Block
+  required: false
+  description: The tag added to the source IP indicator and passed to Block IP - Generic v3. An External Dynamic List that
+    serves indicators with this tag delivers the address to the site firewall.
+  playbookInputQuery: null
+- key: TicketSummaryPrefix
+  value:
+    simple: 'DERSec Sentry:'
+  required: false
+  description: The text placed before the issue name in the ticket summary.
+  playbookInputQuery: null
+- key: ServiceNowAssignmentGroup
+  value: {}
+  required: false
+  description: The ServiceNow assignment group of the OT on-call team.
+  playbookInputQuery: null
+- key: JiraProjectKey
+  value: {}
+  required: false
+  description: The key of the Jira project of the OT on-call team.
+  playbookInputQuery: null
+- key: JiraIssueType
+  value:
+    simple: Task
+  required: false
+  description: The Jira issue type to open.
+  playbookInputQuery: null
+outputs: []
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)

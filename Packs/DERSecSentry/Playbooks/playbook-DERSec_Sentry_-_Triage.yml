@@ -1,0 +1,243 @@
+id: DERSec Sentry - Triage
+version: -1
+name: DERSec Sentry - Triage
+description: Summarizes the DERSec Sentry context of an issue into the War Room, fills the empty DERSec Sentry custom fields from the issue description, and checks whether the source address has sent unsafe commands to several DER devices in the hour before the issue. When it has, the issue is raised to High. High and Critical issues then run DERSec Sentry - High Severity Response. This is the default playbook of the DERSec Sentry Alert type, and the playbook trigger DERSec Sentry - Triage runs it in Cortex XSIAM.
+starttaskid: "0"
+tasks:
+  "0":
+    id: "0"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e01
+    type: start
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e01
+      version: -1
+      name: ""
+      iscommand: false
+      brand: ""
+      description: ""
+    nexttasks:
+      '#none#':
+      - "1"
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 50
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "1":
+    id: "1"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e02
+    type: regular
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e02
+      version: -1
+      name: Summarize the DERSec Sentry context
+      description: Reads the DERSec Sentry context of the issue, fills the empty DERSec Sentry custom fields, and writes a summary to the War Room.
+      scriptName: DERSecSentryContext
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "3"
+    scriptarguments:
+      update_fields:
+        simple: "true"
+    separatecontext: false
+    continueonerror: true
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 200
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "2":
+    id: "2"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e03
+    type: title
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e03
+      version: -1
+      name: Done
+      type: title
+      iscommand: false
+      brand: ""
+      description: ""
+    separatecontext: false
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 1060
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "3":
+    id: "3"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e04
+    type: regular
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e04
+      version: -1
+      name: Check the source address for activity against several devices
+      description: Counts the DERSec Sentry issues from the same source address in the hour before the issue and the DER devices they target. With five or more Medium or higher detections against two or more devices, raises the issue to High.
+      scriptName: DERSecSentrySourceActivity
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "4"
+    scriptarguments:
+      window_minutes:
+        simple: "60"
+      min_detections:
+        simple: "5"
+      min_devices:
+        simple: "2"
+      min_severity:
+        simple: Medium
+      raise_severity:
+        simple: "true"
+    separatecontext: false
+    continueonerror: true
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 370
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "4":
+    id: "4"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e05
+    type: condition
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e05
+      version: -1
+      name: Is the issue High or Critical?
+      description: Checks the issue severity after the source activity check, which can raise it to High.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "2"
+      "yes":
+      - "5"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: greaterThanOrEqual
+          left:
+            value:
+              simple: incident.severity
+            iscontext: true
+          right:
+            value:
+              simple: "3"
+    view: |-
+      {
+        "position": {
+          "x": 450,
+          "y": 540
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "5":
+    id: "5"
+    taskid: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e06
+    type: playbook
+    task:
+      id: 6f1d2b7e-1a52-4f0e-9a3c-1b2f6c0d4e06
+      version: -1
+      name: DERSec Sentry - High Severity Response
+      description: Enriches the source address, opens a ticket for OT on-call, and blocks the source address at the site firewall after approval.
+      playbookName: DERSec Sentry - High Severity Response
+      type: playbook
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "2"
+    separatecontext: true
+    continueonerror: true
+    loop:
+      iscommand: false
+      exitCondition: ""
+      wait: 1
+      max: 0
+    view: |-
+      {
+        "position": {
+          "x": 670,
+          "y": 800
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+view: |-
+  {
+    "linkLabelsPosition": {},
+    "paper": {
+      "dimensions": {
+        "height": 1075,
+        "width": 600,
+        "x": 450,
+        "y": 50
+      }
+    }
+  }
+inputs: []
+outputs:
+- contextPath: DERSecSentry.Context
+  description: The DERSec Sentry context of the issue.
+  type: unknown
+- contextPath: DERSecSentry.SourceActivity
+  description: The recent DERSec Sentry activity of the issue's source address.
+  type: unknown
+fromversion: 6.10.0
+tests:
+- No tests (auto formatted)
