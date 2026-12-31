@@ -1,7 +1,7 @@
 import demistomock as demisto
 from CommonServerPython import *
 import urllib3
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 # Disable insecure warnings
 urllib3.disable_warnings()
@@ -428,6 +428,7 @@ class Client(BaseClient):
                 continue
 
             response_events = response.get("events", [])
+            normalize_event_timestamps(response_events, AUDIT_TS)
             filtered_events = filter_and_reverse_audit_events(response_events, last_run)
             filtered_events = filtered_events[:amount_to_fetch]  # filtered_events return in ascending order
 
@@ -475,6 +476,7 @@ class Client(BaseClient):
                 },
             )
             response_events = response.get("events", [])
+            normalize_event_timestamps(response_events, NETWORKING_TS, in_milliseconds=True)
             filtered_events = filter_networking_events(response_events, last_run)
             filtered_events = filtered_events[:amount_to_fetch]
 
@@ -510,6 +512,53 @@ def mask_secret(secret: str | None) -> str:
     if len(secret) <= 3 * MASK_EDGE_LEN:
         return f"***({len(secret)})"
     return f"{secret[:MASK_EDGE_LEN]}…{secret[-MASK_EDGE_LEN:]}({len(secret)})"
+
+
+def timestamp_to_epoch(timestamp: str | float, in_milliseconds: bool = False) -> int:
+    """
+    Convert a timestamp returned by the API to an integer Unix timestamp.
+
+    Args:
+        timestamp (str | float): Unix timestamp as a number or a numeric string, or a date string (UTC if it has no timezone)
+        in_milliseconds (bool): Whether the field holds milliseconds rather than seconds. Only affects date strings,
+                                since numeric values are already in the field's own unit
+
+    Returns:
+        int: The Unix timestamp
+
+    Raises:
+        ValueError: If the timestamp is not a number or a valid date
+    """
+    try:
+        return int(float(timestamp))
+    except ValueError:
+        date = arg_to_datetime(timestamp, required=True)
+
+    if date.tzinfo is None:  # type: ignore[union-attr]
+        date = date.replace(tzinfo=UTC)  # type: ignore[union-attr]
+    return int(date.timestamp() * (1000 if in_milliseconds else 1))  # type: ignore[union-attr]
+
+
+def normalize_event_timestamps(events: list[dict], timestamp_key: str, in_milliseconds: bool = False) -> None:
+    """
+    Convert string timestamps to integers in place, since the API may return them as either type and the
+    fetch logic compares them numerically.
+
+    Args:
+        events (list[dict]): Events as returned by the API
+        timestamp_key (str): The key of the timestamp field
+        in_milliseconds (bool): Whether the field holds milliseconds rather than seconds
+    """
+    string_events = [event for event in events if isinstance(event.get(timestamp_key), str)]
+    if not string_events:
+        return
+
+    demisto.debug(
+        f"[Fetch] {len(string_events)} of {len(events)} events have a string '{timestamp_key}', "
+        f"for example {string_events[0][timestamp_key]!r}. Converting to integers."
+    )
+    for event in string_events:
+        event[timestamp_key] = timestamp_to_epoch(event[timestamp_key], in_milliseconds)
 
 
 def filter_and_reverse_audit_events(events: list[dict], last_run: dict) -> list[dict]:

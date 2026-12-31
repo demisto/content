@@ -7,12 +7,14 @@ from HPEArubaCentralEventCollector import (
     BACKOFF_FACTOR,
     validate_authentication_params,
     mask_secret,
+    timestamp_to_epoch,
 )
 import pytest
 import demistomock as demisto
 from CommonServerPython import date_to_timestamp
 from freezegun import freeze_time
 import json
+from datetime import datetime, UTC
 
 VENDOR = "aruba"
 PRODUCT = "central"
@@ -1033,3 +1035,96 @@ def test_mask_secret(secret, expected):
     if secret:
         assert secret not in result
     assert result == expected
+
+
+def convert_timestamps(events: list[dict], key: str, timestamp_format: str) -> list[dict]:
+    """Return a copy of the events with the timestamps in the format under test."""
+
+    def convert(index: int, value: int) -> int | str:
+        if timestamp_format == "date":
+            seconds = value / 1000 if key == "timestamp" else value
+            return datetime.fromtimestamp(seconds, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if timestamp_format == "string" or (timestamp_format == "mixed" and index % 2):
+            return str(value)
+        return value
+
+    return [event | {key: convert(index, event[key])} for index, event in enumerate(events)]
+
+
+@pytest.mark.parametrize("timestamp_format", ["int", "string", "mixed", "date"])
+@freeze_time(FETCH_DATE)
+def test_consecutive_fetches_with_timestamp_formats(mocker, requests_mock, timestamp_format):
+    """
+    Given:
+    - The API returns event timestamps as integers, numeric strings, a mix of both, or date strings.
+
+    When:
+    - Running two consecutive fetches, where the second response also includes the events of the first.
+
+    Then:
+    - Both fetches succeed, each event is sent exactly once with an integer timestamp, and the last run advances.
+    """
+    audit_events = util_load_json("test_data/mock_audit_response.json")["events"]
+    networking_events = util_load_json("test_data/mock_networking_response.json")["events"]
+    raw_audit_events = convert_timestamps(audit_events, "ts", timestamp_format)
+    raw_networking_events = convert_timestamps(networking_events, "timestamp", timestamp_format)
+
+    mocker.patch.object(demisto, "command", return_value="fetch-events")
+    mock_instance_params(mocker, fetch_networking=True)
+    mocker.patch(
+        "HPEArubaCentralEventCollector.get_integration_context",
+        return_value={"access_token": TEST_TOKEN, "expiry_time": FETCH_TIME + 1},
+    )
+    get_last_run_mock = mocker.patch.object(demisto, "getLastRun", return_value={})
+    set_last_run_mock = mocker.patch.object(demisto, "setLastRun")
+    send_events_mock = mocker.patch("HPEArubaCentralEventCollector.send_events_to_xsiam")
+
+    # Audit events are returned in descending order, networking events in ascending order
+    for audit_response, networking_response in (
+        (raw_audit_events[-2:], raw_networking_events[:2]),
+        (raw_audit_events, raw_networking_events),
+    ):
+        requests_mock.get(f"{BASE_URL}/auditlogs/v1/events", json={"events": audit_response, "total": len(audit_response)})
+        requests_mock.get(f"{BASE_URL}/monitoring/v2/events", json={"events": networking_response})
+        main()
+        get_last_run_mock.return_value = set_last_run_mock.call_args[0][0]
+
+    sent_events = [event for call in send_events_mock.call_args_list for event in call[0][0]]
+    sent_audit = [(event["id"], event["ts"]) for event in sent_events if "ts" in event]
+    sent_networking = [(event["event_uuid"], event["timestamp"]) for event in sent_events if "timestamp" in event]
+
+    assert sent_audit == [(event["id"], event["ts"]) for event in reversed(audit_events)]
+    assert sent_networking == [(event["event_uuid"], event["timestamp"]) for event in networking_events]
+    assert set_last_run_mock.call_args[0][0]["last_audit_ts"] == str(audit_events[0]["ts"])
+
+
+@pytest.mark.parametrize(
+    "timestamp, in_milliseconds, expected",
+    [
+        (1795083408, False, 1795083408),
+        ("1795083408", False, 1795083408),
+        ("1795083408.7", False, 1795083408),
+        ("1795083408000", True, 1795083408000),
+        ("2026-11-19T10:16:48Z", False, 1795083408),
+        ("2026-11-19T10:16:48", False, 1795083408),
+        ("2026-11-19T15:46:48+05:30", False, 1795083408),
+        ("2026-11-19T10:16:48Z", True, 1795083408000),
+    ],
+)
+def test_timestamp_to_epoch(timestamp, in_milliseconds, expected):
+    """
+    Given: a timestamp as a number, a numeric string, or a date string.
+    When: timestamp_to_epoch is called.
+    Then: the matching integer Unix timestamp is returned, in the requested unit.
+    """
+    assert timestamp_to_epoch(timestamp, in_milliseconds) == expected
+
+
+def test_timestamp_to_epoch_invalid():
+    """
+    Given: a string that is not a timestamp.
+    When: timestamp_to_epoch is called.
+    Then: a ValueError is raised, rather than the event being silently skipped.
+    """
+    with pytest.raises(ValueError):
+        timestamp_to_epoch("not a timestamp")
