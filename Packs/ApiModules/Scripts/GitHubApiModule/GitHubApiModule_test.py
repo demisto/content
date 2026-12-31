@@ -2474,12 +2474,12 @@ def test_get_event_types(params, expected):
 
 @pytest.mark.parametrize(
     ("limit", "count", "expected"),
-    [(None, 1, 1000), ("5000", 1, 1000), ("1000", 2, 500), ("1000", 3, 300), ("1000", 4, 200), ("50", 4, 50)],
+    [(None, 1, 200), ("5000", 1, 1000), ("1000", 2, 500), ("1000", 3, 300), ("1000", 4, 200), ("50", 4, 50)],
 )
 def test_get_per_type_limit(limit, count, expected):
     """Given: a configured limit and a number of selected event types
     When: computing the per-type limit
-    Then: it is min(limit, floor(10 / N) * 100), with a default of 1000
+    Then: it is min(limit, floor(10 / N) * 100), with a default of 200
     """
     assert GitHubEventCollectorUCP.get_per_type_limit(limit, count) == expected
 

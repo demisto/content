@@ -46,7 +46,7 @@ configuration:
 - display: The maximum number of events per fetch per type
   name: limit
   type: 0
-  defaultvalue: 1000
+  defaultvalue: 200
   additionalinfo: The effective limit per type is the lower of this value and 1000 / 500 / 300 / 200 when 1 / 2 / 3 / 4 event types are selected.
   section: Collect
   required: false
