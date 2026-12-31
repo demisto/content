@@ -20,8 +20,8 @@ Provide the owner (username) and the name of the repository to fetch indicators 
 
 ### Parameters
 
-- `Owner:` The owner of the repository (see the example)
-- `Repository:` The name of the repository (see the example)
+- `Repository owner:` The owner of the repository (see the example)
+- `Repository name:` The name of the repository (see the example)
 - `Feed type:` The type of indicators to publish
 - `Branch name:` The required head branch
 - `Files extensions to fetch:` A list of file extensions from which only the indicators will be extracted

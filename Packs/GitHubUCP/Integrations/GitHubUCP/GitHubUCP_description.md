@@ -1,6 +1,6 @@
 ## GitHub
 
-Provide the username, the repository name and an API token when configuring the integration instance.
+Provide the repository owner, the repository name and an API token when configuring the integration instance.
 
 ### Create a personal access token
 

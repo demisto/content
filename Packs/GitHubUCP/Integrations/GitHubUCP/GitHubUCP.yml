@@ -43,13 +43,15 @@ configuration:
   type: 9
   section: Connect
   required: false
-- display: 'Username of the repository owner, for example: github.com/repos/{_owner_}/{repo}/issues'
-  name: user
+- display: Repository owner
+  name: owner
+  additionalinfo: The username or organization that owns the repository.
   type: 0
   section: Connect
   required: false
-- display: The name of the requested repository
-  name: repository
+- display: Repository name
+  name: repo
+  additionalinfo: The name of the repository.
   type: 0
   section: Connect
   advanced: true

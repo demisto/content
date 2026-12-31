@@ -29,8 +29,8 @@ configuration:
   required: false
 - display: Organization name
   name: org
-  additionalinfo: The name of the GitHub organization whose members are managed. Required to run the IAM commands.
-  required: false
+  additionalinfo: The name of the GitHub organization whose members are managed.
+  required: true
   type: 0
   section: Connect
 - display: Trust any certificate (not secure)

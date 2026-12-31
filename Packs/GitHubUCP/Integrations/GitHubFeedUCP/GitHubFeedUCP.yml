@@ -40,14 +40,14 @@ configuration:
   section: Connect
   advanced: true
 - defaultvalue: ""
-  display: Owner
+  display: Repository owner
   name: owner
   type: 0
-  additionalinfo: Username of the repository owner
+  additionalinfo: The username or organization that owns the repository.
   section: Connect
   required: true
 - defaultvalue: ""
-  display: Repository / Path to fetch
+  display: Repository name
   name: repo
   type: 0
   additionalinfo: The name of the repository.

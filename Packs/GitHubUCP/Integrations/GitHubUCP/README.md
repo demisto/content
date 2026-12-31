@@ -86,8 +86,8 @@ Another authentication option is to create and register a GitHub app under your 
 | Server URL | The REST API URL. | False |
 | API Token | GitHub token. | False |
 | Credentials | GitHub username or, if using a GitHub app, this is where you select the Credential containing the app private key. | False |
-| Username of the repository owner, for example: github.com/repos/{_owner_}/{repo}/issues | Repository owner org name/username. | False |
-| The name of the requested repository | Repository name. | False |
+| Repository owner | The username or organization that owns the repository. | False |
+| Repository name | The name of the repository. | False |
 | First fetch interval (in days) | First fetch interval. | False |
 | Use system proxy settings | Whether to use system proxy settings. | False |
 | Trust any certificate (not secure) | Whether to trust any certificate. | False |

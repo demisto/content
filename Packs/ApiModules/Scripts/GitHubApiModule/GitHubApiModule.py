@@ -2587,8 +2587,9 @@ def run_github():
             token=token,
             verify=verify,
             proxy=params.get("proxy", False),
-            user=params.get("user"),
-            repository=params.get("repository"),
+            # The standard connector uses owner and repo, the same as its feed. The original integration uses user and repository.
+            user=params.get("owner") or params.get("user"),
+            repository=params.get("repo") or params.get("repository"),
         )
         if cmd in COMMANDS:
             COMMANDS[cmd](client)
@@ -2952,14 +2953,7 @@ def run_github_iam():  # pragma: no cover
         client = GitHubIAMClient(
             base_url=base_url, org=org, token=token, verify=verify_certificate, proxy=proxy, ok_codes=(200, 201, 204)
         )
-        if not org and command == "test-module":
-            # The standard connector creates this instance for all its Automation and Remediation users, with or without IAM.
-            return_results("ok")
-
-        elif not org and command != "get-mapping-fields":
-            raise DemistoException("The organization name is required to run the GitHub IAM commands.")
-
-        elif command == "test-module":
+        if command == "test-module":
             return_results(github_iam_test_module(client))
 
         elif command == "iam-get-user":

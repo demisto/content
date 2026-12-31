@@ -1,6 +1,6 @@
 ## GitHub IAM
 
-Provide the GitHub URL and an API token when configuring the integration instance. The organization name is optional, but it is required to run the GitHub IAM commands.
+Provide the GitHub URL, the organization name and an API token when configuring the integration instance.
 
 ### Create a personal access token
 

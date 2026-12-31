@@ -2767,25 +2767,22 @@ def test_fetch_alerts_stays_within_the_limit(limit, page_sizes):
     assert sum(page_sizes) <= limit
 
 
-@pytest.mark.parametrize("command", ["test-module", "iam-get-user"])
-def test_iam_without_organization(mocker, command):
-    """Given: the standard connector without an organization name
-    When: testing the connection or running an IAM command
-    Then: the test passes without an API call, and the command returns a clear error
+@pytest.mark.parametrize(
+    "params",
+    [{"owner": "my-owner", "repo": "my-repo"}, {"user": "my-owner", "repository": "my-repo"}],
+    ids=["standard connector", "original integration"],
+)
+def test_run_github_repository_params(mocker, params):
+    """Given: the repository parameters of the standard connector or of the original integration
+    When: run_github builds the client
+    Then: both set the same repository owner and name
     """
-    mocker.patch.object(GitHubIAMUCP.demisto, "params", return_value={"url": BASE_MOCK_URL, "creds_token": {"password": "token"}})
-    mocker.patch.object(GitHubIAMUCP.demisto, "command", return_value=command)
-    mocker.patch.object(GitHubIAMUCP.demisto, "args", return_value={})
-    request = mocker.patch.object(GitHubIAMUCP.GitHubIAMClient, "_http_request")
-    results = mocker.patch.object(GitHubIAMUCP, "return_results")
-    error = mocker.patch.object(GitHubIAMUCP, "return_error")
-    GitHubIAMUCP.run_github_iam()
-    request.assert_not_called()
-    if command == "test-module":
-        results.assert_called_once_with("ok")
-        error.assert_not_called()
-    else:
-        assert "organization name is required" in error.call_args[0][0]
+    mocker.patch.object(GitHubApiModule.demisto, "params", return_value=params | {"token": "token"})
+    mocker.patch.object(GitHubApiModule.demisto, "command", return_value="no-command")
+    client = mocker.patch.object(GitHubApiModule, "GitHubIntegrationClient")
+    GitHubApiModule.run_github()
+    assert client.call_args.kwargs["user"] == "my-owner"
+    assert client.call_args.kwargs["repository"] == "my-repo"
 
 
 def test_test_module_alert_type_with_enterprise_url():

@@ -13,7 +13,7 @@ For more information, please refer to the [Identity Lifecycle Management article
 | --- | --- | --- |
 | GitHub URL https://&lt;domain&gt;.github.com/ | The base URL of the GitHub API. | True |
 | Token | The GitHub token used to authenticate. | False |
-| Organization name | The name of the GitHub organization whose members are managed. Required to run the IAM commands. | False |
+| Organization name | The name of the GitHub organization whose members are managed. | True |
 | Trust any certificate (not secure) | Whether to skip TLS certificate verification when connecting to GitHub. Not recommended for production. | False |
 | Use system proxy settings | Whether to route requests through the proxy configured for the system. | False |
 | Allow creating users | Whether the integration can create users. | False |

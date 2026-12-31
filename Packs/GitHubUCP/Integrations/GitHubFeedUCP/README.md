@@ -10,8 +10,8 @@ This integration was integrated and tested with version 1.0.0 of GitHub Feed.
 | API Token | The GitHub token used to authenticate. | False |
 | Incremental Feed | When enabled \(default\), only new/modified files since the last fetch are reported \(legacy behavior\). Disable to fetch the full current set on every cycle so the "When removed from the feed" \(suddenDeath\) expiration policy can expire indicators removed from the source. | False |
 | Trust any certificate (not secure) | Whether to skip TLS certificate verification when connecting to GitHub. Not recommended for production. | False |
-| Owner | Username of the repository owner | True |
-| Repository / Path to fetch | The name of the repository. | True |
+| Repository owner | The username or organization that owns the repository. | True |
+| Repository name | The name of the repository. | True |
 | Feed type | Predefined list of indicator types:<br/>- YARA: Parses YARA rules from the feed. The "Yara" pack is required for this type.<br/>- STIX: Parses STIX data from the feed.<br/>- IOCs: Parses Indicators of Compromise \(IOCs\) using regex patterns.<br/> | True |
 | Branch name | The name of the main branch to which to compare. | True |
 | Files extensions to fetch | The extension of the file names to target. | True |
