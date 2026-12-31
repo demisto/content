@@ -1,0 +1,8 @@
+[file:incidentfield-NodeZero_Weakness_Series_ID.json]
+ignore=IF115
+
+[file:incidentfield-NodeZero_Lifecycle_Status.json]
+ignore=IF115
+
+[file:incidentfield-NodeZero_Affected_Asset.json]
+ignore=IF115

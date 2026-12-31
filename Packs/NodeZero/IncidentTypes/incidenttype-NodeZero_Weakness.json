@@ -18,5 +18,6 @@
     "autorun": false,
     "disabled": false,
     "reputationCalc": 0,
-    "fromVersion": "6.1.0"
+    "fromVersion": "6.1.0",
+    "layout": "NodeZero Weakness Layout"
 }

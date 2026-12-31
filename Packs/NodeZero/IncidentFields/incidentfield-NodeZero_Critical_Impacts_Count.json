@@ -1,0 +1,33 @@
+{
+    "id": "incident_nodezerocriticalimpactscount",
+    "version": -1,
+    "name": "NodeZero Critical Impacts Count",
+    "ownerOnly": false,
+    "description": "The number of critical downstream impacts reachable from the weakness, such as ransomware exposure or sensitive data exposure.",
+    "cliName": "nodezerocriticalimpactscount",
+    "type": "number",
+    "closeForm": false,
+    "editForm": true,
+    "required": false,
+    "neverSetAsRequired": false,
+    "isReadOnly": true,
+    "useAsKpi": false,
+    "locked": false,
+    "system": false,
+    "content": true,
+    "group": 0,
+    "hidden": false,
+    "associatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "systemAssociatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "associatedToAll": false,
+    "unmapped": false,
+    "unsearchable": true,
+    "caseInsensitive": true,
+    "sla": 0,
+    "threshold": 72,
+    "fromVersion": "6.1.0"
+}

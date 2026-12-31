@@ -1,0 +1,33 @@
+{
+    "id": "incident_nodezerocontextscore",
+    "version": -1,
+    "name": "NodeZero Context Score",
+    "ownerOnly": false,
+    "description": "The NodeZero context score (0-10) of the weakness in the most recent pentest that found it, reflecting exploitability and business context.",
+    "cliName": "nodezerocontextscore",
+    "type": "number",
+    "closeForm": false,
+    "editForm": true,
+    "required": false,
+    "neverSetAsRequired": false,
+    "isReadOnly": true,
+    "useAsKpi": false,
+    "locked": false,
+    "system": false,
+    "content": true,
+    "group": 0,
+    "hidden": false,
+    "associatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "systemAssociatedTypes": [
+        "NodeZero Weakness"
+    ],
+    "associatedToAll": false,
+    "unmapped": false,
+    "unsearchable": true,
+    "caseInsensitive": true,
+    "sla": 0,
+    "threshold": 72,
+    "fromVersion": "6.1.0"
+}
