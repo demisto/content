@@ -15,10 +15,10 @@ This playbook does not use any integrations.
 This playbook does not use any scripts.
 
 ### Commands
-* core-iocs-disable
-* core-allowlist-files
+* addExclusion
+* addFileToAllowlist
 * closeInvestigation
-* core-add-exclusion
+* disableIOCs
 
 ## Playbook Inputs
 ---

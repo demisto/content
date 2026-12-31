@@ -26,12 +26,12 @@ JsonToTable
 
 ### Commands
 
-* prisma-cloud-host-finding-list
-* core-list-risky-users
-* setAlert
-* ip
 * cve
+* getRiskyUsers
+* ip
 * prisma-cloud-alert-get-details
+* prisma-cloud-host-finding-list
+* setAlert
 
 ## Playbook Inputs
 

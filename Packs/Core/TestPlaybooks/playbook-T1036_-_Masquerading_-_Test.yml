@@ -331,8 +331,8 @@ tasks:
           left:
             value:
               complex:
-                root: Core.blocklist
-                accessor: added_hashes
+                root: Core.Blocklist
+                accessor: FileHash
             iscontext: true
       - - operator: isEqualString
           left:

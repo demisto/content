@@ -54,7 +54,7 @@ This playbook does not use any integrations.
 ### Commands
 
 * closeInvestigation
-* core-get-cloud-original-alerts
+* getRawAlerts
 * setAlert
 
 ## Playbook Inputs

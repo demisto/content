@@ -1,7 +1,7 @@
 ## Containment Plan - Isolate Device
 
 This playbook is a sub-playbook within the containment plan playbook.
-The playbook isolates devices using core commands.
+The playbook isolates devices using Cortex built-in commands.
 
 ## Dependencies
 
@@ -21,8 +21,8 @@ This playbook does not use any integrations.
 
 ### Commands
 
-* core-isolate-endpoint
-* core-get-endpoints
+* getEndpoints
+* isolateEndpoint
 * setParentIncidentContext
 
 ## Playbook Inputs

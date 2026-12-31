@@ -37,19 +37,17 @@ tasks:
       version: -1
       name: Fetch alert extra data
       description: Returns information about each alert ID.
-      script: '|||core-get-cloud-original-alerts'
+      script: 'Builtin|||getRawAlerts'
       type: regular
       iscommand: true
-      brand: ''
+      brand: 'Builtin'
     nexttasks:
       '#none#':
       - '3'
     scriptarguments:
-      alert_ids:
+      issue_ids:
         complex:
           root: inputs.alert_id
-      filter_alert_fields:
-        simple: 'false'
       ignore-outputs:
         simple: 'false'
     separatecontext: false
@@ -1816,7 +1814,7 @@ inputs:
 outputs: []
 tests:
 - No tests (auto formatted)
-marketplaces: 
+marketplaces:
 - marketplacev2
 - platform
 fromversion: 6.8.0

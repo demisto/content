@@ -22,10 +22,10 @@ This playbook does not use any integrations.
 
 ### Commands
 
+* getScriptExecutionResults
+* runScriptExecuteCommands
+* runScriptKillProcess
 * setParentIncidentContext
-* core-run-script-execute-commands
-* core-get-script-execution-results
-* core-run-script-kill-process
 
 ## Playbook Inputs
 
