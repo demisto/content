@@ -1,0 +1,6 @@
+!automatio-page-read url="hxxps://www.iana[.]org/help/example-domains"
+!automatio-page-screenshot url="example.com"
+!automatio-web-search query="IANA reserved example domains" limit=3
+!automatio-task-run goal="Which organization runs the domain example.com? Answer in one sentence."
+!automatio-task-get task_id="4d8e9050-c18c-5f89-b9e3-d11b6f36655e"
+!automatio-task-cancel task_id="e8049fb4-1267-5a76-8d44-9b194ecb16d2"

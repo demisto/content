@@ -1,0 +1,38 @@
+{
+    "name": "Automatio",
+    "description": "Read a web page or take its picture without opening it yourself, search the web, and hand a research task to the Automatio AI agent.",
+    "support": "community",
+    "currentVersion": "1.0.0",
+    "author": "Automatio",
+    "url": "https://automatio.ai",
+    "email": "support@automatio.ai",
+    "githubUser": [
+        "shtefcs"
+    ],
+    "created": "2026-12-31T00:00:00Z",
+    "categories": [
+        "Data Enrichment & Threat Intelligence"
+    ],
+    "tags": [
+        "Security",
+        "Threat Intelligence"
+    ],
+    "useCases": [
+        "Phishing",
+        "Hunting"
+    ],
+    "keywords": [
+        "Automatio",
+        "URL",
+        "screenshot",
+        "web page",
+        "web search",
+        "AI agent",
+        "research"
+    ],
+    "marketplaces": [
+        "xsoar",
+        "marketplacev2",
+        "platform"
+    ]
+}
