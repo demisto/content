@@ -50,6 +50,7 @@ from ServiceNowv2 import (
     get_remote_data_command,
     get_server_url,
     get_table_name_command,
+    get_ticket_command,
     get_ticket_context,
     get_ticket_fields,
     get_ticket_human_readable,
@@ -4762,3 +4763,86 @@ def test_update_remote_system_with_entries_uses_basename(mocker):
     assert "/" not in file_name_used
     assert ".." not in file_name_used
     assert os.path.basename(file_name_used) == file_name_used
+
+
+@pytest.mark.parametrize(
+    "args, expect_attachments",
+    [
+        ({"id": "sys_id_1", "get_attachments": True}, True),
+        ({"id": "sys_id_1", "get_attachments": False}, False),
+        ({"id": "sys_id_1", "get_attachments": "true"}, True),
+        ({"id": "sys_id_1", "get_attachments": "false"}, False),
+        ({"id": "sys_id_1"}, False),
+    ],
+    ids=["bool-true", "bool-false", "str-true", "str-false", "omitted"],
+)
+def test_get_ticket_command_get_attachments(args, expect_attachments):
+    """
+    Given:
+        - A servicenow-get-ticket call with get_attachments as a boolean, string, or omitted.
+    When:
+        - Calling get_ticket_command.
+    Then:
+        - Verify attachments are fetched only when get_attachments is True or "true" without crashing on bool inputs.
+    """
+    mock_client = MagicMock()
+    mock_client.use_display_value = False
+    mock_client.get_table_name.return_value = "incident"
+    mock_client.get.return_value = {
+        "result": {
+            "sys_id": "sys_id_1",
+            "number": "INC0010001",
+            "sys_created_on": "2026-01-01 00:00:00",
+        }
+    }
+    mock_client.get_ticket_attachment_entries.return_value = [{"Type": 3, "File": "a.txt"}]
+
+    entries = get_ticket_command(mock_client, args)
+
+    if expect_attachments:
+        mock_client.get_ticket_attachment_entries.assert_called_once_with("sys_id_1")
+        assert len(entries) == 2
+    else:
+        mock_client.get_ticket_attachment_entries.assert_not_called()
+        assert len(entries) == 1
+
+
+@pytest.mark.parametrize(
+    "command, client_method, args, expected_key",
+    [
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com", "post-as-comment": True}, "comments"),
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com", "post-as-comment": False}, "work_notes"),
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com", "post-as-comment": "true"}, "comments"),
+        (add_link_command, "add_link", {"id": "1234", "link": "http://www.demisto.com"}, "work_notes"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi", "post-as-comment": True}, "comments"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi", "post-as-comment": False}, "work_notes"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi", "post-as-comment": "false"}, "work_notes"),
+        (add_comment_command, "add_comment", {"id": "1234", "comment": "hi"}, "work_notes"),
+    ],
+    ids=[
+        "link-bool-true",
+        "link-bool-false",
+        "link-str-true",
+        "link-omitted",
+        "comment-bool-true",
+        "comment-bool-false",
+        "comment-str-false",
+        "comment-omitted",
+    ],
+)
+def test_post_as_comment_argument(command, client_method, args, expected_key):
+    """
+    Given:
+        - A servicenow-add-link or servicenow-add-comment call with post-as-comment as a boolean, string, or omitted.
+    When:
+        - Calling the command.
+    Then:
+        - Verify the entry is posted to comments or work_notes without crashing on bool inputs.
+    """
+    mock_client = MagicMock()
+    mock_client.get_table_name.return_value = "incident"
+    getattr(mock_client, client_method).return_value = {"result": {"sys_id": "1234"}}
+
+    command(mock_client, args)
+
+    assert getattr(mock_client, client_method).call_args[0][2] == expected_key

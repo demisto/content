@@ -844,7 +844,7 @@ script:
       type: String
       description: Comma separated list of columns to return. Mutually exclusive with query_expression and saved_search_id.
     - name: fetch_mode
-      type: PREDEFINED
+      auto: PREDEFINED
       predefined:
       - Fetch With All Events
       - Fetch Correlation Events Only
@@ -3045,7 +3045,7 @@ script:
       type: String
       description: Comma separated list of columns to return. Mutually exclusive with query_expression.
     - name: fetch_mode
-      type: PREDEFINED
+      auto: PREDEFINED
       predefined:
       - Fetch With All Events
       - Fetch Correlation Events Only
