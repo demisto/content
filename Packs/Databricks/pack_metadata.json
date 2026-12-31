@@ -29,5 +29,20 @@
         "xsoar",
         "marketplacev2",
         "platform"
+    ],
+    "supportedModules": [
+        "cloud_posture",
+        "cloud",
+        "cloud_runtime_security",
+        "edr",
+        "cloud_appsec",
+        "agentix",
+        "asm",
+        "xsiam",
+        "exposure_management",
+        "tim",
+        "email_security",
+        "xti",
+        "data_security"
     ]
 }
