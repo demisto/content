@@ -31,18 +31,20 @@
         "platform"
     ],
     "supportedModules": [
-        "cloud_posture",
-        "cloud",
-        "cloud_runtime_security",
-        "edr",
-        "cloud_appsec",
         "agentix",
         "asm",
-        "xsiam",
-        "exposure_management",
-        "tim",
+        "cloud",
+        "cloud_appsec",
+        "cloud_posture",
+        "cloud_runtime_security",
+        "data_pipeline_gb",
+        "data_security",
+        "edr",
         "email_security",
-        "xti",
-        "data_security"
+        "exposure_management",
+        "identity_threat",
+        "tim",
+        "xsiam",
+        "xti"
     ]
 }
