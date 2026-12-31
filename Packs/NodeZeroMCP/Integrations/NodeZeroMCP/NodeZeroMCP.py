@@ -4,7 +4,7 @@ from urllib.parse import unquote
 
 import demistomock as demisto
 from CommonServerPython import *
-from MCPApiModule import AuthMethods, Client, REDIRECT_URI, extract_root_error_message, generate_login_url
+from MCPApiModule import *
 
 COMMAND_PREFIX = "nodezero-mcp"
 DEFAULT_BASE_URL = "https://mcp.horizon3ai.com/mcp"

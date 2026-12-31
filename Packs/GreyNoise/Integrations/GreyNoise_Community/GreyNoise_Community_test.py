@@ -11,6 +11,9 @@ from test_data.input_data import (  # type: ignore
     real_api_sample_null_found,
     test_module_data,
     get_ip_tag_names_data,
+    valid_ip_response,
+    valid_ip_response_expected,
+    community_dataset_forbidden_response,
 )
 
 
@@ -181,3 +184,50 @@ def test_ip_reputation_command_real_business_service_response(mocker):
     assert "1 - Reasonably Ignore" in result.readable_output
     assert "No Mass-Internet Scanning Observed" in result.readable_output
     assert result.indicator.dbot_score.score == 1
+
+
+def build_community_client():
+    """Build a client the way main() does, with the response cache off."""
+    api_config = GreyNoise_Community.APIConfig(
+        api_key="true_api_key",
+        proxy="proxy",
+        use_cache=False,
+        integration_name="dummy_integration",
+    )
+    return GreyNoise_Community.Client(api_config)
+
+
+def test_ip_reputation_command_community_key_response(mocker):
+    """
+    Given a Community API key and a found IP,
+    When the ip command runs,
+    Then it returns the IP context and asks for the greynoise workspace label only.
+    """
+    client = build_community_client()
+    dummy_response = DummyResponse({"Content-Type": "application/json"}, json.dumps(valid_ip_response), 200)
+    get_mock = mocker.patch("requests.Session.get", return_value=dummy_response)
+
+    response = GreyNoise_Community.ip_reputation_command(client, {"ip": "71.6.135.131"}, "B - Usually reliable")
+
+    assert len(response) == 1
+    assert response[0].outputs == valid_ip_response_expected
+    assert response[0].indicator.dbot_score.score == 1
+    assert get_mock.call_args[1]["params"]["workspace_labels"] == "greynoise"
+
+
+def test_ip_reputation_command_community_dataset_forbidden(mocker):
+    """
+    Given the API refuses the lookup with a 403,
+    When the ip command runs,
+    Then it raises an error that names the status code and the API's reason.
+    """
+    client = build_community_client()
+    dummy_response = DummyResponse({"Content-Type": "application/json"}, json.dumps(community_dataset_forbidden_response), 403)
+    mocker.patch("requests.Session.get", return_value=dummy_response)
+
+    with pytest.raises(Exception) as err:
+        GreyNoise_Community.ip_reputation_command(client, {"ip": "8.8.8.8"}, "B - Usually reliable")
+
+    assert str(err.value) == GreyNoise_Community.EXCEPTION_MESSAGES["INVALID_RESPONSE"].format(
+        (403, community_dataset_forbidden_response)
+    )

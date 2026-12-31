@@ -1,0 +1,5 @@
+[file:CiscoMerakiEventCollectorStandardConnector.yml]
+ignore=IN161
+
+[file:CiscoMerakiv2StandardConnector.yml]
+ignore=BA127
