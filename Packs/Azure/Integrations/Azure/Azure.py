@@ -6495,9 +6495,8 @@ def validate_next_link(next_link: str, expected_host: str) -> str:
     Raises:
         DemistoException: If the link is not an HTTPS URL pointing at the expected host.
     """
-    parsed = urlparse(next_link)
-    if parsed.scheme != "https" or parsed.hostname != expected_host:
-        demisto.debug(f"[Azure] Rejected next_token with {parsed.scheme=} and {parsed.hostname=}, {expected_host=}")
+    if not is_https_link_on_host(next_link, expected_host):
+        demisto.debug(f"[Azure] Rejected next_token, {expected_host=}")
         raise DemistoException(
             "Invalid next_token: it must be the next token value returned by a previous call to the same command."
         )

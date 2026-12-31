@@ -59,6 +59,10 @@ Please fill out the **[XSIAM Content Information Form](https://forms.gle/Nt6Vup4
 
 If you have any questions, feel free to reach out to your assigned reviewer.
 """
+CONTACT_FORM_MSG = (
+    "For any questions for our Content team, please fill out the "
+    "[Contribution Contact Form](https://forms.gle/yheMPCeTXZu8429A9)."
+)
 XSOAR_SUPPORT_LEVEL_LABEL = "Xsoar Support Level"
 PARTNER_SUPPORT_LEVEL_LABEL = "Partner Support Level"
 COMMUNITY_SUPPORT_LEVEL_LABEL = "Community Support Level"
@@ -627,6 +631,9 @@ def main():
     body = message_to_send.format(selected_reviewer=content_reviewer)
     pr.create_issue_comment(body)
     print(f"{t.cyan}Created welcome comment{t.normal}")
+
+    pr.create_issue_comment(CONTACT_FORM_MSG)
+    print(f"{t.cyan}Created contact form comment{t.normal}")
 
     print("contributors.md section")
     print(f"pack path: {pr_files[0]}")
