@@ -1,0 +1,224 @@
+commonfields:
+  id: ORCAPOT
+  version: -1
+name: ORCAPOT
+display: ORCAPOT Threat Intel
+category: Data Enrichment & Threat Intelligence
+description: |-
+  Ingest ORCAPOT trap-derived threat intelligence and enrich IPs. ORCAPOT runs
+  deception traps that catch automated AI agents, scanners and attackers; this
+  integration pulls the resulting indicators (the public AI-bot feed and, with an
+  API token, your organisation's IOC feed) and enriches a single IP with AI-bot /
+  Tor / VPN / datacenter classification, ASN, a verdict and, with a token, the
+  traps it hit in your tenant.
+configuration:
+- display: Server URL
+  name: url
+  type: 0
+  defaultvalue: https://orcapot.com
+  required: true
+- display: API Token
+  name: credentials
+  type: 9
+  displaypassword: API Token
+  hiddenusername: true
+  required: false
+  additionalinfo: Optional. Unlocks your organisation's IOC feed and per-tenant IP enrichment. The public AI-bot feed and public IP enrichment work without a token.
+- display: Fetch indicators
+  name: feed
+  type: 8
+  defaultvalue: 'true'
+  required: false
+- display: Feeds to fetch
+  name: feed_sources
+  type: 16
+  options:
+  - AI-bot feed (public)
+  - Organisation - all pots
+  - Organisation - clone
+  - Organisation - embedded
+  - Organisation - marketplace
+  defaultvalue: AI-bot feed (public)
+  additionalinfo: The organisation feeds require an API token.
+  required: false
+- display: Look-back hours (organisation feeds)
+  name: feed_hours
+  type: 15
+  options:
+  - '1'
+  - '2'
+  - '4'
+  - '8'
+  - '12'
+  - '24'
+  - '48'
+  defaultvalue: '24'
+  required: false
+- display: Only AI-bot-marked (organisation feeds)
+  name: feed_aibot_only
+  type: 8
+  defaultvalue: 'false'
+  additionalinfo: When set, organisation feeds return only IPs carrying the AI-bot mark (aibot=only).
+  required: false
+- display: Indicator Reputation
+  name: feedReputation
+  type: 18
+  options:
+  - None
+  - Good
+  - Suspicious
+  - Bad
+  defaultvalue: Suspicious
+  additionalinfo: Indicators from this integration instance will be marked with this reputation.
+  required: false
+- display: Source Reliability
+  name: feedReliability
+  type: 15
+  options:
+  - A - Completely reliable
+  - B - Usually reliable
+  - C - Fairly reliable
+  - D - Not usually reliable
+  - E - Unreliable
+  - F - Reliability cannot be judged
+  defaultvalue: B - Usually reliable
+  additionalinfo: Reliability of the source providing the intelligence data.
+  required: true
+- display: ''
+  name: feedExpirationPolicy
+  type: 17
+  options:
+  - never
+  - interval
+  - indicatorType
+  - suddenDeath
+  defaultvalue: suddenDeath
+  required: false
+- display: ''
+  name: feedExpirationInterval
+  type: 1
+  defaultvalue: '20160'
+  required: false
+- display: Feed Fetch Interval
+  name: feedFetchInterval
+  type: 19
+  defaultvalue: '240'
+  required: false
+- display: Bypass exclusion list
+  name: feedBypassExclusionList
+  type: 8
+  additionalinfo: When selected, the exclusion list is ignored for indicators from this feed. This means that if an indicator from this feed is on the exclusion list, the indicator might still be added to the system.
+  required: false
+- display: Tags
+  name: feedTags
+  type: 0
+  additionalinfo: Supports CSV values.
+  required: false
+- display: Traffic Light Protocol Color
+  name: tlp_color
+  type: 15
+  options:
+  - RED
+  - AMBER
+  - GREEN
+  - WHITE
+  defaultvalue: GREEN
+  additionalinfo: The Traffic Light Protocol (TLP) designation to apply to indicators fetched from the feed.
+  required: false
+- display: Trust any certificate (not secure)
+  name: insecure
+  type: 8
+  required: false
+- display: Use system proxy settings
+  name: proxy
+  type: 8
+  required: false
+script:
+  script: ''
+  type: python
+  subtype: python3
+  dockerimage: demisto/python3:3.11.10.116949
+  isfetch: false
+  longRunning: false
+  feed: true
+  commands:
+  - name: orcapot-get-indicators
+    description: Fetch indicators from ORCAPOT on demand (for testing / preview). Does not create indicators in the system; use the feed fetch for that.
+    arguments:
+    - name: limit
+      description: Maximum number of indicators to return.
+      defaultValue: '50'
+    outputs: []
+  - name: ip
+    description: Enrich one or more IP addresses with ORCAPOT trap intelligence.
+    arguments:
+    - name: ip
+      description: IP address(es) to enrich. Supports CSV.
+      required: true
+      isArray: true
+      default: true
+    outputs:
+    - contextPath: IP.Address
+      description: The IP address.
+      type: String
+    - contextPath: IP.ASN
+      description: The autonomous system number of the IP.
+      type: String
+    - contextPath: IP.Geo.Country
+      description: The country of the IP (ISO-2).
+      type: String
+    - contextPath: DBotScore.Indicator
+      description: The indicator that was tested.
+      type: String
+    - contextPath: DBotScore.Type
+      description: The indicator type.
+      type: String
+    - contextPath: DBotScore.Vendor
+      description: The vendor used to calculate the score.
+      type: String
+    - contextPath: DBotScore.Score
+      description: The actual score (0-3).
+      type: Number
+    - contextPath: DBotScore.Reliability
+      description: The reliability of the source.
+      type: String
+    - contextPath: ORCAPOT.IP.ip
+      description: The IP address.
+      type: String
+    - contextPath: ORCAPOT.IP.in_aibot_feed
+      description: Whether the IP is in the current public AI-bot feed window.
+      type: Boolean
+    - contextPath: ORCAPOT.IP.ai_bot
+      description: Whether the IP carries the AI-bot mark.
+      type: Boolean
+    - contextPath: ORCAPOT.IP.classification
+      description: Network classification (tor/vpn/proxy/datacenter/residential).
+      type: Unknown
+    - contextPath: ORCAPOT.IP.asn
+      description: Autonomous system number.
+      type: Number
+    - contextPath: ORCAPOT.IP.as_org
+      description: Autonomous system organisation.
+      type: String
+    - contextPath: ORCAPOT.IP.country
+      description: Country (ISO-2).
+      type: String
+    - contextPath: ORCAPOT.IP.verdict
+      description: 'Verdict: malicious / suspicious / clean / unknown.'
+      type: String
+    - contextPath: ORCAPOT.IP.score
+      description: ORCAPOT score 0-10.
+      type: Number
+    - contextPath: ORCAPOT.IP.hit_your_pots
+      description: Whether the IP hit your tenant's traps (token only).
+      type: Boolean
+    - contextPath: ORCAPOT.IP.pot_hits
+      description: Number of requests this IP made to your traps (token only).
+      type: Number
+    - contextPath: ORCAPOT.IP.techniques
+      description: MITRE ATT&CK technique IDs observed for this IP in your tenant (token only).
+      type: Unknown
+  runonce: false
+fromversion: 6.5.0
+tests:
+- No tests (auto formatted)
