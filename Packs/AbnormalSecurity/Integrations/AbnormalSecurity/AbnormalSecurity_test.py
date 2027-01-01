@@ -556,7 +556,7 @@ def test_build_threat_incident_filters_messages_to_window(mocker):
     assert incident["occurred"] == "2023-09-17T16:59:59Z"
 
 
-def test_build_threat_incident_stops_at_messages_before_window(mocker):
+def test_build_threat_incident_excludes_older_page(mocker):
     page_1 = {
         "threatId": "test-threat-id",
         "messages": [
@@ -1479,6 +1479,46 @@ def test_fetch_detail_calls_stay_under_the_worker_cap(api, mocker):
 
     assert len(incidents) == 12
     assert in_flight["max"] == 4
+
+
+@pytest.mark.parametrize(
+    "pages",
+    [
+        pytest.param([["recent", "old", "delayed"]], id="v1-received-order"),
+        pytest.param([["recent", "delayed", "old"]], id="v2-remediation-order"),
+        pytest.param([["old", "recent"], ["missing", "old-retry", "delayed"]], id="v2-retries-across-pages"),
+    ],
+)
+def test_fetch_threat_checks_every_message_regardless_of_order(api: FakeSoarApi, pages: list[list[str]]) -> None:
+    """A later receipt or retry can put an earlier remediation ahead of an in-window message."""
+    messages = {
+        "recent": {"receivedTime": "2026-10-02T09:02:00Z", "remediationTimestamp": "2026-10-02T09:03:00Z"},
+        "old": {"receivedTime": "2026-10-02T08:58:00Z", "remediationTimestamp": "2026-10-02T08:59:00Z"},
+        "delayed": {"receivedTime": "2026-10-02T08:30:00Z", "remediationTimestamp": FETCH_START},
+        "missing": {"receivedTime": "2026-10-02T08:15:00Z"},
+        "old-retry": {"receivedTime": "2026-10-02T08:10:00Z", "remediationTimestamp": "2026-10-02T08:20:00Z"},
+    }
+    api.add_threat("t-1", "2026-10-02T09:03:00Z", message_pages=[[messages[key] for key in page] for page in pages])
+
+    _, incidents, warnings = run_fetch(max_window_minutes=5)
+
+    assert not warnings
+    assert len(incidents) == 1
+    assert json.loads(incidents[0]["rawJSON"])["messages"] == [messages["recent"], messages["delayed"]]
+
+
+def test_fetch_threat_fallback_preserves_all_messages_up_to_page_limit(api: FakeSoarApi) -> None:
+    """When no remediation timestamp matches, keep the fetched messages, including ones without a timestamp."""
+    old = {"receivedTime": "2026-10-02T08:50:00Z", "remediationTimestamp": "2026-10-02T08:55:00Z"}
+    missing = {"receivedTime": "2026-10-02T08:30:00Z"}
+    later = {"receivedTime": "2026-10-02T10:00:00Z", "remediationTimestamp": "2026-10-02T10:00:00Z"}
+    api.add_threat("t-1", FETCH_START, message_pages=[[old, missing], [later], [{"remediationTimestamp": FETCH_START}]])
+
+    _, incidents, warnings = run_fetch(max_page_number=2)
+
+    assert not warnings
+    assert len(api.detail_calls("threats")) == 2
+    assert json.loads(incidents[0]["rawJSON"])["messages"] == [old, missing, later]
 
 
 def test_fetch_takes_one_rate_token_per_http_call(api, mocker):
