@@ -494,6 +494,138 @@ script:
     - contextPath: Elasticsearch.IndexStatistics.DocumentsDeleted
       description: The number of documents that were deleted from the index.
       type: Number
+  - name: es-index-create
+    description: Creates an Elasticsearch index.
+    arguments:
+    - name: index_name
+      required: true
+      description: The name of the index to create.
+    - name: settings
+      description: 'The index settings as a JSON object. For example, {"number_of_shards": 1}.'
+    - name: mappings
+      description: The index mappings as a JSON object.
+    - name: aliases
+      description: The index aliases as a JSON object.
+    - name: master_timeout
+      description: The period to wait for a connection to the master node. Default is 30s.
+    - name: timeout
+      description: The period to wait for a response. Default is 30s.
+    - name: wait_for_active_shards
+      description: 'The number of shard copies that must be active before proceeding. Can be "all" or a positive integer. Default is 1.'
+    outputs:
+    - contextPath: Elasticsearch.IndexManagement.index
+      description: The name of the created index.
+      type: String
+    - contextPath: Elasticsearch.IndexManagement.acknowledged
+      description: Whether the cluster acknowledged the request.
+      type: Boolean
+    - contextPath: Elasticsearch.IndexManagement.shards_acknowledged
+      description: Whether the required number of shard copies started before the timeout.
+      type: Boolean
+  - name: es-index-get
+    description: Retrieves the aliases, mappings, and settings of one or more Elasticsearch indices.
+    arguments:
+    - name: index_name
+      required: true
+      isArray: true
+      description: A comma-separated list of index names. Wildcards are supported.
+    - name: allow_no_indices
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to ignore wildcard expressions that match no indices instead of returning an error. Default is true.
+    - name: expand_wildcards
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - all
+      - open
+      - closed
+      - hidden
+      - none
+      description: A comma-separated list of the index types that wildcard expressions can match. Default is open.
+    - name: features
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - aliases
+      - mappings
+      - settings
+      description: A comma-separated list of the index information to return. Requires Elasticsearch 8.1 or later.
+    - name: flat_settings
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to return the settings in flat format. Default is false.
+    - name: ignore_unavailable
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to ignore missing indices instead of returning an error. Default is false.
+    - name: include_defaults
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to return all default settings. Default is false.
+    - name: local
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to retrieve the information from the local node only. Default is false.
+    - name: master_timeout
+      description: The period to wait for a connection to the master node. Default is 30s.
+    outputs:
+    - contextPath: Elasticsearch.IndexManagement.name
+      description: The name of the index.
+      type: String
+    - contextPath: Elasticsearch.IndexManagement.aliases
+      description: The aliases of the index.
+      type: Unknown
+    - contextPath: Elasticsearch.IndexManagement.mappings
+      description: The mappings of the index.
+      type: Unknown
+    - contextPath: Elasticsearch.IndexManagement.settings
+      description: The settings of the index.
+      type: Unknown
+  - name: es-index-delete
+    description: Deletes one or more Elasticsearch indices.
+    execution: true
+    arguments:
+    - name: index_name
+      required: true
+      isArray: true
+      description: A comma-separated list of index names to delete.
+    - name: allow_no_indices
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to ignore wildcard expressions that match no indices instead of returning an error. Default is true.
+    - name: expand_wildcards
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - all
+      - open
+      - closed
+      - hidden
+      - none
+      description: A comma-separated list of the index types that wildcard expressions can match. Default is open,closed.
+    - name: ignore_unavailable
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to ignore missing indices instead of returning an error. Default is false.
+    - name: master_timeout
+      description: The period to wait for a connection to the master node. Default is 30s.
+    - name: timeout
+      description: The period to wait for a response. Default is 30s.
   - description: Search using EQL query.
     name: es-eql-search
     arguments:
@@ -587,6 +719,128 @@ script:
       description: The result of the index operation.
       type: string
     description: Indexes a document into an Elasticsearch index.
+  - name: es-document-get
+    description: Retrieves one or more documents from an Elasticsearch index.
+    arguments:
+    - name: index_name
+      required: true
+      description: The name of the index that contains the documents.
+    - name: id
+      required: true
+      isArray: true
+      description: A comma-separated list of document IDs to retrieve.
+    - name: preference
+      description: The node or shard on which to perform the operation. Random by default.
+    - name: realtime
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether the request is real-time as opposed to near-real-time. Default is true.
+    - name: refresh
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to refresh the relevant shards before retrieving the documents. Default is false.
+    - name: routing
+      description: The custom value used to route the operation to a specific shard.
+    - name: source
+      description: Whether to return the document source (true or false), or a comma-separated list of source fields to return.
+    - name: source_excludes
+      isArray: true
+      description: A comma-separated list of source fields to exclude from the response.
+    - name: source_exclude_vectors
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to exclude vector fields from the source. Default is false. Applies only when a single ID is provided. Requires Elasticsearch 9.2 or later.
+    - name: source_includes
+      isArray: true
+      description: A comma-separated list of source fields to include in the response.
+    - name: stored_fields
+      isArray: true
+      description: A comma-separated list of stored fields to return.
+    - name: version
+      description: The expected document version. The request fails if it does not match the current version. Applies only when a single ID is provided.
+    - name: version_type
+      auto: PREDEFINED
+      predefined:
+      - internal
+      - external
+      - external_gte
+      description: The version type. Applies only when a single ID is provided.
+    outputs:
+    - contextPath: Elasticsearch.Document._id
+      description: The document ID.
+      type: String
+    - contextPath: Elasticsearch.Document._index
+      description: The name of the index that contains the document.
+      type: String
+    - contextPath: Elasticsearch.Document._version
+      description: The document version.
+      type: Number
+    - contextPath: Elasticsearch.Document._seq_no
+      description: The sequence number assigned to the document.
+      type: Number
+    - contextPath: Elasticsearch.Document._primary_term
+      description: The primary term assigned to the document.
+      type: Number
+    - contextPath: Elasticsearch.Document.found
+      description: Whether the document exists.
+      type: Boolean
+    - contextPath: Elasticsearch.Document._source
+      description: The document content.
+      type: Unknown
+  - name: es-document-update
+    description: Updates a document in an Elasticsearch index.
+    arguments:
+    - name: index_name
+      required: true
+      description: The name of the index that contains the document.
+    - name: id
+      required: true
+      description: The ID of the document to update.
+    - name: entry_id
+      required: true
+      description: 'The War Room entry ID of a file that contains the JSON request body. For example, {"doc": {"status": "closed"}}.'
+  - name: es-document-delete
+    description: Deletes a document from an Elasticsearch index.
+    execution: true
+    arguments:
+    - name: index_name
+      required: true
+      description: The name of the index that contains the document.
+    - name: id
+      required: true
+      description: The ID of the document to delete.
+    - name: if_primary_term
+      description: Deletes the document only if it has this primary term.
+    - name: if_seq_no
+      description: Deletes the document only if it has this sequence number.
+    - name: refresh
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      - wait_for
+      description: Whether to refresh the affected shards. Use wait_for to wait for a refresh. Default is false.
+    - name: routing
+      description: The custom value used to route the operation to a specific shard.
+    - name: timeout
+      description: The period to wait for active shards. Default is 1m.
+    - name: version
+      description: The expected document version. The request fails if it does not match the current version.
+    - name: version_type
+      auto: PREDEFINED
+      predefined:
+      - internal
+      - external
+      - external_gte
+      description: The version type.
+    - name: wait_for_active_shards
+      description: 'The number of shard copies that must be active before proceeding. Can be "all" or a positive integer. Default is 1.'
   - name: es-esql-search
     arguments:
     - description: The ES|QL query string to execute using piped syntax (for example, FROM index | WHERE field == "value").
@@ -1146,13 +1400,66 @@ script:
       description: The date the comment was updated.
       type: Date
   - name: es-kibana-case-comment-delete
-    description: Deletes all comments and alerts from a case.
+    description: Deletes a single comment or alert from a case when comment_id is provided; otherwise deletes all comments and alerts from the case.
+    execution: true
     arguments:
     - name: space_id
       description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
     - name: case_id
       required: true
       description: The identifier for the case. To retrieve case IDs, use es-kibana-case-list.
+    - name: comment_id
+      description: The identifier of the comment or alert to delete. When not provided, all comments and alerts are deleted.
+  - name: es-kibana-case-comment-list
+    description: Retrieves the comments and alerts of a case, or a single comment or alert when comment_id is provided.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    - name: case_id
+      required: true
+      description: The identifier for the case. To retrieve case IDs, use es-kibana-case-list.
+    - name: comment_id
+      description: The identifier of a comment or alert. When provided, only that comment is returned and the paging arguments are ignored.
+    - name: page
+      defaultValue: '1'
+      description: The page number to return.
+    - name: size
+      defaultValue: '20'
+      description: The number of items to return per page. Can be an integer between 1 and 100.
+    - name: sort_order
+      auto: PREDEFINED
+      predefined:
+      - asc
+      - desc
+      description: The sort order of the results. Default is desc.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.Case.Comment.id
+      description: The comment or alert ID.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Comment.type
+      description: The comment type.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Comment.comment
+      description: The comment text.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Comment.owner
+      description: The application that owns the case.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Comment.version
+      description: The comment version.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Comment.created_by.username
+      description: The user who created the comment.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Comment.created_at
+      description: The time the comment was created.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.Case.Comment.updated_by.username
+      description: The user who last updated the comment.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Comment.updated_at
+      description: The time the comment was last updated.
+      type: Date
   - name: es-kibana-case-file-attach
     description: Attach a file to a case.
     arguments:
@@ -1172,6 +1479,432 @@ script:
       type: String
     - contextPath: Elasticsearch.Kibana.Case.comments.updated_by.username
       description: The user who attached the file.
+      type: String
+  - name: es-kibana-case-activity-list
+    description: Retrieves the user activity of a case.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    - name: case_id
+      required: true
+      description: The identifier for the case. To retrieve case IDs, use es-kibana-case-list.
+    - name: types
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - action
+      - alert
+      - assignees
+      - attachment
+      - bulkAttachments
+      - comment
+      - connector
+      - create_case
+      - description
+      - pushed
+      - settings
+      - severity
+      - status
+      - tags
+      - title
+      - user
+      - workflow
+      description: A comma-separated list of activity types to return.
+    - name: page
+      defaultValue: '1'
+      description: The page number to return.
+    - name: size
+      defaultValue: '20'
+      description: The number of items to return per page. Can be an integer between 1 and 100.
+    - name: sort_order
+      auto: PREDEFINED
+      predefined:
+      - asc
+      - desc
+      description: The sort order of the results. Default is desc.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.Case.Activity.id
+      description: The activity ID.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Activity.type
+      description: The activity type.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Activity.action
+      description: The action that was performed.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Activity.comment_id
+      description: The ID of the related comment.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Activity.owner
+      description: The application that owns the case.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Activity.payload
+      description: The details of the activity.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.Case.Activity.version
+      description: The activity version.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Activity.created_by.username
+      description: The user who performed the action.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Activity.created_at
+      description: The time the action was performed.
+      type: Date
+  - name: es-kibana-case-connector-list
+    description: Retrieves the connectors that are available for cases.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.Case.Connector.id
+      description: The connector ID.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Connector.name
+      description: The connector name.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Connector.actionTypeId
+      description: The connector type.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Connector.config
+      description: The connector configuration.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.Case.Connector.isDeprecated
+      description: Whether the connector is deprecated.
+      type: Boolean
+    - contextPath: Elasticsearch.Kibana.Case.Connector.isMissingSecrets
+      description: Whether the connector is missing secrets.
+      type: Boolean
+    - contextPath: Elasticsearch.Kibana.Case.Connector.isPreconfigured
+      description: Whether the connector is preconfigured.
+      type: Boolean
+    - contextPath: Elasticsearch.Kibana.Case.Connector.referencedByCount
+      description: The number of saved objects that reference the connector.
+      type: Number
+  - name: es-kibana-case-creator-list
+    description: Retrieves the users who created cases. The Space ID instance parameter does not apply to this command.
+    arguments:
+    - name: owner
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - cases
+      - observability
+      - securitySolution
+      description: A comma-separated list of applications by which to filter the response.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.Case.Creator.username
+      description: The username of the case creator.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Creator.full_name
+      description: The full name of the case creator.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Creator.email
+      description: The email address of the case creator.
+      type: String
+    - contextPath: Elasticsearch.Kibana.Case.Creator.profile_uid
+      description: The profile UID of the case creator.
+      type: String
+  - name: es-kibana-alert-case-list
+    description: (Preview API) Retrieves the cases that are linked to an alert.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    - name: alert_id
+      required: true
+      description: The identifier of the alert.
+    - name: owner
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - cases
+      - observability
+      - securitySolution
+      description: A comma-separated list of applications by which to filter the response.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.AlertCase.id
+      description: The case ID.
+      type: String
+    - contextPath: Elasticsearch.Kibana.AlertCase.alert_id
+      description: The alert ID provided in the command.
+      type: String
+    - contextPath: Elasticsearch.Kibana.AlertCase.title
+      description: The case title.
+      type: String
+    - contextPath: Elasticsearch.Kibana.AlertCase.description
+      description: The case description.
+      type: String
+    - contextPath: Elasticsearch.Kibana.AlertCase.status
+      description: The case status.
+      type: String
+    - contextPath: Elasticsearch.Kibana.AlertCase.createdAt
+      description: The time the case was created.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.AlertCase.totals.alerts
+      description: The number of alerts in the case.
+      type: Number
+    - contextPath: Elasticsearch.Kibana.AlertCase.totals.userComments
+      description: The number of user comments in the case.
+      type: Number
+  - name: es-kibana-case-settings-list
+    description: Retrieves the case settings.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    - name: owner
+      isArray: true
+      auto: PREDEFINED
+      predefined:
+      - cases
+      - observability
+      - securitySolution
+      description: A comma-separated list of applications by which to filter the response.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.CaseSettings.id
+      description: The identifier of the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.owner
+      description: The application that owns the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.version
+      description: The version of the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.closure_type
+      description: Whether a case is automatically closed when it is pushed to external systems.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.id
+      description: The identifier of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.name
+      description: The name of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.type
+      description: The type of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.fields
+      description: The fields of the default connector.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.extractObservables
+      description: Whether observables are automatically extracted.
+      type: Boolean
+    - contextPath: Elasticsearch.Kibana.CaseSettings.workflowTags
+      description: The workflow tags.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.customFields
+      description: The custom fields configuration.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.templates
+      description: The case templates.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.mappings
+      description: The field mappings of the connector.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.created_at
+      description: The time the case settings were created.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.CaseSettings.created_by.username
+      description: The user who created the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.updated_at
+      description: The time the case settings were last updated.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.CaseSettings.updated_by.username
+      description: The user who last updated the case settings.
+      type: String
+  - name: es-kibana-case-settings-create
+    description: Creates the case settings.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    - name: owner
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - cases
+      - observability
+      - securitySolution
+      description: The application that owns the case settings.
+    - name: closure_type
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - close-by-pushing
+      - close-by-user
+      description: Whether a case is automatically closed when it is pushed to external systems (close-by-pushing) or not (close-by-user).
+    - name: connector_id
+      required: true
+      description: 'The identifier of the default connector. Use "none" for no default connector. To retrieve connector IDs, use es-kibana-case-connector-list.'
+    - name: connector_name
+      required: true
+      description: 'The name of the default connector. Use "none" for no default connector.'
+    - name: connector_type
+      required: true
+      auto: PREDEFINED
+      predefined:
+      - .cases-webhook
+      - .jira
+      - .none
+      - .resilient
+      - .servicenow
+      - .servicenow-sir
+      - .swimlane
+      description: 'The type of the default connector. Use ".none" for no default connector.'
+    - name: connector_fields
+      description: The connector fields as a JSON object. Sent as null when not provided.
+    - name: extract_observables
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to automatically extract observables from case comments and events. Applies to Elastic Security cases only.
+    - name: workflow_tags
+      isArray: true
+      description: A comma-separated list of workflow tags. Up to 100 tags are supported.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.CaseSettings.id
+      description: The identifier of the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.owner
+      description: The application that owns the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.version
+      description: The version of the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.closure_type
+      description: Whether a case is automatically closed when it is pushed to external systems.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.id
+      description: The identifier of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.name
+      description: The name of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.type
+      description: The type of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.fields
+      description: The fields of the default connector.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.extractObservables
+      description: Whether observables are automatically extracted.
+      type: Boolean
+    - contextPath: Elasticsearch.Kibana.CaseSettings.workflowTags
+      description: The workflow tags.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.customFields
+      description: The custom fields configuration.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.templates
+      description: The case templates.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.mappings
+      description: The field mappings of the connector.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.created_at
+      description: The time the case settings were created.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.CaseSettings.created_by.username
+      description: The user who created the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.updated_at
+      description: The time the case settings were last updated.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.CaseSettings.updated_by.username
+      description: The user who last updated the case settings.
+      type: String
+  - name: es-kibana-case-settings-update
+    description: Updates the case settings.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    - name: configuration_id
+      required: true
+      description: The identifier of the case settings. To retrieve it, use es-kibana-case-settings-list.
+    - name: version
+      required: true
+      description: The current version of the case settings. To retrieve it, use es-kibana-case-settings-list.
+    - name: closure_type
+      auto: PREDEFINED
+      predefined:
+      - close-by-pushing
+      - close-by-user
+      description: Whether a case is automatically closed when it is pushed to external systems (close-by-pushing) or not (close-by-user).
+    - name: connector_id
+      description: 'The identifier of the default connector. Use "none" for no default connector. To retrieve connector IDs, use es-kibana-case-connector-list. Must be provided together with the other connector ID, name, and type arguments.'
+    - name: connector_name
+      description: 'The name of the default connector. Use "none" for no default connector. Must be provided together with the other connector ID, name, and type arguments.'
+    - name: connector_type
+      auto: PREDEFINED
+      predefined:
+      - .cases-webhook
+      - .jira
+      - .none
+      - .resilient
+      - .servicenow
+      - .servicenow-sir
+      - .swimlane
+      description: 'The type of the default connector. Use ".none" for no default connector. Must be provided together with the other connector ID, name, and type arguments.'
+    - name: connector_fields
+      description: The connector fields as a JSON object. Sent as null when not provided.
+    - name: extract_observables
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to automatically extract observables from case comments and events. Applies to Elastic Security cases only.
+    - name: workflow_tags
+      isArray: true
+      description: A comma-separated list of workflow tags. Up to 100 tags are supported.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.CaseSettings.id
+      description: The identifier of the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.owner
+      description: The application that owns the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.version
+      description: The version of the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.closure_type
+      description: Whether a case is automatically closed when it is pushed to external systems.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.id
+      description: The identifier of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.name
+      description: The name of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.type
+      description: The type of the default connector.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.connector.fields
+      description: The fields of the default connector.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.extractObservables
+      description: Whether observables are automatically extracted.
+      type: Boolean
+    - contextPath: Elasticsearch.Kibana.CaseSettings.workflowTags
+      description: The workflow tags.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.customFields
+      description: The custom fields configuration.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.templates
+      description: The case templates.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.mappings
+      description: The field mappings of the connector.
+      type: Unknown
+    - contextPath: Elasticsearch.Kibana.CaseSettings.created_at
+      description: The time the case settings were created.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.CaseSettings.created_by.username
+      description: The user who created the case settings.
+      type: String
+    - contextPath: Elasticsearch.Kibana.CaseSettings.updated_at
+      description: The time the case settings were last updated.
+      type: Date
+    - contextPath: Elasticsearch.Kibana.CaseSettings.updated_by.username
+      description: The user who last updated the case settings.
       type: String
   - name: es-kibana-alerting-health-get
     description: Retrieves the health of the Kibana alerting framework.
@@ -1436,6 +2169,18 @@ script:
     - contextPath: Elasticsearch.Kibana.SecurityAlertSetStatus.updated
       description: The number of alerts that were updated.
       type: Number
+  - name: es-kibana-alerts-index-get
+    description: Retrieves the name and mapping status of the Elastic Security alerts index.
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    outputs:
+    - contextPath: Elasticsearch.Kibana.AlertsIndex.name
+      description: The name of the alerts index.
+      type: String
+    - contextPath: Elasticsearch.Kibana.AlertsIndex.index_mapping_outdated
+      description: Whether the index mapping is outdated.
+      type: Boolean
   - name: es-kibana-endpoint-execute-command
     description: Run a shell command on an endpoint.
     execution: true
@@ -2474,6 +3219,27 @@ script:
     - contextPath: Elasticsearch.Kibana.ValueList.created_at
       description: The creation date of the value list.
       type: Date
+  - name: es-kibana-value-list-delete
+    description: Deletes a value list and all of its items.
+    execution: true
+    arguments:
+    - name: space_id
+      description: Refer to https://www.elastic.co/docs/deploy-manage/manage-spaces for more information.
+    - name: value_list_id
+      required: true
+      description: The identifier of the value list to delete. To retrieve value list IDs, use es-kibana-value-lists-list.
+    - name: delete_references
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to delete the exception items that reference the value list. Default is false.
+    - name: ignore_references
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+      description: Whether to delete the value list without checking for references to it. Default is false.
   - name: es-kibana-value-list-item-get
     description: Retrieves value list items.
     arguments:
