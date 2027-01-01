@@ -19,6 +19,7 @@ This integration was integrated and tested with version 1.0 of Sekoia XDR.
 | Alerts types. | Filter alerts to fetch by types. You can write and press enter to insert new types. | False |
 | Alerts urgency levels  ( "MINurgency,MAXurgency".  i.e: 80,100 ). | Filter alerts by their urgency levels. Use the format "MINurgency, MAXurgency" | False |
 | Fetch mode | If there's no max_fetch it will fetch 10 incidents by default. | True |
+| Maximum SOL result rows per incident. | Applies to alerts raised by a SOL rule, when "Fetch With All Events" or the mirroring of events is enabled. The most recent results are kept. Minimum: 1, maximum: 1000. Default: 100. | False |
 | Replace "dots" in event field names with another character. | Replacing dots in events will make names look pretty good for users | True |
 | Events fields to exclude from the events search result. | These are the names of the headers presented in the events table. If the header is not in the dropdown list write it and press enter. | False |
 | Include assets information in the alerts when fetching. | When selected, it includes the assets information in the alert when fetched from Sekoia.<br/>And also If there's no max_fetch it will fetch 10 incidents by default. | False |
@@ -983,6 +984,46 @@ There is no context output for this command.
 #### Command example
 
 ```!sekoia-xdr-download-query-result query_run_uuid=8ff54bcf-210a-40e9-9241-9f179834e7aa result_format=csv```
+
+### sekoia-xdr-get-alert-sol-results
+
+***
+Retrieves the results of the SOL query that raised an alert, most recent rule executions first.
+
+#### Base Command
+
+`sekoia-xdr-get-alert-sol-results`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| id | The short_id of the alert. i.e: "ALUnyZCYZ9Ga". | Required |
+| limit | Maximum number of rows to return (1 to 1000). Default is 100. | Optional |
+| offset | Number of rows to skip, used for pagination. Default is 0. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| SekoiaXDR.SOLResults.alert_short_id | string | Short ID of the alert. |
+| SekoiaXDR.SOLResults.total | number | Total number of result rows of the alert. |
+| SekoiaXDR.SOLResults.fields | unknown | Names and types of the columns returned by the SOL query. |
+| SekoiaXDR.SOLResults.items | unknown | Result rows. The columns depend on the SOL query of the rule. |
+| SekoiaXDR.SOLResults.all_results_deleted | boolean | Whether the alert had results that are all past their retention period. |
+
+#### Command example
+
+```!sekoia-xdr-get-alert-sol-results id=ALUnyZCYZ9Ga limit=10```
+
+## SOL detection rules
+
+The results of alerts raised by a SOL detection rule are stored in the *SekoiaXDR SOL Results* incident field:
+
+- **When fetching**, if *Fetch mode* is set to *Fetch With All Events*. Only the results available when the incident is created are included.
+- **When mirroring**, if *Include events in the mirroring of the alerts* is enabled. This is required to receive the results of the later executions of the rule on the same alert.
+
+If you use a custom mapper or layout, map `sol_results.items` to the *SekoiaXDR SOL Results* field and add the *SekoiaXDRPrintSolResults* script as a dynamic section.
 
 ## Incident Mirroring
 

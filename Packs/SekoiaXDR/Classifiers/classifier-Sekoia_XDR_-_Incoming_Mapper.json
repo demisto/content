@@ -71,6 +71,9 @@
                 },
                 "SekoiaXDR Events": {
                     "simple": "events"
+                },
+                "SekoiaXDR SOL Results": {
+                    "simple": "sol_results.items"
                 }
             }
         },

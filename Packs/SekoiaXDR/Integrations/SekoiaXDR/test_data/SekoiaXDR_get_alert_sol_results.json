@@ -1,0 +1,24 @@
+{
+    "total": 250,
+    "fields": [
+        {
+            "name": "event.action",
+            "type": "string"
+        },
+        {
+            "name": "source.ip",
+            "type": "string"
+        }
+    ],
+    "items": [
+        {
+            "event.action": "login",
+            "source.ip": "192.0.2.1"
+        },
+        {
+            "event.action": "logout",
+            "source.ip": "192.0.2.2"
+        }
+    ],
+    "all_results_deleted": false
+}
