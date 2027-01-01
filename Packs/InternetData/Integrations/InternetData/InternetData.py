@@ -6,7 +6,7 @@ import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
 INTEGRATION_NAME = "InternetData"
-USER_AGENT = "internetdata-xsoar/1.0.0"
+USER_AGENT = "internetdata-xsoar/1.0.1"
 # An AS answer lists every prefix, peer and neighbor, thousands of rows for a large network: the context keeps
 # their counts, and the raw response keeps the lists. hosted_domains is reverse_asn under its old name.
 ASN_LISTS = ("prefixes", "peers", "upstreams", "downstreams", "reverse_asn", "hosted_domains")
@@ -62,6 +62,11 @@ def raise_api_error(response: requests.Response) -> None:
     if response.status_code == 401:
         raise DemistoException("InternetData rejected the API key. Check the key in the instance settings.")
     if response.status_code == 429:
+        # The API names a wait on its limit per minute alone. A used-up quota has none.
+        wait = response.headers.get("Retry-After")
+        if wait:
+            seconds = f"{wait} seconds" if wait.isdigit() else "a minute"
+            raise DemistoException(f"This API key is over its rate limit at InternetData. Try again in {seconds}.")
         raise DemistoException(
             "Your InternetData organization has used its quota, so the lookup was refused. Lookups resume when the quota resets."
         )
@@ -95,9 +100,11 @@ def provider(raw: dict[str, Any], flag: str) -> str:
 
 def venue(raw: dict[str, Any]) -> str:
     """The venue the address's network serves (an airport, a hotel, a campus) and its kind, where the plan answers it."""
-    place = raw.get("place")
-    if raw.get("is_place") is not True or not isinstance(place, dict) or not place.get("name"):
+    if raw.get("is_place") is not True:
         return ""
+    place = raw.get("place")
+    if not isinstance(place, dict) or not place.get("name"):
+        return "Yes (the key's plan doesn't name it)"
     kind = (place.get("category") or "").replace("_", " ")
     return f"{place['name']} ({kind})" if kind else place["name"]
 

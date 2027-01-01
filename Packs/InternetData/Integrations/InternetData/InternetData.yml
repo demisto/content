@@ -158,7 +158,7 @@ script:
       description: Whether the address is announced from many places at once.
       type: Boolean
     - contextPath: InternetData.IP.is_place
-      description: Whether the address's network serves a venue, such as an airport, a hotel or a campus. Absent when the key's plan leaves out the place.
+      description: Whether the address's network serves a venue, such as an airport, a hotel or a campus. Absent when the key's plan leaves it out.
       type: Boolean
     - contextPath: InternetData.IP.vpn.provider_name
       description: The VPN provider's name, empty when the range is unattributed.
@@ -170,7 +170,7 @@ script:
       description: The city the address is in.
       type: String
     - contextPath: InternetData.IP.place.name
-      description: The venue the address's network serves, empty when it serves none.
+      description: The venue the address's network serves. Empty when it serves none, and absent when the key's plan leaves out the name.
       type: String
     - contextPath: InternetData.IP.place.category
       description: The kind of venue, such as airport, hotel or university.
