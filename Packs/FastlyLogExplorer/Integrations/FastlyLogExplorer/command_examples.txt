@@ -1,0 +1,2 @@
+!fastly-log-explorer-get-events limit=10 should_push_events=false
+!fastly-log-explorer-get-events start_time="2026-01-25T00:00:00Z" end_time="2026-01-25T00:05:00Z" limit=50 should_push_events=false
