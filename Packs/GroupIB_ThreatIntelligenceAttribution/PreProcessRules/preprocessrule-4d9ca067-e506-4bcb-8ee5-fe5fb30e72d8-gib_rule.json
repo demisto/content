@@ -80,7 +80,7 @@
             }
         ]
     ],
-    "scriptName": "GIBIncidentUpdate",
+    "scriptName": "GIBTIIncidentUpdate",
     "searchClosed": false,
     "system": false,
     "toServerVersion": "",
