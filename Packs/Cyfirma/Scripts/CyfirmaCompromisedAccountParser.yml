@@ -1,0 +1,88 @@
+commonfields:
+  id: CyfirmaCompromisedAccountParser
+  version: -1
+name: CyfirmaCompromisedAccountParser
+script: |-
+  import json
+
+  # import demistomock as demisto
+  # from CommonServerPython import *
+
+
+  def main():
+      try:
+          raw_data = demisto.incident().get("CustomFields") or {}
+          if not raw_data:
+              return_error("CustomFields is empty on this incident")
+              return
+
+          ca_data = raw_data.get("cyfirmacompromisedaccountdetails") or []
+
+          result = {}
+          for row in ca_data:
+              if isinstance(row, dict) and row.get("fields"):
+                  result[row["fields"]] = row.get("values")
+
+          return_results(CommandResults(
+              outputs_prefix="Cyfirma.CA",
+              outputs=result,
+              readable_output=f"Parsed alert\n```\n{json.dumps(result, indent=2, default=str)}\n```",
+          ))
+      except Exception as e:
+          return_error(f"Failed to parse Cyfirma alert: {e}")
+
+
+  if __name__ in ("__main__", "__builtin__", "builtins"):
+      main()
+
+type: python
+tags: []
+fromversion: 5.0.0
+enabled: true
+outputs:
+- contextPath: Cyfirma.CA.Uid
+  description: The unique identifier of the compromised account record.
+  type: String
+- contextPath: Cyfirma.CA.Category
+  description: The main category of the compromised account alert.
+  type: String
+- contextPath: Cyfirma.CA.Subcategory
+  description: The subcategory of the compromised account alert, such as stealer log or data breach.
+  type: String
+- contextPath: Cyfirma.CA.Description
+  description: A detailed description of the compromised account and how it was exposed.
+  type: String
+- contextPath: Cyfirma.CA.Ip
+  description: The IP address of the infected device or the source of the compromise.
+  type: String
+- contextPath: Cyfirma.CA.Url
+  description: The URL or login page for which the credentials were compromised.
+  type: String
+- contextPath: Cyfirma.CA.Source
+  description: The source where the compromised credentials were found, such as a dark web forum, marketplace, or stealer log.
+  type: String
+- contextPath: Cyfirma.CA.Computername
+  description: The hostname of the infected device from which the credentials were stolen.
+  type: String
+- contextPath: Cyfirma.CA.Breachdate
+  description: The date and time when the breach or credential theft occurred.
+  type: Unknown
+- contextPath: Cyfirma.CA.Stealerfamily
+  description: The name of the information-stealer malware family used to steal the credentials, such as RedLine, Raccoon, or Vidar.
+  type: String
+- contextPath: Cyfirma.CA.User
+  description: The username of the compromised account.
+  type: String
+- contextPath: Cyfirma.CA.Email
+  description: The email address associated with the compromised account.
+  type: String
+- contextPath: Cyfirma.CA.Password
+  description: The compromised password, which may be masked or partially redacted depending on the source.
+  type: String
+scripttarget: 0
+subtype: python3
+runonce: false
+dockerimage: demisto/python3:3.12.16.15577199
+runas: DBotWeakRole
+tests:
+- No tests (auto formatted)

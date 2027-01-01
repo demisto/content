@@ -1,0 +1,118 @@
+commonfields:
+  id: CyfirmaAttackSurfaceParser
+  version: -1
+name: CyfirmaAttackSurfaceParser
+script: |-
+  import json
+
+  # import demistomock as demisto
+  # from CommonServerPython import *
+
+
+  def main():
+      try:
+          raw_data = demisto.incident().get("CustomFields") or {}
+          if not raw_data:
+              return_error("CustomFields is empty on this incident")
+              return
+
+          alert_details = raw_data.get("cyfirmaalertdetails") or []
+          vulnerabilities = raw_data.get("cyfirmavulnerabilities") or []
+          network_rows = raw_data.get("cyfirmanetworkattributes") or []
+
+          result = {}
+          for row in alert_details:
+              if isinstance(row, dict) and row.get("fields"):
+                  result[row["fields"]] = row.get("values")
+
+          network_attributes = {}
+          for row in network_rows:
+              if isinstance(row, dict) and row.get("fields"):
+                  network_attributes[row["fields"]] = row.get("values")
+          if network_attributes:
+              result["NetworkAttributes"] = network_attributes
+
+          if vulnerabilities:
+              cves = sorted({
+                  str(v.get("cve")) for v in vulnerabilities
+                  if isinstance(v, dict) and v.get("cve")
+              })
+              result["CVEs"] = cves
+              result["Vulnerabilities"] = vulnerabilities
+
+          return_results(CommandResults(
+              outputs_prefix="Cyfirma.Al.AS",
+              outputs=result,
+              readable_output=f"Parsed alert\n```\n{json.dumps(result, indent=2, default=str)}\n```",
+          ))
+      except Exception as e:
+          return_error(f"Failed to parse Cyfirma alert: {e}")
+
+
+  if __name__ in ("__main__", "__builtin__", "builtins"):
+      main()
+
+type: python
+tags: []
+fromversion: 5.0.0
+enabled: true
+outputs:
+- contextPath: Cyfirma.Al.AS.Alertid
+  description: The unique identifier of the attack surface alert.
+  type: String
+- contextPath: Cyfirma.Al.AS.Severity
+  description: The severity level of the alert (for example, Low, Medium, High, Critical).
+  type: String
+- contextPath: Cyfirma.Al.AS.Category
+  description: The main category of the alert, such as Attack Surface.
+  type: String
+- contextPath: Cyfirma.Al.AS.Subcategory
+  description: The subcategory of the alert, such as open ports, vulnerable services, or misconfigurations.
+  type: String
+- contextPath: Cyfirma.Al.AS.Description
+  description: A detailed description of the exposed asset and the identified risk.
+  type: String
+- contextPath: Cyfirma.Al.AS.Title
+  description: The title or summary of the alert.
+  type: String
+- contextPath: Cyfirma.Al.AS.Ip
+  description: The IP address of the exposed asset.
+  type: String
+- contextPath: Cyfirma.Al.AS.Domain
+  description: The domain associated with the exposed asset.
+  type: String
+- contextPath: Cyfirma.Al.AS.Subdomain
+  description: The subdomain associated with the exposed asset.
+  type: String
+- contextPath: Cyfirma.Al.AS.Objectid
+  description: The unique object identifier of the alert record in CYFIRMA.
+  type: String
+- contextPath: Cyfirma.Al.AS.Thirdpartyrelated
+  description: Indicates whether the exposed asset is associated with a third-party entity.
+  type: String
+- contextPath: Cyfirma.Al.AS.Firstseen
+  description: The date and time when the exposure was first observed.
+  type: String
+- contextPath: Cyfirma.Al.AS.Lastseen
+  description: The date and time when the exposure was last observed.
+  type: String
+- contextPath: Cyfirma.Al.AS.Exposurescore
+  description: The exposure score of the asset, indicating its overall risk level on the attack surface.
+  type: String
+- contextPath: Cyfirma.Al.AS.CVEs
+  description: The list of CVE identifiers associated with the exposed asset.
+  type: Unknown
+- contextPath: Cyfirma.Al.AS.NetworkAttributes
+  description: The network attributes of the exposed asset, such as open ports, protocols, services, and hosting details.
+  type: Unknown
+- contextPath: Cyfirma.Al.AS.Vulnerabilities
+  description: The vulnerability details for the exposed asset, such as CVE information, CVSS scores, and affected services.
+  type: Unknown
+
+scripttarget: 0
+subtype: python3
+runonce: false
+dockerimage: demisto/python3:3.12.16.15577199
+runas: DBotWeakRole
+tests:
+- No tests (auto formatted)
