@@ -810,49 +810,45 @@ script:
       - page
       - blogpost
       required: true
-    - description: The space key that the content is being created in.
+    - description: The space key that the content is being created in. Resolved to a numeric space ID using REST API v2; requires permission to read the space.
       name: space_key
       required: true
     - auto: PREDEFINED
       defaultValue: current
       description: |-
         The status of the new content.
-        Possible values: current, trashed, draft.
+        Possible values: current, draft. Creating trashed content is not supported by REST API v2.
 
         Note: The term 'current' refers to the content that is currently active.
       name: status
       predefined:
       - current
-      - trashed
       - draft
     - description: |-
         The body of the new content.
 
-        Note: 'body_value' must be a string. In order to reflect 'body_value', 'body_representation' is required.
+        Note: 'body_value' must be a string. Its format is selected by 'body_representation', which defaults to storage.
       name: body_value
     - auto: PREDEFINED
+      defaultValue: storage
       description: |-
-        The content format type.
-        Possible values: view, export_view, styled_view, storage, editor2, anonymous_export_view.
+        The writable REST API v2 body format. Possible values: storage, atlas_doc_format, wiki.
+        View-only and legacy editor representations are not supported.
       name: body_representation
       predefined:
-      - view
-      - export_view
-      - styled_view
       - storage
-      - editor2
-      - anonymous_export_view
+      - atlas_doc_format
+      - wiki
     - description: |-
         The ID of the parent content to create the child content.
 
         Note: Supported for content type page only. To retrieve the ancestor_id, execute the confluence-cloud-content-search command using the query="type=page" argument.
       name: ancestor_id
     name: confluence-cloud-content-create
-    deprecated: true
     description: |-
-      Deprecated. Use confluence-cloud-page-create or confluence-cloud-blogpost-create instead.
-      Creates a page or blogpost for a given space.
-      Note: To view the expansion of content properties, execute the confluence-cloud-content-list and confluence-cloud-content-search commands.
+      Creates a page or blogpost using REST API v2 while retaining the space_key argument and ConfluenceCloud.Content context.
+      Resolves space_key to spaceId and maps a page's ancestor_id to parentId. Blogposts cannot have an ancestor.
+      Native v2 fields are returned with available legacy space and creation metadata. Legacy expansions such as childTypes, container, full ancestor chains, and creator display names are not populated by this command.
     outputs:
     - contextPath: ConfluenceCloud.Content.id
       description: The ID of the content.
@@ -866,27 +862,21 @@ script:
     - contextPath: ConfluenceCloud.Content.title
       description: Title of the content.
       type: String
-    - contextPath: ConfluenceCloud.Content.childTypes.attachment.value
-      description: Whether the attachment has the given content.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.childTypes.attachment._links.self
-      description: Link to the attachment with the given content.
+    - contextPath: ConfluenceCloud.Content.spaceId
+      description: The numeric space ID returned as a string by REST API v2.
       type: String
-    - contextPath: ConfluenceCloud.Content.childTypes.comment.value
-      description: Whether a comment is associated with the given content.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.childTypes.comment._links.self
-      description: Link to the comment associated with the given content.
+    - contextPath: ConfluenceCloud.Content.parentId
+      description: The parent page ID, when returned for a page.
       type: String
-    - contextPath: ConfluenceCloud.Content.childTypes.page.value
-      description: Whether the page is associated with the given content.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.childTypes.page._links.self
-      description: Link to the page associated with the given content.
+    - contextPath: ConfluenceCloud.Content.authorId
+      description: The account ID of the content author.
       type: String
+    - contextPath: ConfluenceCloud.Content.createdAt
+      description: The creation time returned by REST API v2, in ISO 8601 format.
+      type: Date
     - contextPath: ConfluenceCloud.Content.space.id
       description: ID of the space that the content is being created in.
-      type: Number
+      type: String
     - contextPath: ConfluenceCloud.Content.space.key
       description: Key of the space that the content is being created in.
       type: String
@@ -902,95 +892,17 @@ script:
     - contextPath: ConfluenceCloud.Content.space._links.webui
       description: Web user interface link to the space that the content is being created in.
       type: String
-    - contextPath: ConfluenceCloud.Content.space._links.self
-      description: Link to the space that the content is being created in.
-      type: String
-    - contextPath: ConfluenceCloud.Content.history.latest
-      description: Whether the content is the latest content.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.history.createdBy.type
-      description: Type of the user who created the content.
-      type: String
     - contextPath: ConfluenceCloud.Content.history.createdBy.accountId
       description: Account ID of the user creating the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.history.createdBy.accountType
-      description: Account type of the user creating the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.history.createdBy.email
-      description: Email of the user creating the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.history.createdBy.publicName
-      description: Public name of the user creating the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.history.createdBy.profilePicture.path
-      description: Profile picture path of the user creating the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.history.createdBy.profilePicture.width
-      description: Width in pixels of the profile picture of the user.
-      type: Number
-    - contextPath: ConfluenceCloud.Content.history.createdBy.profilePicture.height
-      description: Height in pixels of the profile picture of the user.
-      type: Number
-    - contextPath: ConfluenceCloud.Content.history.createdBy.profilePicture.isDefault
-      description: Whether the profile picture is the default profile picture.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.history.createdBy.displayName
-      description: Display name of the user who created the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.history.createdBy.isExternalCollaborator
-      description: Whether the user is an external collaborator.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.history.createdBy._links.self
-      description: Link to the creator of the content.
       type: String
     - contextPath: ConfluenceCloud.Content.history.createdDate
       description: Date and time, in ISO 8601 format, when the content was created (e.g., 2024-01-15T12:34:56Z).
       type: Date
-    - contextPath: ConfluenceCloud.Content.history._links.self
-      description: Link to the history of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.type
-      description: Type of the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.accountId
-      description: Account ID of the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.accountType
-      description: Account type of the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.email
-      description: Email of the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.publicName
-      description: Public name of the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.profilePicture.path
-      description: Profile picture of the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.profilePicture.width
-      description: Width in pixels of the profile picture of the user who last updated the content.
-      type: Number
-    - contextPath: ConfluenceCloud.Content.version.by.profilePicture.height
-      description: Height in pixels of the profile picture of the user who last updated the content.
-      type: Number
-    - contextPath: ConfluenceCloud.Content.version.by.profilePicture.isDefault
-      description: Whether the profile picture is the default profile picture.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.version.by.displayName
-      description: Display name of the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.by.isExternalCollaborator
-      description: Whether the user is an external collaborator.
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.version.by._links.self
-      description: Link to the user who last updated the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.when
-      description: Date and time, in ISO 8601 format, when the content was updated (e.g., 2024-01-15T12:34:56Z).
+    - contextPath: ConfluenceCloud.Content.version.createdAt
+      description: The creation time of the version, in ISO 8601 format.
       type: Date
-    - contextPath: ConfluenceCloud.Content.version.friendlyWhen
-      description: Displays when the content was created.
+    - contextPath: ConfluenceCloud.Content.version.authorId
+      description: The account ID of the version author.
       type: String
     - contextPath: ConfluenceCloud.Content.version.message
       description: Message of the updated content.
@@ -1001,89 +913,23 @@ script:
     - contextPath: ConfluenceCloud.Content.version.minorEdit
       description: Whether the edit was minor.
       type: Boolean
-    - contextPath: ConfluenceCloud.Content.version.confRev
-      description: The revision ID provided by Confluence to be used as a revision in Synchrony.
-      type: String
-    - contextPath: ConfluenceCloud.Content.version.contentTypeModified
-      description: True if the content type is modified in the version. (e.g., page to blog).
-      type: Boolean
-    - contextPath: ConfluenceCloud.Content.version._links.self
-      description: Link to the new version of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors.id
-      description: ID of the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors.type
-      description: Type of the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors.status
-      description: Status of the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors.title
-      description: Title of the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors.extensions.position
-      description: The content extension position.
-      type: Number
-    - contextPath: ConfluenceCloud.Content.ancestors._links.self
-      description: Link to the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors._links.tinyui
-      description: Tiny link to the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors._links.editui
-      description: Edit user interface link to the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.ancestors._links.webui
-      description: Web user interface link to the parent page of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.container.id
-      description: ID of the container of the content.
-      type: Number
-    - contextPath: ConfluenceCloud.Content.container.key
-      description: Key of the container of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.container.name
-      description: Name of the container of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.container.type
-      description: Type of the container of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.container.status
-      description: Status of the container of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.container._links.webui
-      description: Web user interface link to the container of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.container._links.self
-      description: Link to the container of the content.
-      type: String
     - contextPath: ConfluenceCloud.Content.body.storage.value
       description: The body of the new content.
       type: String
     - contextPath: ConfluenceCloud.Content.body.storage.representation
       description: Representation format of the content.
       type: String
-    - contextPath: ConfluenceCloud.Content.extensions.position
-      description: The content extension position.
-      type: Number
-    - contextPath: ConfluenceCloud.Content._links.editui
-      description: Edit user interface link of the content.
+    - contextPath: ConfluenceCloud.Content.body.atlas_doc_format.value
+      description: The body value in Atlassian Document Format, when returned.
+      type: String
+    - contextPath: ConfluenceCloud.Content.body.atlas_doc_format.representation
+      description: The body representation (atlas_doc_format), when returned.
       type: String
     - contextPath: ConfluenceCloud.Content._links.webui
       description: Web user interface link of the content.
       type: String
-    - contextPath: ConfluenceCloud.Content._links.context
-      description: Context link of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content._links.self
-      description: Link to the content.
-      type: String
     - contextPath: ConfluenceCloud.Content._links.tinyui
       description: Tiny link of the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content._links.collection
-      description: Collection link of the content.
       type: String
     - contextPath: ConfluenceCloud.Content._links.base
       description: Base link to the content.
@@ -2180,19 +2026,21 @@ script:
         Note: Supports multiple comma-separated values.
       isArray: true
       name: content_status
-      predefined:
-      - ''
-    - description: Retrieves the next page records for the given query (next_page_token retrieved in previous content response).
+    - description: The cursor from ConfluenceCloud.PageToken.Content.next_page_token in the previous response. Use the same query when requesting the next page.
       name: next_page_token
     - description: |-
         Indicates which properties to expand.
         For reference, visit https://developer.atlassian.com/cloud/confluence/rest/api-group-content/#api-wiki-rest-api-content-search-get.
 
-        Note: To separate multiple values, use commas. Expanded properties will be populated in context data only.
+        Separate multiple values with commas. Page and blogpost storage bodies are always retrieved using REST API v2.
+        Supported additional body expansions are body.view and body.atlas_doc_format; body.storage is also accepted.
+        Other body representations are rejected. Non-body expansions are passed to v1 CQL discovery.
       isArray: true
       name: expand
     description: |-
-      Retrieves a list of content using the Confluence Query Language (CQL).
+      Retrieves content using v1 Confluence Query Language (CQL) discovery, then retrieves page and blogpost bodies using REST API v2. Confluence has no equivalent v2 CQL endpoint.
+      Preserves discovery metadata, ConfluenceCloud.Content context, and cursor pagination. Other content types are returned as provided by discovery without body hydration.
+      Requires permission to read each page or blogpost. Makes at least one additional request per page or blogpost, plus one per additional body format. Any hydration error fails the command rather than returning partial results.
 
       For more information on CQL, see: https://developer.atlassian.com/cloud/confluence/advanced-searching-using-cql/.
     name: confluence-cloud-content-search
@@ -2209,6 +2057,18 @@ script:
     - contextPath: ConfluenceCloud.Content.title
       description: Title of the content.
       type: String
+    - contextPath: ConfluenceCloud.Content.spaceId
+      description: The v2 space ID, when the result is a page or blogpost.
+      type: String
+    - contextPath: ConfluenceCloud.Content.parentId
+      description: The parent page ID, when returned for a page.
+      type: String
+    - contextPath: ConfluenceCloud.Content.authorId
+      description: The author account ID, when the result is a page or blogpost.
+      type: String
+    - contextPath: ConfluenceCloud.Content.createdAt
+      description: The v2 creation time in ISO 8601 format, when the result is a page or blogpost.
+      type: Date
     - contextPath: ConfluenceCloud.Content.childTypes.attachment.value
       description: Whether the attachment has the given content.
       type: Boolean
@@ -2229,7 +2089,7 @@ script:
       type: String
     - contextPath: ConfluenceCloud.Content.space.id
       description: ID of the space that the content is being created in.
-      type: Number
+      type: String
     - contextPath: ConfluenceCloud.Content.space.key
       description: Key of the space that the content is being created in.
       type: String
@@ -2341,6 +2201,12 @@ script:
     - contextPath: ConfluenceCloud.Content.version.number
       description: Version number of the updated content.
       type: Number
+    - contextPath: ConfluenceCloud.Content.version.authorId
+      description: The v2 version author account ID, when returned for a page or blogpost.
+      type: String
+    - contextPath: ConfluenceCloud.Content.version.createdAt
+      description: The v2 version creation time in ISO 8601 format, when returned for a page or blogpost.
+      type: Date
     - contextPath: ConfluenceCloud.Content.version.minorEdit
       description: Whether the edit was minor.
       type: Boolean
@@ -2384,10 +2250,22 @@ script:
       description: Link to the container of the content.
       type: String
     - contextPath: ConfluenceCloud.Content.body.storage.value
-      description: The body of the new content.
+      description: The storage-format body retrieved using v2 for a page or blogpost.
       type: String
     - contextPath: ConfluenceCloud.Content.body.storage.representation
       description: Representation format of the content.
+      type: String
+    - contextPath: ConfluenceCloud.Content.body.view.value
+      description: The rendered body, when body.view is requested for a page or blogpost.
+      type: String
+    - contextPath: ConfluenceCloud.Content.body.view.representation
+      description: The body representation (view), when requested.
+      type: String
+    - contextPath: ConfluenceCloud.Content.body.atlas_doc_format.value
+      description: The body in Atlassian Document Format, when requested for a page or blogpost.
+      type: String
+    - contextPath: ConfluenceCloud.Content.body.atlas_doc_format.representation
+      description: The body representation (atlas_doc_format), when requested.
       type: String
     - contextPath: ConfluenceCloud.Content.extensions.position
       description: The content extension position.
@@ -2404,11 +2282,11 @@ script:
     - contextPath: ConfluenceCloud.Content._links.tinyui
       description: Tiny link of the content.
       type: String
-    - contextPath: ConfluenceCloud.PageToken.name
-      description: The command name.
+    - contextPath: ConfluenceCloud.PageToken.Content.name
+      description: The name of the command that produced the page token.
       type: String
-    - contextPath: ConfluenceCloud.PageToken.next_token
-      description: The next page token.
+    - contextPath: ConfluenceCloud.PageToken.Content.next_page_token
+      description: The cursor to pass to next_page_token for the next page of CQL results.
       type: String
   - arguments:
     - defaultValue: '50'
@@ -2590,24 +2468,20 @@ script:
       description: The type of the associated object.
       type: String
   - arguments:
-    - description: The ID of the Content that should be retrieved.
+    - description: The ID of the page or blogpost to retrieve, including its storage-format body. Comments and attachments are not supported.
       name: content_id
       required: true
-    description: Deprecated. Use confluence-cloud-page-list or confluence-cloud-blogpost-list instead. Retrieves a Content Item by its Content ID.
+    description: |-
+      Retrieves a page or blogpost, including body.storage.value, using REST API v2 and the ConfluenceCloud.Content context.
+      Tries the page endpoint first and falls back to the blogpost endpoint only on HTTP 404. Other API errors propagate without fallback.
+      Returns native v2 fields and available legacy space and creation metadata. Does not retrieve comments, attachments, space names or keys, creator display names, or full ancestor chains.
     name: confluence-cloud-content-get
-    deprecated: true
     outputs:
     - contextPath: ConfluenceCloud.Content.id
       description: The content ID.
       type: String
     - contextPath: ConfluenceCloud.Content.type
       description: The type of the content (e.g., page, blogpost).
-      type: String
-    - contextPath: ConfluenceCloud.Content.ari
-      description: The Atlassian Resource Identifier (ARI) for the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content.base64EncodedAri
-      description: The Base64 encoded ARI of the content.
       type: String
     - contextPath: ConfluenceCloud.Content.status
       description: The status of the content (e.g., current, archived, draft).
@@ -2622,37 +2496,46 @@ script:
       description: The raw storage-format value of the content body (may contain HTML/XML).
       type: String
     - contextPath: ConfluenceCloud.Content.body.storage.representation
-      description: The representation format of the body (e.g., storage, view).
+      description: The representation format of the retrieved body (storage).
       type: String
-    - contextPath: ConfluenceCloud.Content.body.storage.embeddedContent
-      description: A list of embedded content objects in the body.
-      type: Unknown
-    - contextPath: ConfluenceCloud.Content.body.storage._expandable
-      description: Link to the content resource for the body.
+    - contextPath: ConfluenceCloud.Content.spaceId
+      description: The space ID returned by REST API v2.
       type: String
-    - contextPath: ConfluenceCloud.Content.extensions.position
-      description: Position of the content in the page tree or order.
+    - contextPath: ConfluenceCloud.Content.space.id
+      description: The space ID mapped to the legacy space path.
+      type: String
+    - contextPath: ConfluenceCloud.Content.parentId
+      description: The parent page ID, when returned for a page.
+      type: String
+    - contextPath: ConfluenceCloud.Content.authorId
+      description: The account ID of the content author.
+      type: String
+    - contextPath: ConfluenceCloud.Content.createdAt
+      description: The creation time returned by REST API v2, in ISO 8601 format.
+      type: Date
+    - contextPath: ConfluenceCloud.Content.history.createdBy.accountId
+      description: The author account ID mapped to the legacy history path.
+      type: String
+    - contextPath: ConfluenceCloud.Content.history.createdDate
+      description: The creation time mapped to the legacy history path, in ISO 8601 format.
+      type: Date
+    - contextPath: ConfluenceCloud.Content.version.number
+      description: The version number of the content.
       type: Number
-    - contextPath: ConfluenceCloud.Content._links.editui
-      description: Link to edit the content in the UI.
+    - contextPath: ConfluenceCloud.Content.version.authorId
+      description: The account ID of the version author.
+      type: String
+    - contextPath: ConfluenceCloud.Content.version.createdAt
+      description: The creation time of the version, in ISO 8601 format.
+      type: Date
+    - contextPath: ConfluenceCloud.Content.version.message
+      description: The message associated with the version.
       type: String
     - contextPath: ConfluenceCloud.Content._links.webui
       description: Web UI link to the content.
       type: String
-    - contextPath: ConfluenceCloud.Content._links.edituiv2
-      description: Link to edit the content in the new UI.
-      type: String
-    - contextPath: ConfluenceCloud.Content._links.context
-      description: Context path of the Confluence instance.
-      type: String
-    - contextPath: ConfluenceCloud.Content._links.self
-      description: REST API self link for the content.
-      type: String
     - contextPath: ConfluenceCloud.Content._links.tinyui
       description: Tiny link to the content.
-      type: String
-    - contextPath: ConfluenceCloud.Content._links.collection
-      description: Link to the collection of content resources.
       type: String
     - contextPath: ConfluenceCloud.Content._links.base
       description: Base URL of the Confluence site.
