@@ -8,7 +8,7 @@ With today's evolving threat landscape, data is under constant risk of data dest
 - Support for Commvault Cloud
 - Suspicious file anomaly monitoring to indicate file encryption.
 - Fetch Commvault Cloud file anomaly alerts over API, Commvault Webhook, or Syslog
-- Native API token storage or Azure Key Vault token storage
+- Native API token storage with automatic token renewal
 - Ability to export and view list of infected files for investigation
 
 ## Automation Use cases

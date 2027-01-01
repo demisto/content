@@ -1,11 +1,15 @@
+import time
+from freezegun import freeze_time
 from typing import Any
 from gevent.server import StreamServer
 import demistomock as demisto
 import pytest
+from CommonServerPython import DemistoException
 from datetime import datetime
 from fastapi.security import HTTPBasicCredentials
 from CommvaultSecurityIQ import (
     Client,
+    Constants,
     disable_data_aging,
     generate_access_token,
     fetch_incidents,
@@ -16,7 +20,6 @@ from CommvaultSecurityIQ import (
     format_alert_description,
     fetch_and_disable_saml_identity_provider,
     disable_user,
-    get_secret_from_key_vault,
     handle_post_helper,
     parse_no_length_limit,
     GenericWebhookAccessFormatter,
@@ -83,43 +86,35 @@ class CommvaultClientMock(Client):
             return {"subClientProperties": [{"content": [{"path": "C:\\Folder"}]}]}
         elif endpoint == "/recoverygroup":
             return {"recoveryGroup": {"id": "recid"}}
-        elif endpoint.startswith("/events"):
+        elif endpoint.startswith("/Client/Anomaly"):
             return {
-                "commservEvents": [
+                "anomalyClients": [
                     {
-                        "severity": 6,
-                        "eventCode": "234881361",
-                        "jobId": 185314,
-                        "acknowledge": 0,
-                        "eventCodeString": "14:337",
-                        "subsystem": "CvStatAnalysis",
-                        "description": (
-                            "<html>Detected file type classification anomaly in job [185314]"
-                            " for client [dihyperv]. Number of files affected [145]."
-                            "'Please click  <a hre"
-                            'f="http://someaddress.commvault.com:80/commandcenter/#/'  # disable-secrets-detection
-                            'fileAnomaly/5185?anomalyTypes=mime"> here</a> for more'
-                            ' details.<span style="display: none">AnomalyType:[2];ClientName:[dihyperv];BackupSetName:'
-                            "[defaultBackupSet];SubclientName:[AnomalySubclient];"
-                            "SuspiciousFileCount:[145];ModifiedFileCount:[0];RenamedFileCount:[0];CreatedFileCount:[0];"
-                            "DeletedFileCount:[0];ApplicationType:[33];"
-                            "BackupSetId:[0];SubclientId:[0];JobId:[185314]</span></html>"
-                        ),
-                        "id": 5196568,
-                        "timeSource": 1690284138,
-                        "type": 0,
-                        "clientEntity": {
+                        "client": {
                             "clientId": 5185,
                             "clientName": "dihyperv",
                             "displayName": "dihyperv",
                         },
+                        "refTime": 1690284138,
+                        "deleteCount": 0,
+                        "createCount": 145,
+                        "modCount": 0,
+                        "renameCount": 0,
+                        "location": "C:\\Folder",
+                        "anomalyType": 2,
+                        "jobId": 185314,
                     }
                 ]
             }
         elif endpoint.startswith("/User?level=10"):
             return {"users": [{"email": "dummy@email.com", "userEntity": {"userId": 1}}]}
-        elif endpoint.startswith("/ApiToken/User"):
-            return {"token": "keyvaulturl"}
+        elif endpoint.startswith("/V4/AccessToken/Renew"):
+            return {
+                "accessToken": "keyvaulturl",
+                "refreshToken": "new-refresh-token",
+                "tokenExpiryTimestamp": 2000000000,
+                "refreshTokenExpiryTimestamp": 2000100000,
+            }
         elif endpoint.startswith("/recoverygroups"):
             return {"recoveryGroups": [{"name": "recgid", "id": "id"}]}
         elif endpoint == "/User/1":
@@ -175,14 +170,6 @@ class CommvaultClientMock(Client):
             ]
         }
 
-    def get_secret_from_key_vault(self):
-        return "secret"
-
-    def set_secret_in_key_vault(self, key):
-        """Dummy function"""
-        del key
-        return "Secret"
-
     def perform_long_running_execution(self, sock: Any, address: tuple) -> None:
         """
         The long running execution loop. Gets input, and performs a while
@@ -237,9 +224,212 @@ def test_generate_access_token():
         verify=False,
         proxy=False,  # disable-secrets-detection
     )
-    resp = generate_access_token(client, "")
-    expected_resp = {"GenerateTokenResponse": "Successfully generated access token"}
+    client.current_api_token = "access-token"
+    client.current_refresh_token = "refresh-token"
+    resp = generate_access_token(client)
+    expected_resp = {"GenerateTokenResponse": "Successfully renewed access token"}
     assert resp.raw_response["GenerateTokenResponse"] == expected_resp["GenerateTokenResponse"]
+
+
+NOW = 2000000000
+
+
+def make_token_client(mocker, context=None, now=NOW):
+    clock = mocker.patch("CommvaultSecurityIQ.time.time", return_value=now)
+    client = Client(base_url="https://example.com/api", verify=True, proxy=False)
+    client.current_api_token = "configured-access"
+    client.current_refresh_token = "configured-refresh"
+    mocker.patch.object(demisto, "getIntegrationContext", return_value=context if context is not None else {})
+    return client, clock
+
+
+def saved_context(client, expiry, **overrides):
+    details = {
+        "accessToken": "saved-access",
+        "refreshToken": "saved-refresh",
+        "tokenExpiryTimestamp": str(expiry),
+        "configuredTokensFingerprint": client._configured_tokens_fingerprint(),
+    }
+    details.update(overrides)
+    return {"other": "retained", "tokenDetails": details}
+
+
+def renew_payload(**overrides):
+    payload = {
+        "accessToken": "new-access",
+        "refreshToken": "new-refresh",
+        "tokenExpiryTimestamp": NOW + 1000,
+        "refreshTokenExpiryTimestamp": NOW + 5000,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def mock_requests(mocker, client, *payloads):
+    response = mocker.Mock()
+    response.json.side_effect = list(payloads)
+    return mocker.patch.object(client, "_http_request", return_value=response)
+
+
+@pytest.mark.parametrize("remaining,renew", [(3600, False), (61, False), (60, True), (-10, True)])
+def test_http_request_renews_saved_token_before_expiry(mocker, remaining, renew):
+    client, _ = make_token_client(mocker)
+    mocker.patch.object(demisto, "getIntegrationContext", return_value=saved_context(client, NOW + remaining))
+    persist = mocker.patch.object(demisto, "setIntegrationContext")
+    payloads = [renew_payload(), {"anomalyClients": []}] if renew else [{"anomalyClients": []}]
+    request = mock_requests(mocker, client, *payloads)
+    headers = {"pagingInfo": "0,50", "authtoken": "QSDK stale-token"}
+
+    assert client.http_request("GET", "/Client/Anomaly", headers=headers) == {"anomalyClients": []}
+
+    assert request.call_count == (2 if renew else 1)
+    expected_token = "new-access" if renew else "saved-access"
+    assert request.call_args.kwargs["headers"]["authtoken"] == f"QSDK {expected_token}"
+    assert request.call_args.kwargs["headers"]["pagingInfo"] == "0,50"
+    assert headers["authtoken"] == "QSDK stale-token"
+    if renew:
+        renew_request = request.call_args_list[0].kwargs
+        assert renew_request["url_suffix"] == "/V4/AccessToken/Renew"
+        assert renew_request["headers"]["authtoken"] == "QSDK saved-access"
+        assert renew_request["json_data"] == {"accessToken": "saved-access", "refreshToken": "saved-refresh"}
+        saved = persist.call_args.args[0]
+        assert saved["other"] == "retained"
+        assert saved["tokenDetails"]["accessToken"] == "new-access"
+        assert saved["tokenDetails"]["refreshToken"] == "new-refresh"
+    else:
+        persist.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "context",
+    [
+        {},
+        {"tokenDetails": {"accessToken": "saved-access", "refreshToken": "saved-refresh"}},
+        {"tokenDetails": {"accessToken": "saved-access", "refreshToken": "saved-refresh", "tokenExpiryTimestamp": "invalid"}},
+        {"tokenDetails": {"accessToken": "saved-access", "tokenExpiryTimestamp": "2000009999"}},
+        {"tokenDetails": {"accessToken": "None", "refreshToken": "saved-refresh", "tokenExpiryTimestamp": "2000009999"}},
+    ],
+)
+def test_http_request_renews_configured_tokens_when_saved_expiry_is_unusable(mocker, context):
+    client, _ = make_token_client(mocker, context)
+    persist = mocker.patch.object(demisto, "setIntegrationContext")
+    request = mock_requests(mocker, client, renew_payload(), {"anomalyClients": []})
+
+    client.http_request("GET", "/Client/Anomaly")
+
+    assert request.call_count == 2
+    renew_request = request.call_args_list[0].kwargs
+    assert renew_request["json_data"] == {"accessToken": "configured-access", "refreshToken": "configured-refresh"}
+    assert renew_request["headers"]["authtoken"] == "QSDK configured-access"
+    assert request.call_args.kwargs["headers"]["authtoken"] == "QSDK new-access"
+    assert persist.call_args.args[0]["tokenDetails"]["tokenExpiryTimestamp"] == str(NOW + 1000)
+
+
+def test_saved_expiry_is_missing_for_matching_tokens_renews_saved_pair(mocker):
+    client, _ = make_token_client(mocker)
+    context = saved_context(client, NOW + 3600)
+    del context["tokenDetails"]["tokenExpiryTimestamp"]
+    mocker.patch.object(demisto, "getIntegrationContext", return_value=context)
+    mocker.patch.object(demisto, "setIntegrationContext")
+    request = mock_requests(mocker, client, renew_payload(), {})
+
+    client.http_request("GET", "/Client/Anomaly")
+
+    assert request.call_args_list[0].kwargs["json_data"] == {"accessToken": "saved-access", "refreshToken": "saved-refresh"}
+
+
+def test_changed_configured_tokens_ignore_saved_tokens(mocker):
+    client, _ = make_token_client(mocker)
+    context = saved_context(client, NOW + 3600)
+    client.current_api_token = "updated-access"
+    client.current_refresh_token = "updated-refresh"
+    mocker.patch.object(demisto, "getIntegrationContext", return_value=context)
+    mocker.patch.object(demisto, "setIntegrationContext")
+    request = mock_requests(mocker, client, renew_payload(), {})
+
+    client.http_request("GET", "/Client/Anomaly")
+
+    assert request.call_args_list[0].kwargs["json_data"] == {"accessToken": "updated-access", "refreshToken": "updated-refresh"}
+
+
+@pytest.mark.parametrize(
+    "token_expiry,refresh_expiry,expected",
+    [(NOW + 1000, NOW + 5000, NOW + 1000), (NOW + 9000, NOW + 5000, NOW + 5000), (NOW + 1000, None, NOW + 1000)],
+)
+def test_renewal_saves_earliest_expiry(mocker, token_expiry, refresh_expiry, expected):
+    client, _ = make_token_client(mocker)
+    persist = mocker.patch.object(demisto, "setIntegrationContext")
+    mock_requests(mocker, client, renew_payload(tokenExpiryTimestamp=token_expiry, refreshTokenExpiryTimestamp=refresh_expiry))
+
+    assert client.renew_access_token()
+
+    saved = persist.call_args.args[0]["tokenDetails"]
+    assert saved["tokenExpiryTimestamp"] == str(expected)
+    assert saved["configuredTokensFingerprint"] == client._configured_tokens_fingerprint()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        renew_payload(accessToken=""),
+        renew_payload(refreshToken=123),
+        renew_payload(tokenExpiryTimestamp=None, refreshTokenExpiryTimestamp=None),
+        renew_payload(tokenExpiryTimestamp="invalid"),
+    ],
+)
+def test_http_request_stops_when_token_renewal_fails(mocker, payload):
+    client, _ = make_token_client(mocker)
+    log_error = mocker.patch.object(demisto, "error")
+    persist = mocker.patch.object(demisto, "setIntegrationContext")
+    request = mock_requests(mocker, client, payload)
+
+    with pytest.raises(DemistoException, match="Could not renew Commvault access token"):
+        client.http_request("GET", "/Client/Anomaly")
+
+    request.assert_called_once()
+    assert request.call_args.kwargs["url_suffix"] == "/V4/AccessToken/Renew"
+    persist.assert_not_called()
+    log_error.assert_called_once()
+    assert "Could not renew or persist Commvault access token" in log_error.call_args.args[0]
+
+
+def test_http_request_stops_when_token_endpoint_rejects_request(mocker):
+    client, _ = make_token_client(mocker)
+    log_error = mocker.patch.object(demisto, "error")
+    request = mocker.patch.object(client, "_http_request", side_effect=DemistoException("Forbidden"))
+
+    with pytest.raises(DemistoException, match="Could not renew Commvault access token"):
+        client.http_request("GET", "/Client/Anomaly")
+
+    request.assert_called_once()
+    log_error.assert_called_once()
+    assert "Could not renew or persist Commvault access token" in log_error.call_args.args[0]
+
+
+def test_renewal_requires_access_and_refresh_tokens(mocker):
+    client, _ = make_token_client(mocker)
+    client.current_refresh_token = ""
+    request = mocker.patch.object(client, "_http_request")
+
+    with pytest.raises(DemistoException, match="access token and refresh token are required"):
+        client.http_request("GET", "/Client/Anomaly")
+
+    request.assert_not_called()
+
+
+def test_long_lived_client_rechecks_expiry_before_next_request(mocker):
+    client, clock = make_token_client(mocker)
+    mocker.patch.object(demisto, "getIntegrationContext", return_value=saved_context(client, NOW + 3600))
+    mocker.patch.object(demisto, "setIntegrationContext")
+    request = mock_requests(mocker, client, {}, renew_payload(), {})
+
+    client.http_request("GET", "/Job/1")
+    clock.return_value = NOW + 3600
+    client.http_request("GET", "/Job/2")
+
+    assert [call.kwargs["url_suffix"] for call in request.call_args_list] == ["/Job/1", "/V4/AccessToken/Renew", "/Job/2"]
+    assert request.call_args.kwargs["headers"]["authtoken"] == "QSDK new-access"
 
 
 def test_fetch_and_disable_saml_identity_provider():
@@ -266,24 +456,88 @@ def test_disable_user():
     assert resp.raw_response["DisableUserResponse"] == expected_resp["DisableUserResponse"]
 
 
-def test_get_access_token_from_keyvault():
-    """Unit test function"""
+def anomaly(ref_time, job_id=1, client_name="dihyperv"):
+    return {"client": {"clientName": client_name}, "refTime": ref_time, "jobId": job_id, "createCount": 145}
+
+
+def test_fetch_incidents_uses_saved_reference_time():
+    """
+    Given: A snapshot with anomalies older than, equal to and newer than the saved reference time.
+    When:  fetch_incidents runs.
+    Then:  Only the anomalies strictly newer than the reference time are returned, and the newest one is saved.
+    """
     client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
-    resp = get_secret_from_key_vault(client)
-    expected_resp = {"GetAccessTokenResponse": "secret"}
-    assert resp.raw_response["GetAccessTokenResponse"] == expected_resp["GetAccessTokenResponse"]
+    snapshot = [anomaly(900, 1), anomaly(1000, 2), anomaly(1500, 3), anomaly(1200, 4, "other")]
+    client.get_events_list = lambda: snapshot  # type: ignore
+    last_run, resp = fetch_incidents(client, "1000", "2 Days")
+    assert [incident["job_id"] for incident in resp] == [4, 3]  # type: ignore
+    assert last_run == {"lastRun": "1500"}
+    assert str(resp[0]["affected_files_count"]) == "145"  # type: ignore
+
+    last_run, resp = fetch_incidents(client, last_run["lastRun"], "2 Days")
+    assert resp == []
+    assert last_run == {"lastRun": "1500"}
 
 
-def test_fetch_incidents():
-    """Unit test function"""
-    client = CommvaultClientMock(
-        base_url="https://webservice_url:81",
-        verify=False,
-        proxy=False,  # disable-secrets-detection
+@freeze_time("2024-01-15 12:00:00")
+def test_fetch_incidents_first_run_uses_first_fetch_time():
+    """
+    Given: No saved reference time, and a snapshot with an old anomaly and a recent one.
+    When:  fetch_incidents runs.
+    Then:  Only the anomaly inside the first fetch window is returned.
+    """
+    now = int(time.time())
+    client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
+    snapshot = [anomaly(now - 10 * 86400, 1), anomaly(now - 3600, 2), {"refTime": None}]
+    client.get_events_list = lambda: snapshot  # type: ignore
+    last_run, resp = fetch_incidents(client, None, "1 day")
+    assert [incident["job_id"] for incident in resp] == [2]  # type: ignore
+    assert last_run == {"lastRun": str(now - 3600)}
+
+
+def test_fetch_incidents_without_anomalies_keeps_reference_time():
+    client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
+    client.get_events_list = lambda: None  # type: ignore
+    last_run, resp = fetch_incidents(client, "1000", "2 Days")
+    assert resp is None
+    assert last_run == {"lastRun": "1000"}
+
+
+def test_fetch_incidents_caps_per_run_and_keeps_same_reftime_together():
+    """
+    Given: Five new anomalies where the 2nd and 3rd share a reference time.
+    When:  fetch_incidents runs with max_fetch=2.
+    Then:  Oldest first, the tie at the cut is kept so nothing is lost, and lastRun advances only to the last one created.
+    """
+    client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
+    snapshot = [anomaly(500, 5), anomaly(200, 2), anomaly(100, 1), anomaly(200, 3), anomaly(300, 4)]
+    client.get_events_list = lambda: snapshot  # type: ignore
+    last_run, resp = fetch_incidents(client, "0", "2 Days", max_fetch="2")
+    assert sorted(incident["job_id"] for incident in resp) == [1, 2, 3]  # type: ignore
+    assert last_run == {"lastRun": "200"}
+
+    last_run, resp = fetch_incidents(client, last_run["lastRun"], "2 Days", max_fetch="2")
+    assert [incident["job_id"] for incident in resp] == [4, 5]  # type: ignore
+    assert last_run == {"lastRun": "500"}
+
+
+def test_get_incident_details_sets_anomaly_type_and_survives_null_job_data():
+    """
+    Given: A syslog message and job details with an empty jobs list or a null subclient.
+    When:  get_incident_details runs.
+    Then:  anomaly_type is set and no exception is raised.
+    """
+    client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
+    client.fetch_file_details = lambda job_id, subclient_id: ([], [])  # type: ignore
+    message = (
+        f"{field_mapper(Constants.anomaly_sub_type)}:[1] {field_mapper(Constants.job_id)} [123] "
+        f"{field_mapper(Constants.originating_client)} [client1]"
     )
-    _, resp = fetch_incidents(client, {}, "2 Days")
-    _, resp = fetch_incidents(client, {"last_fetch": 0}, "2 Days")
-    assert resp[0]["affected_files_count"] == "145"  # type: ignore
+    for job_details in ({"jobs": []}, {"jobs": [{"jobSummary": {"subclient": None}}]}):
+        client.get_job_details = lambda job_id, jd=job_details: jd  # type: ignore
+        details = client.get_incident_details(message)
+        assert details["anomaly_type"] == "1"  # type: ignore
+        assert details["subclient_id"] is None  # type: ignore
 
 
 def test_get_backup_anomaly():
@@ -294,6 +548,9 @@ def test_get_backup_anomaly():
     assert resp0 == "Undefined"
     assert resp1 == "File Activity"
     assert resp2 == "File Type"
+    assert get_backup_anomaly(4096) == "Anomaly Type 4096"
+    assert get_backup_anomaly(8192) == "Anomaly Type 8192"
+    assert get_backup_anomaly(12288) == "Anomaly Type 12288"
 
 
 def test_if_zero_set_none():
@@ -406,10 +663,6 @@ def test_misc_functions():
     )
     string = bytes(string, "utf-8")
     client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
-    client.set_props({"AzureKeyVaultUrl": {"password": "password"}})
-    key = client.get_key_vault_access_token()
-
-    assert key is None
 
     t = GenericWebhookAccessFormatter()
     t.get_user_agent({})
@@ -466,7 +719,7 @@ def test_validate_inputs_webhook_passes_when_credentials_present(mocker):
     """
     Given: Forwarding Rule = Webhook with Webhook Listener Credentials configured.
     When:  validate_inputs is called.
-    Then:  No exception is raised (assuming Azure KeyVault validation passes).
+    Then:  No exception is raised.
     """
     client = CommvaultClientMock(base_url="https://webservice_url:81", verify=False, proxy=False)
     mocker.patch.object(
