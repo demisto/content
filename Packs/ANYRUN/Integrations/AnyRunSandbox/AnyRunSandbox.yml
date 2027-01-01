@@ -28,6 +28,28 @@ configuration:
   section: Connect
   defaultvalue: any.run
   additionalinfo: The base domain for the ANY.RUN connection. Enter the domain only (for example, any.run), without http://, https://, or a trailing slash. Using an alternative domain requires special access.
+- display: Enable Teamspace
+  name: enable_teamspace
+  type: 15
+  defaultvalue: Disabled
+  options:
+  - Disabled
+  - Enabled
+  required: false
+  section: Connect
+  additionalinfo: The Teamspace configuration for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored.
+- display: Team ID
+  name: team_id
+  type: 0
+  required: false
+  section: Connect
+  additionalinfo: The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default.
+- display: Customer ID
+  name: customer_id
+  type: 0
+  required: false
+  section: Connect
+  additionalinfo: The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default.
 description: ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool for detection, monitoring, and research of cyber threats in real time.
 display: ANY.RUN Cloud Sandbox
 name: ANY.RUN Cloud Sandbox
@@ -78,8 +100,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -87,8 +109,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -96,8 +118,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -110,8 +132,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -119,8 +141,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -149,8 +171,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'The directory from which to start the file analysis.'
       name: obj_ext_startfolder
@@ -176,8 +198,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to change the extension to a valid one.'
       name: obj_ext_extension
@@ -185,13 +207,56 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-windows
     description: 'Performs file analysis using a Windows VM.'
     outputs:
     - contextPath: ANYRUN_DetonateFileWindows.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateFileWindows.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'Target URL. Size range 5-512. Example: (http/https)://(your-link).'
@@ -238,8 +303,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -247,8 +312,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -256,8 +321,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -270,8 +335,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -279,8 +344,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -309,8 +374,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Browser name.'
       name: obj_ext_browser
@@ -329,13 +394,56 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-windows
     description: 'Performs URL analysis using a Windows VM.'
     outputs:
     - contextPath: ANYRUN_DetonateUrlWindows.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlWindows.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'XSOAR Incident file data.'
@@ -354,8 +462,8 @@ script:
       required: false
       type: String
       predefined:
-        - 'ubuntu'
-        - 'debian'
+      - 'ubuntu'
+      - 'debian'
     - auto: PREDEFINED
       description: 'Whether to enable network connection.'
       name: opt_network_connect
@@ -363,8 +471,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -372,8 +480,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -381,8 +489,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -395,8 +503,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -404,8 +512,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -435,8 +543,8 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'The directory from which to start the file analysis.'
       name: obj_ext_startfolder
@@ -462,8 +570,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to change the extension to a valid one.'
       name: obj_ext_extension
@@ -471,13 +579,56 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-linux
     description: 'Performs file analysis using a Linux VM.'
     outputs:
     - contextPath: ANYRUN_DetonateFileLinux.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateFileLinux.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'Target URL. Size range 5-512. Example: (http/https)://(your-link).'
@@ -496,8 +647,8 @@ script:
       required: false
       type: String
       predefined:
-        - 'ubuntu'
-        - 'debian'
+      - 'ubuntu'
+      - 'debian'
     - auto: PREDEFINED
       description: 'Whether to enable network connection.'
       name: opt_network_connect
@@ -505,8 +656,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -514,8 +665,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -523,8 +674,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -537,8 +688,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -546,8 +697,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -577,8 +728,8 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Browser name.'
       name: obj_ext_browser
@@ -595,13 +746,56 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-linux
     description: 'Performs URL analysis using a Linux VM.'
     outputs:
     - contextPath: ANYRUN_DetonateUrlLinux.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlLinux.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'XSOAR Entry ID.'
@@ -620,8 +814,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -629,8 +823,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -638,8 +832,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -652,8 +846,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -661,8 +855,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -692,17 +886,60 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'Optional command line.'
       name: obj_ext_cmd
       required: false
       type: String
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-file-android
     description: 'Performs file analysis using an Android VM.'
     outputs:
     - contextPath: ANYRUN_DetonateFileAndroid.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateFileAndroid.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
       type: String
   - arguments:
     - description: 'Target URL. Size range 5-512. Example: (http/https)://(your-link).'
@@ -721,8 +958,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to enable the FakeNet feature.'
       name: opt_network_fakenet
@@ -730,8 +967,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use TOR.'
       name: opt_network_tor
@@ -739,8 +976,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The TOR geolocation option, for example, US or AU.'
       name: opt_network_geo
       defaultValue: 'fastest'
@@ -753,8 +990,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Whether to use a residential proxy.'
       name: opt_network_residential_proxy
@@ -762,8 +999,8 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The residential proxy geolocation option, for example, US or AU.'
       name: opt_network_residential_proxy_geo
       defaultValue: 'fastest'
@@ -793,8 +1030,8 @@ script:
       type: boolean
       hidden: true
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - auto: PREDEFINED
       description: 'Browser name.'
       name: obj_ext_browser
@@ -805,11 +1042,93 @@ script:
       predefined:
       - 'Google Chrome'
       - 'Mozilla Firefox'
+    - name: user_tags
+      prettyname: User Tags
+      description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+      required: false
+      type: String
+    - name: case_id
+      prettyname: Case ID
+      description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+      required: false
+      type: String
+    - name: create_case
+      prettyname: Create Case
+      description: Create a new case if Case ID is empty.
+      required: false
+      type: Boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
+    - name: queue_enable
+      description: Queue the submission if all analysis slots are busy. Defaults to false.
+      type: boolean
+      defaultValue: 'false'
+      auto: PREDEFINED
+      predefined:
+      - 'true'
+      - 'false'
     name: anyrun-detonate-url-android
     description: 'Performs a URL analysis using an Android VM.'
     outputs:
     - contextPath: ANYRUN_DetonateUrlAndroid.TaskID
       description: 'Task UUID.'
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.Status
+      description: Submission status (Started, Queued, or Pending).
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.QueueID
+      description: Temporary ID of a confirmed queued analysis.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.SubmissionID
+      description: Monitor ID for a queued or unconfirmed submission.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.SandboxURL
+      description: Interactive link for a started task.
+      type: String
+    - contextPath: ANYRUN_DetonateUrlAndroid.WaitDeadline
+      description: Polling deadline shared by the queue and analysis steps.
+      type: String
+  - name: anyrun-wait-for-analysis
+    description: 'Waits for one queued or running analysis to finish using scheduled status checks.'
+    outputs:
+    - contextPath: ANYRUN.AnalysisWait.TaskID
+      description: 'Real task UUID after completion.'
+      type: String
+    - contextPath: ANYRUN.AnalysisWait.SandboxURL
+      description: 'Link to the analysis.'
+      type: String
+    - contextPath: ANYRUN.AnalysisWait.Status
+      description: 'Analysis status.'
+      type: String
+    - contextPath: ANYRUN.AnalysisWait.Completion
+      description: 'Final task ID and verdict as JSON for the verdict step.'
+      type: String
+    polling: true
+    arguments:
+    - name: queue_id
+      description: Queue ID or unresolved submission ID. Supply either queue_id or task_uuid.
+      type: String
+    - name: task_uuid
+      description: Task UUID of an analysis that has started.
+      type: String
+    - name: until_started
+      description: End the queue step with the interactive link when the real task UUID is available.
+      type: boolean
+      hidden: true
+    - name: detonation
+      description: Original detonation context for the resolved task.
+      hidden: true
+      type: String
+    - name: deadline
+      description: Fixed polling deadline in Unix seconds.
+      hidden: true
+      type: String
+    - name: failures
+      description: Consecutive transient status read failures.
+      hidden: true
       type: String
   - name: anyrun-get-user-limits
     description: 'Get user available limits to perform the Sandbox analysis.'
@@ -845,15 +1164,15 @@ script:
       description: 'Defines limits for parallel runs.'
       type: String
   - arguments:
-    - auto: PREDEFINED
-      description: 'Whether to get team history (true) or your own history (false).'
+    - description: 'Whether to get team history (true) or your own history (false).'
       name: team
-      defaultValue: false
       required: false
       type: boolean
+      auto: PREDEFINED
+      defaultValue: false
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     - description: 'The number of tasks to skip.'
       name: skip
       defaultValue: '0'
@@ -917,12 +1236,12 @@ script:
     name: anyrun-delete-task
     description: 'Deletes analysis task according to specified task uuid.'
   - arguments:
-    - description: 'Sandbox task uuid.'
+    - description: "Sandbox task uuid."
       name: task_uuid
       required: true
       type: String
     - auto: PREDEFINED
-      description: 'Report format.'
+      description: 'Select summary for a JSON file, html or tier1-html for an HTML file, ai for the AI summary, or ioc for indicators.'
       name: report_format
       defaultValue: 'summary'
       required: false
@@ -930,6 +1249,8 @@ script:
       predefined:
       - 'summary'
       - 'html'
+      - 'tier1-html'
+      - 'ai'
       - 'ioc'
     - auto: PREDEFINED
       description: 'Whether to also build Cortex XDR IOC objects when report_format is ioc.'
@@ -938,11 +1259,23 @@ script:
       required: false
       type: boolean
       predefined:
-      - true
-      - false
+      - 'true'
+      - 'false'
     name: anyrun-get-analysis-report
-    description: 'Returns the analysis report summary.'
+    description: 'Retrieves an analysis report, AI summary, or indicators for an ANY.RUN task.'
     outputs:
+    - contextPath: ANYRUN.AISummary.TaskID
+      description: 'The ANY.RUN task UUID for the AI summary.'
+      type: String
+    - contextPath: ANYRUN.AISummary.ExecutiveSummary
+      description: 'The executive summary of the analysis.'
+      type: String
+    - contextPath: ANYRUN.AISummary.ExecutionFlow
+      description: "The execution flow of the analyzed file."
+      type: String
+    - contextPath: ANYRUN.AISummary.AttackChain
+      description: "The attack chain of the analyzed URL."
+      type: String
     - contextPath: ANYRUN.IOCs
       description: 'A comma-separated string of IOC values from the report.'
       type: String
@@ -1667,13 +2000,21 @@ script:
       name: task_uuid
       required: true
       type: String
+    - name: completed_only
+      description: Use the final result after the playbook has waited for completion.
+      type: boolean
+      hidden: true
+    - name: completion
+      description: Task ID and final verdict returned by anyrun-wait-for-analysis.
+      type: String
+      hidden: true
     name: anyrun-get-analysis-verdict
     description: "Returns a threat level text. Possible values: No threats detected, Suspicious activity, Malicious activity."
     outputs:
     - contextPath: ANYRUN.SandboxAnalysisReportVerdict
       description: "The analysis verdict."
       type: String
-  dockerimage: demisto/anyrun-sdk:1.0.0.14990175
+  dockerimage: demisto/anyrun-sdk:1.0.0.16085467
   subtype: python3
   runonce: false
   script: '-'

@@ -1,6 +1,8 @@
+## Overview
+
 ANY.RUN is a cloud-based sandbox with interactive access.
 
-## Use Cases
+### Use Cases
 
 ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool for detection, monitoring, and research of cyber threats in real time.
 
@@ -8,26 +10,27 @@ ANY.RUN Sandbox is an online interactive sandbox for malware analysis, a tool fo
     * Windows
     * Ubuntu, Debian
     * Android
-2. Retrieve report details for a given analysis task ID in various formats:
-    * Json summary
-    * HTML
+2. Retrieve report details for a given analysis ID in various formats:
+    * JSON summary
+    * Full HTML or Tier 1 HTML
+    * AI summary with execution flow or attack chain
     * IOCs
 3. View history of analysis tasks.
 4. View personal analysis limits.
 5. Download file submission sample, analysis network traffic dumps
 
-## Requirements
+## Prerequisites
 
 Integration is officially supported from XSOAR 8.x
 
-## Generate API token
+### Generate an API token
 
 * Follow [ANY.RUN Sandbox](https://app.any.run/)
 * [1] Profile > [2] API and Limits > [3] Generate > [4] Copy
 
 ![ANY.RUN Generate API KEY](../../doc_files/ANYRUN_API_TOKEN.png)
 
-## Configure ANY.RUN Sandbox in Cortex
+## Configure ANY.RUN Cloud Sandbox in Cortex
 
 1. Navigate to **Settings** > **Integrations** > **Servers & Services**.
 2. Search for ANY.RUN.
@@ -36,15 +39,37 @@ Integration is officially supported from XSOAR 8.x
 5. Please use "ANY.RUN" as username.
 6. Click **Test** to validate the URLs, token, and connection.
 
-| **Parameter**                                                                                                   | **Description**                                                                                                                                                 | **Required** |
-|-----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------| --- |
-| Password                                                                                                        | ANY.RUN API-KEY without prefix.                                                                                                                                 | True |
-| Base domain                                                                                                        | Base domain for the ANY.RUN connection. By default, the domain is any.run.                                                                                      | False |
+| **Parameter** | **Description** | **Required** |
+| --- | --- | --- |
+| Username | ANY.RUN | True |
+| Password | ANY.RUN API key without the prefix. | True |
+| Base domain | The base domain for the ANY.RUN connection. Defaults to any.run. | False |
+| Enable Teamspace | The Teamspace configuration for this instance. When disabled, Team ID, Customer ID, Case ID, and Create Case are ignored. | False |
+| Team ID | The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default. | False |
+| Customer ID | The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default. | False |
+
+### Teamspace
+
+Teamspace allows SOC teams and MSSPs to manage multiple teams and customers, keep their data separate, and group related analyses into cases.
+
+Enable Teamspace to specify a **Team ID** and **Customer ID**.
+Both fields are optional. Leave them empty to use the server defaults.
+
+File and URL detonation commands and playbooks also support `case_id` and `create_case`.
+
+| Case ID | Create Case | Behavior |
+| --- | --- | --- |
+| Provided | Either | Add the analysis to an existing case. |
+| Empty | true | Create a new case for each analysis. |
+| Empty | false (default) | Run the analysis outside a case. |
+
+Teamspace is disabled by default. When disabled, all Teamspace and case settings are ignored.
 
 ## Commands
 
 You can execute these commands from the CLI, as part of an automation, or in a playbook.
 After you successfully execute a command, a DBot message appears in the War Room with the command details.
+A detonation returns the interactive link and analysis ID immediately if the analysis has started. Otherwise, it returns the submission status and ID.
 
 ### anyrun-detonate-file-windows
 
@@ -78,12 +103,21 @@ Perform File analysis using Windows VM.
 | obj_ext_cmd | Optional command line. | Optional |
 | obj_force_elevation | Forces the file to execute with elevated privileges and an elevated token (for PE32, PE32+, PE64 files only). Default is False. | Optional |
 | obj_ext_extension | Change extension to valid. Default is True. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateFileWindows.TaskID | String | Task UUID. |
+| ANYRUN_DetonateFileWindows.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateFileWindows.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateFileWindows.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateFileWindows.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateFileWindows.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-url-windows
 
@@ -114,12 +148,21 @@ Perform URL analysis using Windows VM.
 | opt_timeout | Timeout option. Size range: 10-660. Default is 240. | Optional |
 | obj_ext_browser | Browser name. Possible values are: Google Chrome, Mozilla Firefox, Internet Explorer, Microsoft Edge. Default is Google Chrome. | Optional |
 | obj_ext_extension | Change extension to valid. Default is True. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateUrlWindows.TaskID | String | Task UUID. |
+| ANYRUN_DetonateUrlWindows.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateUrlWindows.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateUrlWindows.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateUrlWindows.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateUrlWindows.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-file-linux
 
@@ -150,12 +193,21 @@ Perform File analysis using Linux VM.
 | obj_ext_cmd | Optional command line.                                                                                                                          | Optional |
 | run_as_root | Run file with superuser privileges. Default is True.                                                                                            | Optional |
 | obj_ext_extension | Change extension to valid. Default is True.                                                                                                     | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateFileLinux.TaskID | String | Task UUID. |
+| ANYRUN_DetonateFileLinux.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateFileLinux.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateFileLinux.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateFileLinux.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateFileLinux.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-url-linux
 
@@ -184,12 +236,21 @@ Perform URL analysis using Linux VM.
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120.                                                                            | Optional |
 | obj_ext_browser | Browser name. Possible values are: Google Chrome, Mozilla Firefox. Default is Google Chrome.                                   | Optional |
 | obj_ext_extension | Change extension to valid. Default is True.                                                                                    | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateUrlLinux.TaskID | String | Task UUID. |
+| ANYRUN_DetonateUrlLinux.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateUrlLinux.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateUrlLinux.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateUrlLinux.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateUrlLinux.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-file-android
 
@@ -216,12 +277,21 @@ Perform File analysis using Android VM.
 | opt_privacy_type | Privacy settings. Possible values are: public, bylink, owner, byteam. Default is bylink. | Optional |
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120. | Optional |
 | obj_ext_cmd | Optional command line. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateFileAndroid.TaskID | String | Task UUID. |
+| ANYRUN_DetonateFileAndroid.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateFileAndroid.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateFileAndroid.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateFileAndroid.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateFileAndroid.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-detonate-url-android
 
@@ -247,12 +317,21 @@ Perform URL analysis using Android VM.
 | opt_network_residential_proxy_geo | Residential proxy geo location option. Example: US, AU. Default is fastest. | Optional |
 | opt_privacy_type | Privacy settings. Possible values are: public, bylink, owner, byteam. Default is bylink. | Optional |
 | opt_timeout | Timeout option. Size range: 10-660. Default is 120. | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | Optional |
+| create_case | Create a new case if Case ID is empty. Default is false. Ignored when Teamspace is disabled. | Optional |
+| queue_enable | Queue the submission if all slots are busy. Default is false. | Optional |
 
 #### Context Output
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | ANYRUN_DetonateUrlAndroid.TaskID | String | Task UUID. |
+| ANYRUN_DetonateUrlAndroid.Status | String | Started, Queued, or Pending. |
+| ANYRUN_DetonateUrlAndroid.QueueID | String | Confirmed queue ID. |
+| ANYRUN_DetonateUrlAndroid.SubmissionID | String | Monitor ID for a queued or pending submission. |
+| ANYRUN_DetonateUrlAndroid.SandboxURL | String | Link to the started analysis. |
+| ANYRUN_DetonateUrlAndroid.WaitDeadline | String | Unix timestamp for the shared queue and analysis deadline. |
 
 ### anyrun-get-user-limits
 
@@ -340,7 +419,7 @@ There is no context output for this command.
 ### anyrun-get-analysis-report
 
 ***
-Returns the analysis report summary.
+Retrieves an analysis report, AI summary, or indicators for an ANY.RUN analysis.
 
 #### Base Command
 
@@ -351,13 +430,24 @@ Returns the analysis report summary.
 | **Argument Name** | **Description**                                                             | **Required** |
 | --- |-----------------------------------------------------------------------------| --- |
 | task_uuid | Sandbox task uuid.                                                          | Required |
-| report_format | Report format. Possible values are: summary, html, ioc. Default is summary. | Optional |
+| report_format | Choose `summary` (JSON file, default), `html`, `tier1-html`, `ai`, or `ioc`. | Optional |
+| create_xdr_iocs | Build Cortex XDR IOC objects when the format is `ioc`. Defaults to false. | Optional |
+
+#### Command example
+
+`!anyrun-get-analysis-report task_uuid="<task_uuid>" report_format=ai`
+
+`!anyrun-get-analysis-report task_uuid="<task_uuid>" report_format=tier1-html`
 
 #### Context Output
 
 | **Path**                                                                 | **Type** | **Description**                                         |
 |--------------------------------------------------------------------------| --- |---------------------------------------------------------|
-| ANYRUN.IOCs                                                              | String | A comma-separated string of IOC values from the report.' |
+| ANYRUN.AISummary.TaskID | String | The task UUID for the AI summary. |
+| ANYRUN.AISummary.ExecutiveSummary | String | The executive summary of the analysis. |
+| ANYRUN.AISummary.ExecutionFlow | String | The execution flow of the analyzed file. |
+| ANYRUN.AISummary.AttackChain | String | The attack chain of the analyzed URL. |
+| ANYRUN.IOCs                                                              | String | A comma-separated string of IOC values from the report. |
 | ANYRUN.SandboxAnalysis.mitre.name                                        | String | MITRE Technic text description.                         |
 | ANYRUN.SandboxAnalysis.mitre.phases                                      | String | MITRE Technic phases.                                   |
 | ANYRUN.SandboxAnalysis.mitre.id                                          | String | MITRE Technic identifier.                               |
@@ -630,6 +720,43 @@ Returns the analysis file in zip archive. Archive password: infected.
 #### Context Output
 
 There is no context output for this command.
+
+### anyrun-wait-for-analysis
+
+***
+Waits for one queued or running analysis to finish using scheduled status checks.
+
+#### Base Command
+
+`anyrun-wait-for-analysis`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| queue_id | Queue ID or unresolved submission ID. Supply either queue_id or task_uuid. | Optional |
+| task_uuid | Task UUID of an analysis that has started. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| ANYRUN.AnalysisWait.TaskID | String | Real task UUID after completion. |
+| ANYRUN.AnalysisWait.SandboxURL | String | Link to the analysis. |
+| ANYRUN.AnalysisWait.Status | String | Analysis status. |
+| ANYRUN.AnalysisWait.Completion | String | Final task ID and verdict as JSON for the verdict step. |
+
+The bundled playbooks write the task ID, analysis link, and completion result to their original detonation context.
+
+#### Command example
+
+Replace the sample UUID with the task ID returned by the detonation command.
+
+`!anyrun-wait-for-analysis task_uuid="12345678-1234-4abc-8def-123456789abc"`
+
+#### Human Readable Output
+
+[Open completed analysis](https://app.any.run/tasks/12345678-1234-4abc-8def-123456789abc) — **Analysis ID** `12345678-1234-4abc-8def-123456789abc`
 
 ### anyrun-get-analysis-verdict
 

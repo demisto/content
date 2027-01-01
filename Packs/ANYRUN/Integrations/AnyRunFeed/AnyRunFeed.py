@@ -8,14 +8,30 @@ import demistomock as demisto
 from CommonServerPython import *
 
 DATE_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
-VERSION = "PA-XSOAR:2.5.0"
+VERSION = "PA-XSOAR:2.6.0"
+INDICATOR_TYPES = {
+    "ipv4-addr": FeedIndicatorType.IP,
+    "url": FeedIndicatorType.URL,
+    "domain-name": FeedIndicatorType.Domain,
+    "file": FeedIndicatorType.File,
+}
+
+
+def get_teamspace_parameters(params: dict) -> dict[str, str]:
+    """Return instance scope only when Teamspace is enabled."""
+    if params.get("enable_teamspace") != "Enabled":
+        return {}
+    return {name: value for name in ("team_id", "customer_id") if (value := str(params.get(name) or "").strip())}
 
 
 def test_module(params: dict) -> str:  # pragma: no cover
     """Performs ANY.RUN API call to verify integration is operational"""
     try:
         with FeedsConnector(
-            params.get("credentials", {}).get("password"), integration=VERSION, verify_ssl=not params.get("insecure")
+            params.get("credentials", {}).get("password"),
+            integration=VERSION,
+            verify_ssl=not params.get("insecure"),
+            **get_teamspace_parameters(params),
         ) as connector:
             connector.check_authorization()
             return "ok"
@@ -96,7 +112,7 @@ def convert_indicators(indicators: list[dict]) -> list[dict]:
                 if ref.get("url")
             ],
         }
-        if indicator_type == "domain-name":
+        if indicator_type == "domain-name" or indicator_type == "file":
             fields["communitynotes"] = [
                 {
                     "notes": ref["url"],
@@ -108,7 +124,7 @@ def convert_indicators(indicators: list[dict]) -> list[dict]:
 
         indicator_payload = {
             "value": indicator_value,
-            "type": {"ipv4-addr": "IP", "url": "URL", "domain-name": "Domain"}.get(indicator_type),
+            "type": INDICATOR_TYPES.get(indicator_type),
             "fields": fields,
         }
 
@@ -126,7 +142,10 @@ def fetch_indicators_command(params: dict) -> None:  # pragma: no cover
     modified_after = get_timestamp(params)
 
     with FeedsConnector(
-        params.get("credentials", {}).get("password"), integration=VERSION, verify_ssl=not params.get("insecure")
+        params.get("credentials", {}).get("password"),
+        integration=VERSION,
+        verify_ssl=not params.get("insecure"),
+        **get_teamspace_parameters(params),
     ) as connector:
         connector._taxii_delta_timestamp = None
         for chunk in FeedsIterator.taxii_stix(

@@ -1,13 +1,15 @@
-Threat Intelligence Feed provide data on the known indicators of compromise: malicious IPs, URLs, Domains
+## Overview
 
-## Generate your API key
+ANY.RUN TI Feed provides data on known indicators of compromise, including malicious IP addresses, URLs, domains, and file hashes.
+
+## Prerequisites
 
 Please contact your ANY.RUN account manager to get your API key.
 > **Warning**
 >
 > Prefixed API keys and Basic Authentication for TI Feeds will not be supported in future releases.
 
-## Configure ANY.RUN Feed in Cortex
+## Configure ANY.RUN TI Feed in Cortex
 
 1. Navigate to **Settings** > **Integrations** > **Servers & Services**.
 2. Search for ANY.RUN.
@@ -16,37 +18,20 @@ Please contact your ANY.RUN account manager to get your API key.
 5. Please use "ANY.RUN" as username.
 6. Click **Test** to validate the URLs, token, and connection.
 
-| **Parameter**    | **Description**                  | **Required** |
-|------------------|----------------------------------| --- |
-| Password         | Example: WmNfqnpo...2Sjon7mtvm8e | True |
+| **Parameter** | **Description** | **Required** |
+| --- | --- | --- |
+| Username | ANY.RUN | True |
+| Password | ANY.RUN API key without the prefix. | True |
+| Fetch indicators | Enable automatic indicator collection. | False |
+| Modified after | The start date for the first fetch in `YYYY-MM-DD` format. | False |
+| Enable Teamspace | The Teamspace configuration for this instance. When disabled, Team ID and Customer ID are ignored. | False |
+| Team ID | The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default. | False |
+| Customer ID | The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default. | False |
+
+### Teamspace
+
+Teamspace keeps data separate for each team and customer. To use it, set **Enable Teamspace** to **Enabled** and enter a **Team ID**, a **Customer ID**, or both. Leave either field empty to use its server default. When Teamspace is disabled, the integration ignores both IDs.
 
 ## Commands
 
-You can execute these commands from the CLI, as part of an automation, or in a playbook.
-After you successfully execute a command, a DBot message appears in the War Room with the command details.
-
-### anyrun-get-indicators
-
-***
-Receive ANY.RUN Indicators
-
-#### Base Command
-
-`anyrun-get-indicators`
-
-#### Input
-
-| **Argument Name** | **Description** | **Required** |
-| --- | --- | --- |
-| collection | ANY.RUN indicator collection type. Supports: full, ip, url, domain. Possible values are: full, ip, url, domain. | Optional |
-| match_type | Filter results based on the STIX object types. | Optional |
-| match_id | IOC identifier. | Optional |
-| match_revoked | Enable or disable receiving revoked feeds in report. Default is False. | Optional |
-| match_version | Filter STIX objects by their object version. Default is last. | Optional |
-| added_after | Receive IOCs after specified date. Format: YYYY-MM-DD. | Optional |
-| modified_after | Receive IOCs after specified date. Format: YYYY-MM-DD. | Required |
-| limit | Number of tasks on a page. Default, all IOCs are included. Default is 100. | Optional |
-
-#### Context Output
-
-There is no context output for this command.
+This integration fetches indicators automatically. To configure collection, enable **Fetch indicators** and set **Modified after** to the initial date in `YYYY-MM-DD` format. Subsequent fetches resume from the last saved timestamp.

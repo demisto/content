@@ -1,5 +1,9 @@
 This playbook submits a URL from a Cortex XDR issue to the ANY.RUN Cloud Sandbox for dynamic analysis in an Android environment and automates malware detonation and behavior observation on an Android Environment.
 
+The playbook enables ANY.RUN queueing. When all slots are busy, it shows the queue ID and checks for an available slot. When the task starts, the detonation or queue step returns the interactive analysis link. Both paths then check for completion by task UUID. This requires Cortex XSOAR 6.2 or later or Cortex XSIAM.
+
+For malicious or suspicious verdicts, the playbook posts the executive summary in the War Room, followed by the execution flow or, if unavailable, the attack chain. It then requests both HTML reports, first Tier1 and then full HTML. Each request has a 60-second timeout. If a request fails or times out, the playbook continues with the remaining steps, including IOC processing.
+
 ## Dependencies
 
 This playbook uses the following sub-playbooks, integrations, and scripts.
@@ -23,6 +27,7 @@ This playbook does not use any sub-playbooks.
 
 * anyrun-detonate-url-android
 * anyrun-get-analysis-report
+* anyrun-wait-for-analysis
 * anyrun-get-analysis-verdict
 * core-add-indicator-rule
 
@@ -46,6 +51,9 @@ This playbook does not use any sub-playbooks.
 | opt_privacy_type | The privacy settings. Supports: public, bylink, owner, byteam. | bylink | Optional |
 | opt_timeout | The timeout value. Size range: 10-660. | 120 | Optional |
 | obj_ext_browser | The browser name. | Google Chrome | Optional |
+| user_tags | Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed. | | Optional |
+| case_id | Existing Teamspace case ID. Overrides Create Case. Ignored when Teamspace is disabled. | | Optional |
+| create_case | Create a new case if Case ID is empty. Ignored when Teamspace is disabled. | false | Optional |
 
 ## Playbook Outputs
 
@@ -53,6 +61,7 @@ This playbook does not use any sub-playbooks.
 | **Path** | **Description** | **Type** |
 | --- | --- | --- |
 | ANYRUN_DetonateUrlAndroid.TaskID | The ANY.RUN task UUID. | String |
+| ANYRUN_DetonateUrlAndroid.SandboxURL | Link to the ANY.RUN analysis. | String |
 | ANYRUN.SandboxAnalysisReportVerdict | The ANY.RUN verdict. | String |
 | ANYRUN.IOCs | The IOCs extracted from the ANY.RUN report. | Unknown |
 | ANYRUN.IOCDetails | The detailed IOC objects prepared for Cortex XDR indicator rules. | Unknown |

@@ -1,6 +1,6 @@
 id: ANYRUN Detonate File Windows for XDR
 version: -1
-fromversion: 6.0.0
+fromversion: 6.2.0
 name: ANYRUN Detonate File Windows for XDR
 description: Submits a file retrieved from a Cortex XDR endpoint to the ANY.RUN Cloud Sandbox for dynamic analysis in a Windows environment. It automates malware detonation and behavior observation on Windows OS.
 starttaskid: "0"
@@ -212,7 +212,7 @@ tasks:
       brand: ""
     nexttasks:
       '#none#':
-      - "9"
+      - "52"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -254,6 +254,14 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      queue_enable:
+        simple: 'true'
+      user_tags:
+        simple: ${inputs.user_tags}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -277,8 +285,8 @@ tasks:
     task:
       id: 24d2bcfa-f20a-40a0-8c0f-1f9c46b85909
       version: -1
-      name: '[ANY.RUN] Get analysis summary'
-      description: Returns the ANY.RUN analysis report in HTML format.
+      name: '[ANY.RUN] Download full HTML report'
+      description: Requests the full HTML report and continues to IOC processing even if this request fails.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
@@ -293,13 +301,15 @@ tasks:
         simple: html
       task_uuid:
         simple: ${ANYRUN_DetonateFileWindows.TaskID}
+      execution-timeout:
+        simple: "60"
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 715,
-          "y": 3505
+          "y": 4430
         }
       }
     note: false
@@ -309,6 +319,7 @@ tasks:
     quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
+    continueonerror: true
   "5":
     id: "5"
     taskid: 9fbf7c5f-582c-45b5-8e81-bc4d5e67855a
@@ -327,7 +338,7 @@ tasks:
       {
         "position": {
           "x": 182.5,
-          "y": 4430
+          "y": 5355
         }
       }
     note: false
@@ -382,7 +393,7 @@ tasks:
       id: e0db5ea8-371a-4a58-89d8-2f668af0e4a7
       version: -1
       name: Was a malicious or suspicious verdict received?
-      description: Checks whether the ANY.RUN verdict is not equal to No threats detected.
+      description: Retrieves reports and indicators only for malicious or suspicious analyses.
       type: condition
       iscommand: false
       brand: ""
@@ -390,25 +401,25 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "3"
+      - "50"
     separatecontext: false
     conditions:
     - label: "yes"
       condition:
-      - - operator: isNotEqualString
+      - - operator: match
           left:
             value:
               simple: ANYRUN.SandboxAnalysisReportVerdict
             iscontext: true
           right:
             value:
-              simple: No threats detected
+              simple: '^(Malicious|Suspicious)( activity)?$'
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 602.5,
-          "y": 3320
+          "y": 3875
         }
       }
     note: false
@@ -439,13 +450,17 @@ tasks:
         simple: ${ANYRUNInstance}
       task_uuid:
         simple: ${ANYRUN_DetonateFileWindows.TaskID}
+      completed_only:
+        simple: 'true'
+      completion:
+        simple: ${ANYRUN_DetonateFileWindows.Completion}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 602.5,
-          "y": 3135
+          "y": 3690
         }
       }
     note: false
@@ -486,7 +501,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 3690
+          "y": 4615
         }
       }
     note: false
@@ -504,8 +519,7 @@ tasks:
       id: dc6964fa-f3ea-4505-8d62-c3f2d0d54f6f
       version: -1
       name: Are endpoint ID and file path provided for endpoint retrieval?
-      description: Checks whether the minimum inputs are available to retrieve the
-        file from a Cortex XDR endpoint when no explicit file EntryID was provided.
+      description: Checks whether the minimum inputs are available to retrieve the file from a Cortex XDR endpoint when no explicit file EntryID was provided.
       type: condition
       iscommand: false
       brand: ""
@@ -555,9 +569,7 @@ tasks:
       id: 803fca7c-4575-4230-89aa-f391384863fd
       version: -1
       name: '[XDR] Retrieve file from endpoint'
-      description: Starts a Cortex Core IR file retrieval action for the requested
-        Windows path. The task uses built-in polling arguments, so a separate core-action-status-get
-        task is not required.
+      description: Starts a Cortex Core IR file retrieval action for the requested Windows path. The task uses built-in polling arguments, so a separate core-action-status-get task is not required.
       script: '|||core-retrieve-files'
       type: regular
       iscommand: true
@@ -716,8 +728,7 @@ tasks:
       id: fdfe7d07-bd04-4224-8100-9cfb211fdf61
       version: -1
       name: '[XDR] Select original file EntryID by file name'
-      description: Selects the extracted original sample by matching File.Name to
-        the basename extracted from the file_path playbook input, then stores its EntryID in SelectedOriginalFile.EntryID.
+      description: Selects the extracted original sample by matching File.Name to the basename extracted from the file_path playbook input, then stores its EntryID in SelectedOriginalFile.EntryID.
       scriptName: SetAndHandleEmpty
       type: regular
       iscommand: false
@@ -885,7 +896,7 @@ tasks:
       {
         "position": {
           "x": 940,
-          "y": 4245
+          "y": 5170
         }
       }
     note: false
@@ -903,8 +914,7 @@ tasks:
       id: 1df3e3cf-14c1-44c9-81f5-b842c44fe688
       version: -1
       name: Are there ANY.RUN IOC details to add to XDR?
-      description: Checks whether ANY.RUN returned IOCDetails.ioc_object before calling
-        core-add-indicator-rule.
+      description: Checks whether ANY.RUN returned IOCDetails.ioc_object before calling core-add-indicator-rule.
       type: condition
       iscommand: false
       brand: ""
@@ -937,7 +947,7 @@ tasks:
       {
         "position": {
           "x": 715,
-          "y": 3875
+          "y": 4800
         }
       }
     note: false
@@ -1136,7 +1146,7 @@ tasks:
       {
         "position": {
           "x": 827.5,
-          "y": 4060
+          "y": 4985
         }
       }
     note: false
@@ -1146,13 +1156,223 @@ tasks:
     quietmode: 1
     isoversize: false
     isautoswitchedtoquietmode: false
+  "52":
+    id: "52"
+    taskid: c74fde80-1fa9-4472-b8a6-0ed8048aba15
+    type: condition
+    task:
+      id: c74fde80-1fa9-4472-b8a6-0ed8048aba15
+      version: -1
+      name: 'Is the ANY.RUN analysis queued or awaiting confirmation?'
+      description: Use the submission ID until ANY.RUN returns a task UUID.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "54"
+      "yes":
+      - "53"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: match
+          left:
+            value:
+              simple: ANYRUN_DetonateFileWindows.Status
+            iscontext: true
+          right:
+            value:
+              simple: '^(Queued|Pending)$'
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 602.5,
+          "y": 3135
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "53":
+    id: "53"
+    taskid: 7c9a159e-b8a2-4702-a1a4-02e039dbe841
+    type: regular
+    task:
+      id: 7c9a159e-b8a2-4702-a1a4-02e039dbe841
+      version: -1
+      name: 'Wait for queued ANY.RUN analysis to start'
+      description: Return the interactive link as soon as the task starts.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "54"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      until_started:
+        simple: 'true'
+      queue_id:
+        simple: ${ANYRUN_DetonateFileWindows.SubmissionID}
+      detonation:
+        simple: ANYRUN_DetonateFileWindows
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 377.5,
+          "y": 3320
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "54":
+    id: "54"
+    taskid: 0841bb61-2d75-44ba-a964-9af285f63782
+    type: regular
+    task:
+      id: 0841bb61-2d75-44ba-a964-9af285f63782
+      version: -1
+      name: 'Wait for ANY.RUN analysis to finish'
+      description: Wait for completion before retrieving the verdict.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "9"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileWindows.TaskID}
+      detonation:
+        simple: ANYRUN_DetonateFileWindows
+      deadline:
+        simple: ${ANYRUN_DetonateFileWindows.WaitDeadline}
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 827.5,
+          "y": 3505
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "50":
+    id: "50"
+    taskid: be085fd1-ee30-4b7c-b95b-a38eae71890d
+    type: regular
+    task:
+      id: be085fd1-ee30-4b7c-b95b-a38eae71890d
+      version: -1
+      name: '[ANY.RUN] Get AI summary'
+      description: Posts the executive summary and execution flow, using the attack chain if the execution flow is unavailable.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "51"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: ai
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileWindows.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 715,
+          "y": 4060
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "51":
+    id: "51"
+    taskid: 64def293-7235-4423-ad1b-a307bdf3af5a
+    type: regular
+    task:
+      id: 64def293-7235-4423-ad1b-a307bdf3af5a
+      version: -1
+      name: '[ANY.RUN] Download Tier1 HTML report'
+      description: Requests the Tier1 HTML report and continues to the full HTML report even if this request fails.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "3"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: tier1-html
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileWindows.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 715,
+          "y": 4245
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
 view: |-
   {
     "linkLabelsPosition": {},
     "paper": {
       "dimensions": {
-        "height": 4440,
-        "width": 1270,
+        "height": 5370,
+        "width": 1365,
         "x": 50,
         "y": 50
       }
@@ -1165,150 +1385,171 @@ inputs:
   description: |-
     The name of the ANY.RUN Cloud Sandbox integration instance to use for running commands in this playbook.
     If left empty and more than one instance is enabled, the playbook automatically selects the first active instance instead of running commands on every enabled instance.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: file_entry_id
   value: {}
   required: false
   description: The existing War Room file EntryID. If provided, endpoint retrieval is skipped and this file is submitted to ANY.RUN.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: endpoint_id
   value:
     simple: ${issue.xdmsourceagentidentifier}
   required: false
   description: The ID of the Cortex XDR endpoint or agent. Used only when file_entry_id is not provided.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: file_path
   value:
     simple: ${issue.initiatorpath}
   required: false
   description: The full path to the file on the endpoint. Used to retrieve the file and to extract the file name that selects the original file after the archive is unzipped.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: retrieve_timeout_seconds
   value:
     simple: "240"
   required: false
   description: The time, in seconds, after which polling for the Cortex XDR file retrieval stops.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: retrieve_poll_interval_seconds
   value:
     simple: "30"
   required: false
   description: The interval, in seconds, between status checks of the Cortex XDR file retrieval action.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_locale
   value:
     simple: en-US
   required: false
   description: 'The operating system language. Use a locale identifier or a country name, for example, en-US or Brazil. Case insensitive.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_bitness
   value:
     simple: "64"
   required: false
   description: 'The bitness of the operating system. Possible values are 32 or 64.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_version
   value:
     simple: "10"
   required: false
   description: 'The version of the operating system. Possible values are 7, 10, or 11.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_type
   value:
     simple: complete
   required: false
   description: The environment preset type. You can select the **development** environment for Windows 10 x64. For all other cases, the **complete** environment is required.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_connect
   value:
     simple: "true"
   required: false
   description: Whether to enable network connection.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_fakenet
   value:
     simple: "false"
   required: false
   description: Whether to enable the FakeNet feature.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_tor
   value:
     simple: "false"
   required: false
   description: Whether to use TOR.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_geo
   value:
     simple: fastest
   required: false
   description: 'The TOR geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_mitm
   value:
     simple: "false"
   required: false
   description: Whether to use the HTTPS MITM proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy
   value:
     simple: "false"
   required: false
   description: Whether to use a residential proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy_geo
   value:
     simple: fastest
   required: false
   description: 'The residential proxy geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_privacy_type
   value:
     simple: bylink
   required: false
   description: 'The privacy settings. Possible values are public, bylink, owner, or byteam.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_timeout
   value:
     simple: "240"
   required: false
   description: 'The timeout value. Size range: 10-660.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_automated_interactivity
   value:
     simple: "true"
   required: false
   description: Whether to enable automated interactivity.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_cmd
   value: {}
   required: false
   description: The optional command line.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_startfolder
   value:
     simple: temp
   required: false
   description: 'The directory from which to start the file analysis. Possible values are desktop, home, downloads, appdata, temp, windows, or root.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_force_elevation
   value:
     simple: "false"
   required: false
   description: Whether to force the file to execute with elevated privileges and an elevated token (for PE32, PE32+, PE64 files only).
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_extension
   value:
     simple: "true"
   required: false
   description: Whether to change the extension to a valid one.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: AutoAddIOCsToXDR
   value:
     simple: "true"
   required: false
   description: 'Whether to automatically add malicious and suspicious ANY.RUN IOCs to Cortex XDR IOC rules. IOCs with an Unknown reputation are always excluded. Set to false to disable.'
-  playbookInputQuery: null
+  playbookInputQuery:
+- key: user_tags
+  value: {}
+  required: false
+  description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+  playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - AutoAddIOCsToXDR
   - Using
@@ -1318,7 +1559,7 @@ inputSections:
   - retrieve_timeout_seconds
   - retrieve_poll_interval_seconds
   name: Sample and Instance Selection
-  description: Optionally select the ANY.RUN instance with the Using input. If file_entry_id is provided, the playbook uses it directly. Otherwise, it retrieves the file from the Cortex XDR endpoint using endpoint_id and file_path, then selects the extracted file by filename.
+  description: "Optionally select the ANY.RUN instance with the Using input. If file_entry_id is provided, the playbook uses it directly. Otherwise, it retrieves the file from the Cortex XDR endpoint using endpoint_id and file_path, then selects the extracted file by filename."
 - inputs:
   - env_locale
   - env_bitness
@@ -1337,6 +1578,7 @@ inputSections:
   - opt_privacy_type
   - opt_timeout
   - opt_automated_interactivity
+  - user_tags
   name: ANY.RUN Options
   description: ""
 - inputs:
@@ -1351,6 +1593,7 @@ outputSections:
   - SelectedOriginalFile.EntryID
   - SelectedOriginalFile.Name
   - ANYRUN_DetonateFileWindows.TaskID
+  - ANYRUN_DetonateFileWindows.SandboxURL
   - ANYRUN.SandboxAnalysisReportVerdict
   - ANYRUN.IOCs
   - ANYRUN.IOCDetails
@@ -1365,6 +1608,9 @@ outputs:
   type: String
 - contextPath: ANYRUN_DetonateFileWindows.TaskID
   description: The ANY.RUN task UUID.
+  type: String
+- contextPath: ANYRUN_DetonateFileWindows.SandboxURL
+  description: Link to the ANY.RUN analysis.
   type: String
 - contextPath: ANYRUN.SandboxAnalysisReportVerdict
   description: The ANY.RUN verdict.

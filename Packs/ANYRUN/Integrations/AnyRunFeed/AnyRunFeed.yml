@@ -113,11 +113,33 @@ configuration:
   required: false
   section: Collect
   additionalinfo: The Traffic Light Protocol (TLP) designation to apply to indicators fetched from the feed
-description: Threat Intelligence Feeds provide data on the known indicators of compromise such as malicious IPs, URLs, Domains.
+- display: Enable Teamspace
+  name: enable_teamspace
+  type: 15
+  defaultvalue: Disabled
+  options:
+  - Disabled
+  - Enabled
+  required: false
+  section: Connect
+  additionalinfo: The Teamspace configuration for this instance. When disabled, Team ID and Customer ID are ignored.
+- display: Team ID
+  name: team_id
+  type: 0
+  required: false
+  section: Connect
+  additionalinfo: The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default.
+- display: Customer ID
+  name: customer_id
+  type: 0
+  required: false
+  section: Connect
+  additionalinfo: The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default.
+description: ANY.RUN TI Feed provides data on known indicators of compromise, including malicious IP addresses, URLs, domains, and file hashes.
 display: ANY.RUN TI Feed
 name: ANY.RUN TI Feed
 script:
-  dockerimage: demisto/anyrun-sdk:1.0.0.14990175
+  dockerimage: demisto/anyrun-sdk:1.0.0.16085467
   subtype: python3
   runonce: false
   script: '-'

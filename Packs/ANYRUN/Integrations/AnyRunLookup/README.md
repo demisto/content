@@ -1,17 +1,21 @@
+## Overview
+
 TI Lookup is a searchable database of IOCs, IOAs, IOBs, and events for threat hunting and a service for browsing malicious files by their content.
 
-## Use Cases
+### Use Cases
 
 Perform deep searches, look up threats online, and enrich your security solutions.
 
-## Generate API token
+## Prerequisites
+
+### Generate an API token
 
 * Follow [ANY.RUN TI Lookup](https://app.any.run/)
 * [1] Profile > [2] API and Limits > [3] Generate > [4] Copy
 
 ![ANY.RUN Generate API KEY](../../doc_files/ANYRUN_API_TOKEN.png)
 
-## Configure ANY.RUN Lookup in Cortex
+## Configure ANY.RUN TI Lookup in Cortex
 
 1. Navigate to **Settings** > **Integrations** > **Servers & Services**.
 2. Search for ANY.RUN.
@@ -20,9 +24,17 @@ Perform deep searches, look up threats online, and enrich your security solution
 5. Please use "ANY.RUN" as username.
 6. Click **Test** to validate the URLs, token, and connection.
 
-| **Parameter**    | **Description**                                                                                                                                                | **Required** |
-|------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------| --- |
-| Password         | ANY.RUN API-KEY without prefix                                                                                                                               | True |
+| **Parameter** | **Description** | **Required** |
+| --- | --- | --- |
+| Username | ANY.RUN | True |
+| Password | ANY.RUN API key without the prefix. | True |
+| Enable Teamspace | The Teamspace configuration for this instance. When disabled, Team ID and Customer ID are ignored. | False |
+| Team ID | The optional Teamspace team ID. When Teamspace is enabled, an empty field uses the server default. | False |
+| Customer ID | The optional Teamspace customer ID. When Teamspace is enabled, an empty field uses the server default. | False |
+
+### Teamspace
+
+Teamspace keeps data separate for each team and customer. To use it, set **Enable Teamspace** to **Enabled** and enter a **Team ID**, a **Customer ID**, or both. Leave either field empty to use its server default. When Teamspace is disabled, the integration ignores both IDs.
 
 ## Commands
 

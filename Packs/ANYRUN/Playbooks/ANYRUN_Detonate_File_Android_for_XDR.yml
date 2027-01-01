@@ -1,6 +1,6 @@
 id: ANYRUN Detonate File Android for XDR
 version: -1
-fromversion: 6.0.0
+fromversion: 6.2.0
 name: ANYRUN Detonate File Android for XDR
 description: Submits a file from a Cortex XDR issue to the ANY.RUN Cloud Sandbox for dynamic analysis in an Android environment and automates malware detonation and behavior observation on Android OS.
 starttaskid: "0"
@@ -212,7 +212,7 @@ tasks:
       brand: ANY.RUN Cloud Sandbox
     nexttasks:
       '#none#':
-      - "9"
+      - "52"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -240,6 +240,14 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      queue_enable:
+        simple: 'true'
+      user_tags:
+        simple: ${inputs.user_tags}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -263,8 +271,8 @@ tasks:
     task:
       id: f21f8d77-be2f-4dc4-80f5-dddbb0720d6c
       version: -1
-      name: '[ANY.RUN] Get analysis summary'
-      description: Returns the analysis report summary.
+      name: '[ANY.RUN] Download full HTML report'
+      description: Requests the full HTML report and continues to IOC processing even if this request fails.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
@@ -279,13 +287,15 @@ tasks:
         simple: html
       task_uuid:
         simple: ${ANYRUN_DetonateFileAndroid.TaskID}
+      execution-timeout:
+        simple: "60"
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 387.5,
-          "y": 1655
+          "y": 2580
         }
       }
     note: false
@@ -295,6 +305,7 @@ tasks:
     quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
+    continueonerror: true
   "5":
     id: "5"
     taskid: a6d40dc3-ccce-4d4d-8f30-6393afc17935
@@ -313,7 +324,7 @@ tasks:
       {
         "position": {
           "x": 80,
-          "y": 2580
+          "y": 3505
         }
       }
     note: false
@@ -411,7 +422,7 @@ tasks:
       id: 96c2eacd-6290-4d96-8f21-97cbad7ac85b
       version: -1
       name: Was a malicious or suspicious verdict received?
-      description: Checks whether the argument values are equal. If either of the arguments is missing a value, no is returned.
+      description: Retrieves reports and indicators only for malicious or suspicious analyses.
       type: condition
       iscommand: false
       brand: ""
@@ -419,25 +430,25 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "3"
+      - "50"
     separatecontext: false
     conditions:
     - label: "yes"
       condition:
-      - - operator: isNotEqualString
+      - - operator: match
           left:
             value:
               simple: ANYRUN.SandboxAnalysisReportVerdict
             iscontext: true
           right:
             value:
-              simple: No threats detected
+              simple: '^(Malicious|Suspicious)( activity)?$'
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 275,
-          "y": 1470
+          "y": 2025
         }
       }
     note: false
@@ -468,13 +479,17 @@ tasks:
         simple: ${ANYRUNInstance}
       task_uuid:
         simple: ${ANYRUN_DetonateFileAndroid.TaskID}
+      completed_only:
+        simple: 'true'
+      completion:
+        simple: ${ANYRUN_DetonateFileAndroid.Completion}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 275,
-          "y": 1285
+          "y": 1840
         }
       }
     note: false
@@ -515,7 +530,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1840
+          "y": 2765
         }
       }
     note: false
@@ -533,13 +548,7 @@ tasks:
       id: ffa693e3-dc2c-4452-8705-4b74ddd3cf5d
       version: -1
       name: '[XDR] Add ANY.RUN IOCs to XDR IOC rules'
-      description: Uploads the IOC rules to Cortex XDR. When the ioc_object is defined,
-        disregard any other provided arguments, as the ioc_object takes precedence.
-        Validates the indicator parameters when ioc_object is used. If `vendor_name`,
-        `vendor_reputation`, and `vendor_reliability` are used, only a single vendor
-        is supported. For multiple vendors, utilize an `ioc_object` in JSON format.
-        Adding a rule with the same indicator, but with different parameters, will
-        update the existing rule.
+      description: Uploads the IOC rules to Cortex XDR. When the ioc_object is defined, disregard any other provided arguments, as the ioc_object takes precedence. Validates the indicator parameters when ioc_object is used. If `vendor_name`, `vendor_reputation`, and `vendor_reliability` are used, only a single vendor is supported. For multiple vendors, utilize an `ioc_object` in JSON format. Adding a rule with the same indicator, but with different parameters, will update the existing rule.
       script: Cortex Core - IR|||core-add-indicator-rule
       type: regular
       iscommand: true
@@ -558,7 +567,7 @@ tasks:
       {
         "position": {
           "x": 612.5,
-          "y": 2395
+          "y": 3320
         }
       }
     note: false
@@ -576,8 +585,7 @@ tasks:
       id: b7be7c2b-ad87-46bc-8d84-5bede2a22632
       version: -1
       name: Are there ANY.RUN IOC details to add to XDR?
-      description: Checks whether the ANY.RUN IOC report returned an ioc_object that
-        can be uploaded to Cortex XDR IOC rules.
+      description: Checks whether the ANY.RUN IOC report returned an ioc_object that can be uploaded to Cortex XDR IOC rules.
       type: condition
       iscommand: false
       brand: ""
@@ -610,7 +618,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2025
+          "y": 2950
         }
       }
     note: false
@@ -647,7 +655,7 @@ tasks:
       {
         "position": {
           "x": 500,
-          "y": 2210
+          "y": 3135
         }
       }
     note: false
@@ -657,6 +665,216 @@ tasks:
     quietmode: 1
     isoversize: false
     isautoswitchedtoquietmode: false
+  "52":
+    id: "52"
+    taskid: c7a2452f-8bdb-4957-9982-a51988cfa15b
+    type: condition
+    task:
+      id: c7a2452f-8bdb-4957-9982-a51988cfa15b
+      version: -1
+      name: 'Is the ANY.RUN analysis queued or awaiting confirmation?'
+      description: Use the submission ID until ANY.RUN returns a task UUID.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "54"
+      "yes":
+      - "53"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: match
+          left:
+            value:
+              simple: ANYRUN_DetonateFileAndroid.Status
+            iscontext: true
+          right:
+            value:
+              simple: '^(Queued|Pending)$'
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 275,
+          "y": 1285
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "53":
+    id: "53"
+    taskid: 8d8c1b03-802a-4a7a-934d-d486f387e57a
+    type: regular
+    task:
+      id: 8d8c1b03-802a-4a7a-934d-d486f387e57a
+      version: -1
+      name: 'Wait for queued ANY.RUN analysis to start'
+      description: Return the interactive link as soon as the task starts.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "54"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      until_started:
+        simple: 'true'
+      queue_id:
+        simple: ${ANYRUN_DetonateFileAndroid.SubmissionID}
+      detonation:
+        simple: ANYRUN_DetonateFileAndroid
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1470
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "54":
+    id: "54"
+    taskid: a222e4f3-823d-4e7e-8ab5-0abf3358bfdf
+    type: regular
+    task:
+      id: a222e4f3-823d-4e7e-8ab5-0abf3358bfdf
+      version: -1
+      name: 'Wait for ANY.RUN analysis to finish'
+      description: Wait for completion before retrieving the verdict.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "9"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileAndroid.TaskID}
+      detonation:
+        simple: ANYRUN_DetonateFileAndroid
+      deadline:
+        simple: ${ANYRUN_DetonateFileAndroid.WaitDeadline}
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 500,
+          "y": 1655
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "50":
+    id: "50"
+    taskid: ebc25456-ced2-4bcd-99e6-38973da1f8f1
+    type: regular
+    task:
+      id: ebc25456-ced2-4bcd-99e6-38973da1f8f1
+      version: -1
+      name: '[ANY.RUN] Get AI summary'
+      description: Posts the executive summary and execution flow, using the attack chain if the execution flow is unavailable.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ANY.RUN Cloud Sandbox
+    nexttasks:
+      '#none#':
+      - "51"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: ai
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileAndroid.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 387.5,
+          "y": 2210
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "51":
+    id: "51"
+    taskid: 8782c677-3ba5-45fa-8842-26ef17e0d9b7
+    type: regular
+    task:
+      id: 8782c677-3ba5-45fa-8842-26ef17e0d9b7
+      version: -1
+      name: '[ANY.RUN] Download Tier1 HTML report'
+      description: Requests the Tier1 HTML report and continues to the full HTML report even if this request fails.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ANY.RUN Cloud Sandbox
+    nexttasks:
+      '#none#':
+      - "3"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: tier1-html
+      task_uuid:
+        simple: ${ANYRUN_DetonateFileAndroid.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 387.5,
+          "y": 2395
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
 view: |-
   {
     "linkLabelsPosition": {
@@ -664,8 +882,8 @@ view: |-
     },
     "paper": {
       "dimensions": {
-        "height": 2590,
-        "width": 942.5,
+        "height": 3520,
+        "width": 1037.5,
         "x": 50,
         "y": 50
       }
@@ -678,90 +896,111 @@ inputs:
   description: |-
     The name of the ANY.RUN Cloud Sandbox integration instance to use for running commands in this playbook.
     If left empty and more than one instance is enabled, the playbook automatically selects the first active instance instead of running commands on every enabled instance.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: file_entry_id
   value: {}
   required: false
   description: The existing War Room file EntryID to submit to ANY.RUN Android analysis.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_locale
   value:
     simple: en-US
   required: false
   description: 'The operating system language. Use a locale identifier or a country name, for example, en-US or Brazil. Case insensitive.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_connect
   value:
     simple: "true"
   required: false
   description: Whether to enable network connection.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_fakenet
   value:
     simple: "false"
   required: false
   description: Whether to enable the FakeNet feature.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_tor
   value:
     simple: "false"
   required: false
   description: Whether to use TOR.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_geo
   value:
     simple: fastest
   required: false
   description: 'The TOR geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_mitm
   value:
     simple: "false"
   required: false
   description: Whether to use the HTTPS MITM proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy
   value:
     simple: "false"
   required: false
   description: Whether to use a residential proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy_geo
   value:
     simple: fastest
   required: false
   description: 'The residential proxy geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_privacy_type
   value:
     simple: bylink
   required: false
   description: 'The privacy settings. Possible values are public, bylink, owner, or byteam.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_timeout
   value:
     simple: "240"
   required: false
   description: 'The timeout value. Size range: 10-660.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_cmd
   value: {}
   required: false
   description: The optional command line.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: AutoAddIOCsToXDR
   value:
     simple: "true"
   required: false
   description: 'Whether to automatically add malicious and suspicious ANY.RUN IOCs to Cortex XDR IOC rules. IOCs with an Unknown reputation are always excluded. Set to false to disable.'
-  playbookInputQuery: null
+  playbookInputQuery:
+- key: user_tags
+  value: {}
+  required: false
+  description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+  playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - AutoAddIOCsToXDR
   - Using
   - file_entry_id
   name: Sample and Instance Selection
-  description: Optionally select the ANY.RUN instance with the Using input and provide an existing War Room file EntryID. Cortex endpoint file retrieval is not used for Android analysis.
+  description: "Optionally select the ANY.RUN instance with the Using input and provide an existing War Room file EntryID. Cortex endpoint file retrieval is not used for Android analysis."
 - inputs:
   - env_locale
   name: ANY.RUN Environment
@@ -776,6 +1015,7 @@ inputSections:
   - opt_network_residential_proxy_geo
   - opt_privacy_type
   - opt_timeout
+  - user_tags
   name: ANY.RUN Options
   description: ""
 - inputs:
@@ -789,6 +1029,9 @@ outputSections:
 outputs:
 - contextPath: ANYRUN_DetonateFileAndroid.TaskID
   description: The ANY.RUN task UUID.
+  type: String
+- contextPath: ANYRUN_DetonateFileAndroid.SandboxURL
+  description: Link to the ANY.RUN analysis.
   type: String
 - contextPath: ANYRUN.SandboxAnalysisReportVerdict
   description: The ANY.RUN verdict.

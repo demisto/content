@@ -1,6 +1,6 @@
 id: ANYRUN Detonate URL Windows for XDR
 version: -1
-fromversion: 6.0.0
+fromversion: 6.2.0
 name: ANYRUN Detonate URL Windows for XDR
 description: Submits a URL from a Cortex XDR issue to the ANY.RUN Cloud Sandbox for dynamic analysis in a Windows environment and automates malware detonation and behavior observation on Windows OS.
 starttaskid: "0"
@@ -212,7 +212,7 @@ tasks:
       brand: ANY.RUN Cloud Sandbox
     nexttasks:
       '#none#':
-      - "9"
+      - "52"
     scriptarguments:
       using:
         simple: ${ANYRUNInstance}
@@ -250,6 +250,14 @@ tasks:
         simple: ${inputs.opt_privacy_type}
       opt_timeout:
         simple: ${inputs.opt_timeout}
+      queue_enable:
+        simple: 'true'
+      user_tags:
+        simple: ${inputs.user_tags}
+      case_id:
+        simple: ${inputs.case_id}
+      create_case:
+        simple: ${inputs.create_case}
     separatecontext: false
     continueonerrortype: ""
     view: |-
@@ -273,8 +281,8 @@ tasks:
     task:
       id: 4fc5d4eb-4702-49de-813c-27ccb0203790
       version: -1
-      name: '[ANY.RUN] Get analysis summary'
-      description: Returns the analysis report summary.
+      name: '[ANY.RUN] Download full HTML report'
+      description: Requests the full HTML report and continues to IOC processing even if this request fails.
       script: '|||anyrun-get-analysis-report'
       type: regular
       iscommand: true
@@ -289,13 +297,15 @@ tasks:
         simple: html
       task_uuid:
         simple: ${ANYRUN_DetonateUrlWindows.TaskID}
+      execution-timeout:
+        simple: "60"
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 387.5,
-          "y": 1655
+          "y": 2580
         }
       }
     note: false
@@ -305,6 +315,7 @@ tasks:
     quietmode: 2
     isoversize: false
     isautoswitchedtoquietmode: false
+    continueonerror: true
   "5":
     id: "5"
     taskid: 57076a54-7a35-47ff-8ce6-832181be34dd
@@ -323,7 +334,7 @@ tasks:
       {
         "position": {
           "x": 80,
-          "y": 2580
+          "y": 3505
         }
       }
     note: false
@@ -421,7 +432,7 @@ tasks:
       id: 0ab6b87b-c02e-408a-8715-54ffee5af727
       version: -1
       name: Was a malicious or suspicious verdict received?
-      description: Checks whether the values provided in the arguments are equal. If either of the arguments is missing, no is returned.
+      description: Retrieves reports and indicators only for malicious or suspicious analyses.
       type: condition
       iscommand: false
       brand: ""
@@ -429,25 +440,25 @@ tasks:
       '#default#':
       - "5"
       "yes":
-      - "3"
+      - "50"
     separatecontext: false
     conditions:
     - label: "yes"
       condition:
-      - - operator: isNotEqualString
+      - - operator: match
           left:
             value:
               simple: ANYRUN.SandboxAnalysisReportVerdict
             iscontext: true
           right:
             value:
-              simple: No threats detected
+              simple: '^(Malicious|Suspicious)( activity)?$'
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 275,
-          "y": 1470
+          "y": 2025
         }
       }
     note: false
@@ -478,13 +489,17 @@ tasks:
         simple: ${ANYRUNInstance}
       task_uuid:
         simple: ${ANYRUN_DetonateUrlWindows.TaskID}
+      completed_only:
+        simple: 'true'
+      completion:
+        simple: ${ANYRUN_DetonateUrlWindows.Completion}
     separatecontext: false
     continueonerrortype: ""
     view: |-
       {
         "position": {
           "x": 275,
-          "y": 1285
+          "y": 1840
         }
       }
     note: false
@@ -525,7 +540,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 1840
+          "y": 2765
         }
       }
     note: false
@@ -562,7 +577,7 @@ tasks:
       {
         "position": {
           "x": 612.5,
-          "y": 2395
+          "y": 3320
         }
       }
     note: false
@@ -580,8 +595,7 @@ tasks:
       id: 5c592474-964a-40ec-82af-53f1a11f6b9d
       version: -1
       name: Are there ANY.RUN IOC details to add to XDR?
-      description: Checks whether the ANY.RUN IOC report returned an ioc_object that
-        can be uploaded to Cortex XDR IOC rules.
+      description: Checks whether the ANY.RUN IOC report returned an ioc_object that can be uploaded to Cortex XDR IOC rules.
       type: condition
       iscommand: false
       brand: ""
@@ -614,7 +628,7 @@ tasks:
       {
         "position": {
           "x": 387.5,
-          "y": 2025
+          "y": 2950
         }
       }
     note: false
@@ -651,7 +665,7 @@ tasks:
       {
         "position": {
           "x": 500,
-          "y": 2210
+          "y": 3135
         }
       }
     note: false
@@ -661,6 +675,216 @@ tasks:
     quietmode: 1
     isoversize: false
     isautoswitchedtoquietmode: false
+  "52":
+    id: "52"
+    taskid: 1e1836f7-ad60-4253-8548-91a5715ff196
+    type: condition
+    task:
+      id: 1e1836f7-ad60-4253-8548-91a5715ff196
+      version: -1
+      name: 'Is the ANY.RUN analysis queued or awaiting confirmation?'
+      description: Use the submission ID until ANY.RUN returns a task UUID.
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#default#':
+      - "54"
+      "yes":
+      - "53"
+    separatecontext: false
+    conditions:
+    - label: "yes"
+      condition:
+      - - operator: match
+          left:
+            value:
+              simple: ANYRUN_DetonateUrlWindows.Status
+            iscontext: true
+          right:
+            value:
+              simple: '^(Queued|Pending)$'
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 275,
+          "y": 1285
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "53":
+    id: "53"
+    taskid: 88681e82-1e5b-4f40-b92a-2a3819ac1f3d
+    type: regular
+    task:
+      id: 88681e82-1e5b-4f40-b92a-2a3819ac1f3d
+      version: -1
+      name: 'Wait for queued ANY.RUN analysis to start'
+      description: Return the interactive link as soon as the task starts.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "54"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      until_started:
+        simple: 'true'
+      queue_id:
+        simple: ${ANYRUN_DetonateUrlWindows.SubmissionID}
+      detonation:
+        simple: ANYRUN_DetonateUrlWindows
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 1470
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "54":
+    id: "54"
+    taskid: 5132191b-3b33-4132-aaa7-0f2a148a7165
+    type: regular
+    task:
+      id: 5132191b-3b33-4132-aaa7-0f2a148a7165
+      version: -1
+      name: 'Wait for ANY.RUN analysis to finish'
+      description: Wait for completion before retrieving the verdict.
+      script: '|||anyrun-wait-for-analysis'
+      type: regular
+      iscommand: true
+      brand: ""
+    nexttasks:
+      '#none#':
+      - "9"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      task_uuid:
+        simple: ${ANYRUN_DetonateUrlWindows.TaskID}
+      detonation:
+        simple: ANYRUN_DetonateUrlWindows
+      deadline:
+        simple: ${ANYRUN_DetonateUrlWindows.WaitDeadline}
+    separatecontext: false
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 500,
+          "y": 1655
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "50":
+    id: "50"
+    taskid: a0651971-fde3-433c-af9d-3229f5135540
+    type: regular
+    task:
+      id: a0651971-fde3-433c-af9d-3229f5135540
+      version: -1
+      name: '[ANY.RUN] Get AI summary'
+      description: Posts the executive summary and execution flow, using the attack chain if the execution flow is unavailable.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ANY.RUN Cloud Sandbox
+    nexttasks:
+      '#none#':
+      - "51"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: ai
+      task_uuid:
+        simple: ${ANYRUN_DetonateUrlWindows.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 387.5,
+          "y": 2210
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "51":
+    id: "51"
+    taskid: bd183e6c-a142-4820-a9c5-6b3b410bf0b9
+    type: regular
+    task:
+      id: bd183e6c-a142-4820-a9c5-6b3b410bf0b9
+      version: -1
+      name: '[ANY.RUN] Download Tier1 HTML report'
+      description: Requests the Tier1 HTML report and continues to the full HTML report even if this request fails.
+      script: '|||anyrun-get-analysis-report'
+      type: regular
+      iscommand: true
+      brand: ANY.RUN Cloud Sandbox
+    nexttasks:
+      '#none#':
+      - "3"
+    scriptarguments:
+      using:
+        simple: ${ANYRUNInstance}
+      execution-timeout:
+        simple: "60"
+      report_format:
+        simple: tier1-html
+      task_uuid:
+        simple: ${ANYRUN_DetonateUrlWindows.TaskID}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 387.5,
+          "y": 2395
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 2
+    isoversize: false
+    isautoswitchedtoquietmode: false
 view: |-
   {
     "linkLabelsPosition": {
@@ -668,8 +892,8 @@ view: |-
     },
     "paper": {
       "dimensions": {
-        "height": 2590,
-        "width": 942.5,
+        "height": 3520,
+        "width": 1037.5,
         "x": 50,
         "y": 50
       }
@@ -682,122 +906,143 @@ inputs:
   description: |-
     The name of the ANY.RUN Cloud Sandbox integration instance to use for running commands in this playbook.
     If left empty and more than one instance is enabled, the playbook automatically selects the first active instance instead of running commands on every enabled instance.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_url
   value:
     simple: ${issue.xdmtargeturl}
   required: false
   description: 'The target URL to submit to ANY.RUN. By default, this playbook uses the Cortex XDR normalized target URL field xdm.target.url (${issue.xdmtargeturl}). If your issue uses another URL field, such as xdm.network.http.url, override this input accordingly. Size range: 5-512. For example, (http/https)://(your-link).'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_locale
   value:
     simple: en-US
   required: false
   description: 'The operating system language. Use a locale identifier or a country name, for example, en-US or Brazil. Case insensitive.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_bitness
   value:
     simple: "64"
   required: false
   description: 'The bitness of the operating system. Possible values are 32 or 64.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_version
   value:
     simple: "10"
   required: false
   description: 'The version of the operating system. Possible values are 7, 10, or 11.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: env_type
   value:
     simple: complete
   required: false
   description: The environment preset type. You can select the **development** environment for Windows 10 x64. For all other cases, the **complete** environment is required.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_connect
   value:
     simple: "true"
   required: false
   description: Whether to enable network connection.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_fakenet
   value:
     simple: "false"
   required: false
   description: Whether to enable the FakeNet feature.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_tor
   value:
     simple: "false"
   required: false
   description: Whether to use TOR.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_geo
   value:
     simple: fastest
   required: false
   description: 'The TOR geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_mitm
   value:
     simple: "false"
   required: false
   description: Whether to use the HTTPS MITM proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy
   value:
     simple: "false"
   required: false
   description: Whether to use a residential proxy.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_network_residential_proxy_geo
   value:
     simple: fastest
   required: false
   description: 'The residential proxy geolocation option, for example, US or AU.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_privacy_type
   value:
     simple: bylink
   required: false
   description: 'The privacy settings. Possible values are public, bylink, owner, or byteam.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_timeout
   value:
     simple: "120"
   required: false
   description: 'The timeout value. Size range: 10-660.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: opt_automated_interactivity
   value:
     simple: "true"
   required: false
   description: Whether to enable automated interactivity.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_browser
   value:
     simple: Google Chrome
   required: false
   description: 'The browser name. Possible values are Google Chrome, Mozilla Firefox, Internet Explorer, or Microsoft Edge.'
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: obj_ext_extension
   value:
     simple: "true"
   required: false
   description: Whether to change the extension to a valid one.
-  playbookInputQuery: null
+  playbookInputQuery:
 - key: AutoAddIOCsToXDR
   value:
     simple: "true"
   required: false
   description: 'Whether to automatically add malicious and suspicious ANY.RUN IOCs to Cortex XDR IOC rules. IOCs with an Unknown reputation are always excluded. Set to false to disable.'
-  playbookInputQuery: null
+  playbookInputQuery:
+- key: user_tags
+  value: {}
+  required: false
+  description: Comma-separated tags for the new analysis, for example phishing,triage-1. Use up to 8 unique tags of 1–16 characters each. Only A–Z, a–z, 0–9, and hyphens are allowed.
+  playbookInputQuery:
+- key: case_id
+  value: {}
+  required: false
+  description: Existing Teamspace case ID. Takes precedence over Create Case. Ignored when Enable Teamspace is disabled.
+  playbookInputQuery:
+- key: create_case
+  value:
+    simple: 'false'
+  required: false
+  description: Create a new case if Case ID is empty
+  playbookInputQuery:
 inputSections:
+- inputs:
+  - case_id
+  - create_case
+  name: Teamspace
+  description: Case selection is ignored when Enable Teamspace is disabled on the integration instance.
 - inputs:
   - AutoAddIOCsToXDR
   - Using
   - obj_url
   name: URL and Instance Selection
-  description: Provide the target URL and optionally select the ANY.RUN instance with the Using input.
+  description: "Provide the target URL and optionally select the ANY.RUN instance with the Using input."
 - inputs:
   - env_locale
   - env_bitness
@@ -816,6 +1061,7 @@ inputSections:
   - opt_privacy_type
   - opt_timeout
   - opt_automated_interactivity
+  - user_tags
   name: Options
   description: ""
 - inputs:
@@ -830,6 +1076,9 @@ outputSections:
 outputs:
 - contextPath: ANYRUN_DetonateUrlWindows.TaskID
   description: The ANY.RUN task UUID.
+  type: String
+- contextPath: ANYRUN_DetonateUrlWindows.SandboxURL
+  description: Link to the ANY.RUN analysis.
   type: String
 - contextPath: ANYRUN.SandboxAnalysisReportVerdict
   description: The ANY.RUN verdict.
