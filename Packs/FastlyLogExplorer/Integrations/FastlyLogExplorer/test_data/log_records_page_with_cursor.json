@@ -1,0 +1,32 @@
+{
+    "data": [
+        {
+            "timestamp": "2026-01-01T10:00:01Z",
+            "service_id": "example-service-id",
+            "request_host": "www.example.com",
+            "request_method": "GET",
+            "request_path": "/index.html",
+            "response_status": 200,
+            "fastly_pop": "XXX"
+        },
+        {
+            "timestamp": "2026-01-01T10:00:02Z",
+            "service_id": "example-service-id",
+            "request_host": "www.example.com",
+            "request_method": "POST",
+            "request_path": "/login",
+            "response_status": 403,
+            "fastly_pop": "XXX"
+        },
+        {
+            "timestamp": "2026-01-01T10:00:03Z",
+            "service_id": "example-service-id",
+            "request_host": "api.example.com",
+            "request_method": "GET",
+            "request_path": "/v1/items",
+            "response_status": 200,
+            "fastly_pop": "YYY"
+        }
+    ],
+    "next_cursor": "example-cursor-page-2"
+}

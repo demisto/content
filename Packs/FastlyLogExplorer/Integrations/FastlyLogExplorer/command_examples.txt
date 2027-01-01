@@ -1,0 +1,1 @@
+!fastly-log-explorer-get-events start_time="3 hours ago" end_time="now" limit="10" should_push_events="false"
