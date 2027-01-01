@@ -8,6 +8,7 @@ import time
 import urllib3
 import dateparser  # type: ignore
 from collections.abc import Callable
+from urllib.parse import quote
 from typing import Any, cast
 from datetime import datetime, timedelta, UTC
 import re
@@ -29,6 +30,15 @@ API_BACKOFF_FACTOR = 1
 API_STATUS_LIST_TO_RETRY = [429, 500, 502, 503, 504]
 # Max number of times an expired/gone events search job is recreated before giving up on the events
 MAX_EVENTS_JOB_ATTEMPTS = 3
+# Detection type of the alerts raised by a SOL (Sekoia Operating Language) rule
+SOL_DETECTION_TYPE = "SOL"
+# Number of SOL result rows included in an incident by default, and max number of rows returned by the API per call
+DEFAULT_SOL_RESULTS_LIMIT = 100
+MAX_SOL_RESULTS_LIMIT = 1000
+# The SOL results are linked to their alert shortly after its creation: max number of fetches waiting for them
+MAX_SOL_RESULTS_ATTEMPTS = 5
+# Key counting, on a pending alert, the fetches that found no SOL results yet
+SOL_RESULTS_ATTEMPTS_KEY = "sol_results_attempts"
 # Event search job statuses: 0 not started, 1 in-progress, 2 done, 3 canceled
 EVENTS_JOB_STATUS_DONE = 2
 EVENTS_JOB_STATUS_CANCELED = 3
@@ -38,6 +48,21 @@ FETCH_CACHE_KEY = "fetch_cache"
 MIRRORING_CACHE_KEY = "mirroring_cache"
 # Max attempts of a versioned (optimistic locking) integration context update before giving up
 CONTEXT_UPDATE_MAX_ATTEMPTS = 5
+# Default number of assets listed, and max number of assets returned by the asset management API v2 per call
+DEFAULT_ASSETS_LIMIT = 20
+MAX_ASSETS_PAGE_SIZE = 100
+# Names of the asset keys in the API v1 that changed in the API v2, which accepts any name without validation
+ASSET_KEYS_V1_TO_V2 = {
+    "ip-v4": "ipv4",
+    "ip-v6": "ipv6",
+    "cidr-v4": "cidrv4",
+    "cidr-v6": "cidrv6",
+    "as": "asn",
+    "host": "hostname",
+    "name": "username",
+}
+# Names of the asset types in the API v1 that changed in the API v2
+ASSET_TYPES_V1_TO_V2 = {"computer": "host", "phone": "host", "person": "account"}
 SEKOIA_INCIDENT_FIELDS = {
     "short_id": "The ID of the alert to edit",
     "status": "The name of the status.",
@@ -268,6 +293,45 @@ class Client(BaseClient):
             resp_type="text",
         )
 
+    def get_asset_v2(self, asset_uuid: str) -> dict[str, Any]:
+        return self._http_request(method="GET", url_suffix=f"/v2/asset-management/assets/{asset_uuid}")
+
+    def list_assets_v2(self, limit: int, offset: int, asset_type: str, search: str | None) -> dict[str, Any]:
+        request_params: dict[str, Any] = {"limit": limit, "offset": offset, "with_count": True}
+        if asset_type:
+            request_params["type"] = asset_type
+        if search:
+            request_params["search"] = search
+
+        return self._http_request(method="GET", url_suffix="/v2/asset-management/assets", params=request_params)
+
+    def set_asset_attribute_v2(self, asset_uuid: str, name: str, value: str) -> bool:
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/prop/{quote(name, safe='')}",
+            json_data=value,
+        )
+
+    def remove_asset_attribute_v2(self, asset_uuid: str, name: str) -> bool:
+        return self._http_request(
+            method="DELETE",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/prop/{quote(name, safe='')}",
+        )
+
+    def attach_asset_key_v2(self, asset_uuid: str, name: str, value: str) -> bool:
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/attach",
+            json_data={"atom_type": name, "atom": value},
+        )
+
+    def detach_asset_key_v2(self, asset_uuid: str, name: str, value: str) -> bool:
+        return self._http_request(
+            method="POST",
+            url_suffix=f"/v2/asset-management/assets/{asset_uuid}/detach",
+            json_data={"atom_type": name, "atom": value},
+        )
+
     def get_user(self, user_uuid: str) -> dict[str, Any]:
         return self._http_request(method="GET", url_suffix=f"/v1/users/{user_uuid}")
 
@@ -328,6 +392,14 @@ class Client(BaseClient):
             url_suffix=f"/v1/notebooks/queries/runs/{query_run_uuid}/download",
             params={"download_format": result_format},
             resp_type="file",
+        )
+
+    def get_alert_sol_results(self, alert_short_id: str, limit: int, offset: int = 0) -> dict[str, Any]:
+        # https://docs.sekoia.com/developer/api/#/investigation/notebooks/get_alert_results_v1_notebooks_sol_detection__alert_short_id__results_get
+        return self._http_request(
+            method="GET",
+            url_suffix=f"/v1/notebooks/sol_detection/{alert_short_id}/results",
+            params={"limit": limit, "offset": offset},
         )
 
 
@@ -667,6 +739,81 @@ def is_events_job_done(client: Client, job_uuid: str) -> bool:
     return query_status["status"] == EVENTS_JOB_STATUS_DONE
 
 
+def is_sol_alert(alert: dict[str, Any]) -> bool:
+    """Return True if the alert was raised by a SOL detection rule."""
+    detection_types = (alert.get("detection_type"), (alert.get("rule") or {}).get("type"))
+    return any(str(detection_type).upper() == SOL_DETECTION_TYPE for detection_type in detection_types)
+
+
+def get_sol_results_limit(limit: Any) -> int:
+    """Parse the maximum number of SOL result rows per incident, kept within the bounds accepted by the API."""
+    parsed_limit = arg_to_number(limit, arg_name="sol_results_limit")
+    if parsed_limit is None:
+        return DEFAULT_SOL_RESULTS_LIMIT
+    return max(1, min(parsed_limit, MAX_SOL_RESULTS_LIMIT))
+
+
+def add_sol_results(client: Client, alert: dict[str, Any], limit: int) -> bool:
+    """
+    Add the results of the SOL query that raised the alert, most recent rule executions first.
+
+    Returns:
+        bool: False if the results are not linked to the alert yet, True otherwise (including when they expired).
+    """
+    results = client.get_alert_sol_results(alert_short_id=alert["short_id"], limit=limit)
+    if not results.get("total") and not results.get("all_results_deleted"):
+        return False
+
+    alert["sol_results"] = undot(json_data=results)
+    return True
+
+
+def add_sol_results_on_fetch(client: Client, alert: dict[str, Any], limit: int) -> None:
+    """
+    Add the SOL results to a fetched alert, or mark it as pending if they are not available yet.
+
+    The alert stops being pending after MAX_SOL_RESULTS_ATTEMPTS, or if the API returns an error, so that missing
+    results never prevent the incident from being created.
+    """
+    attempts = alert.pop(SOL_RESULTS_ATTEMPTS_KEY, 0) + 1
+    try:
+        if add_sol_results(client, alert, limit):
+            return
+    except Exception as e:
+        demisto.error(f"Failed to get the SOL results of alert {alert['short_id']}, creating the incident without them: {e}")
+        return
+
+    if attempts < MAX_SOL_RESULTS_ATTEMPTS:
+        alert[SOL_RESULTS_ATTEMPTS_KEY] = attempts
+        demisto.debug(f"No SOL results yet for alert {alert['short_id']} (attempt {attempts})")
+    else:
+        demisto.info(
+            f"No SOL results for alert {alert['short_id']} after {attempts} attempts, creating the incident without them"
+        )
+
+
+def add_sol_results_on_mirroring(client: Client, alert: dict[str, Any], limit: int) -> None:
+    """
+    Add the latest SOL results to a mirrored alert.
+
+    Without rows to mirror (expired results, API error), "sol_results" is left out of the alert so that the
+    results already stored in the incident are not overwritten.
+    """
+    try:
+        add_sol_results(client, alert, limit)
+    except Exception as e:
+        demisto.error(f"Failed to mirror the SOL results of alert {alert['short_id']}: {e}")
+        return
+
+    if not (alert.get("sol_results") or {}).get("items"):
+        alert.pop("sol_results", None)
+
+
+def is_fetched_alert_pending(alert: dict[str, Any]) -> bool:
+    """Return True if a fetched alert still waits for its events or its SOL results."""
+    return bool(alert.get("job_uuid") or alert.get(SOL_RESULTS_ATTEMPTS_KEY))
+
+
 def check_id_in_context(alert_id: str, cache: dict[str, Any] | None) -> tuple[dict[str, Any], int] | None:
     """
     Check if the alert id is in the context cache
@@ -838,11 +985,29 @@ def get_pending_fetch_incidents(last_run: dict[str, Any]) -> tuple[list[dict[str
     return pending, True
 
 
+def resolve_pending_events(client: Client, alert: dict[str, Any]) -> None:
+    """Add the events to a pending alert if its events search job is done, otherwise leave it pending."""
+    try:
+        if not is_events_job_done(client, alert["job_uuid"]):
+            return
+
+        events = client.retrieve_events(event_search_job_uuid=alert["job_uuid"])
+        alert["events"] = undot(json_data=events)
+    except Exception as e:
+        # Case where the job is not valid anymore (e.g. HTTP 410 Gone or canceled)
+        demisto.debug(f"Error fetching incident {alert.get('short_id')}: {e}")
+        if not recreate_events_job(client, alert):
+            return
+
+    alert.pop("job_uuid", None)
+    alert.pop("events_job_attempts", None)
+
+
 def process_pending_fetch_incidents(
-    client: Client, pending: list[dict[str, Any]]
+    client: Client, pending: list[dict[str, Any]], sol_results_limit: int = DEFAULT_SOL_RESULTS_LIMIT
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """
-    Check the events search jobs of the incidents pending their events.
+    Check the incidents pending their events search job or their SOL results.
 
     Returns:
         tuple: (incidents ready to be created, incidents still pending)
@@ -851,23 +1016,15 @@ def process_pending_fetch_incidents(
     still_pending: list[dict[str, Any]] = []
     for incident in pending:
         raw_alert = incident["rawJSON"]
-        try:
-            if not is_events_job_done(client, raw_alert["job_uuid"]):
-                still_pending.append(incident)
-                continue
+        if raw_alert.get("job_uuid"):
+            resolve_pending_events(client, raw_alert)
+        if raw_alert.get(SOL_RESULTS_ATTEMPTS_KEY):
+            add_sol_results_on_fetch(client, raw_alert, sol_results_limit)
 
-            events = client.retrieve_events(event_search_job_uuid=raw_alert["job_uuid"])
-            raw_alert["events"] = undot(json_data=events)
-        except Exception as e:
-            # Case where the job is not valid anymore (e.g. HTTP 410 Gone or canceled)
-            demisto.debug(f"Error fetching incident {raw_alert.get('short_id')}: {e}")
-            if not recreate_events_job(client, raw_alert):
-                still_pending.append(incident)
-                continue
-
-        raw_alert.pop("job_uuid", None)
-        raw_alert.pop("events_job_attempts", None)
-        ready.append({**incident, "rawJSON": json.dumps(raw_alert)})
+        if is_fetched_alert_pending(raw_alert):
+            still_pending.append(incident)
+        else:
+            ready.append({**incident, "rawJSON": json.dumps(raw_alert)})
     return ready, still_pending
 
 
@@ -886,6 +1043,7 @@ def fetch_incidents(
     mirror_direction: str | None,
     fetch_with_assets: bool | None,
     fetch_with_kill_chain: bool | None,
+    sol_results_limit: int = DEFAULT_SOL_RESULTS_LIMIT,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """
     This function retrieves new alerts every interval (default is 1 minute).
@@ -898,7 +1056,7 @@ def fetch_incidents(
         client (Client): Sekoia XDR client to use.
         max_results (int): Maximum numbers of incidents per fetch.
         last_run (dict): The latest alert created time (``last_fetch``), the alert IDs processed at that time
-            (``processed_ids``) and the incidents still pending their events search (``fetch_cache``).
+            (``processed_ids``) and the incidents still pending their events or SOL results (``fetch_cache``).
         first_fetch_time(int): If last_run is None (first time we are fetching), it contains the timestamp in
             milliseconds on when to start fetching incidents.
         alert_status (str): status of the alert to search for.
@@ -908,6 +1066,7 @@ def fetch_incidents(
         mirror_direction (str): The direction of the mirroring can be set to None or to Incoming.
         fetch_with_assets (bool): If the alert will include the assets information on the fetching.
         fetch_with_kill_chain (bool): If the alert will include the kill chain information on the fetching.
+        sol_results_limit (int): Maximum number of SOL result rows added to the alerts raised by a SOL rule.
     Returns:
         dict: Next run dictionary (same keys as ``last_run``) that will be used in ``last_run`` on the next fetch.
         list: List of incidents that will be created in XSOAR.
@@ -917,7 +1076,7 @@ def fetch_incidents(
     # the mirroring commands) let concurrent executions overwrite them after the cursor had moved past them.
     # If this fetch fails, last_run is not saved, so the pending incidents are retried on the next fetch.
     pending_incidents, has_legacy_cache = get_pending_fetch_incidents(last_run)
-    incidents, not_finished_incidents = process_pending_fetch_incidents(client, pending_incidents)
+    incidents, not_finished_incidents = process_pending_fetch_incidents(client, pending_incidents, sol_results_limit)
 
     # Get the last fetch time and processed alert IDs from last_run
     last_fetch = last_run.get("last_fetch")
@@ -1031,6 +1190,9 @@ def fetch_incidents(
                 demisto.error(f"Failed to query events for alert {alert_id}, creating the incident without events: {e}")
                 demisto.debug(traceback.format_exc())
 
+            if is_sol_alert(alert):
+                add_sol_results_on_fetch(client, alert, sol_results_limit)
+
         # Start building the incident
         incident = {
             "name": alert_name,
@@ -1046,17 +1208,17 @@ def fetch_incidents(
         incident["dbotMirrorDirection"] = MIRROR_DIRECTION.get(str(mirror_direction))
         incident["dbotMirrorId"] = alert["short_id"]
 
-        # Add the alert to the incident only if events are ready (or events not requested)
-        if not alert.get("job_uuid"):
+        # Add the alert to the incident only if events and SOL results are ready (or not requested)
+        if not is_fetched_alert_pending(alert):
             # Events are ready or not requested - create incident immediately
             incident["rawJSON"] = json.dumps(alert)
             incidents.append(incident)
         else:
-            # Events still pending - cache the incident for next fetch cycle
+            # Events or SOL results still pending - cache the incident for next fetch cycle
             # Keep rawJSON as dict (not dumped) for easier manipulation in cache
             incident["rawJSON"] = alert
             cached_incidents.append(incident)
-            demisto.debug(f"Alert {alert_id} cached pending event search {alert.get('job_uuid')}")
+            demisto.debug(f"Alert {alert_id} cached pending its events (search job {alert.get('job_uuid')}) or SOL results")
 
         # Update latest_created_time and track processed IDs
         # If timestamp is newer than last_fetch, reset the processed_ids list
@@ -1092,6 +1254,7 @@ def get_remote_data_command(
     mirror_events: bool,
     mirror_kill_chain: bool,
     reopen_incident: bool,
+    sol_results_limit: int = DEFAULT_SOL_RESULTS_LIMIT,
 ):
     """get-remote-data command: Returns an updated alert and error entry (if needed)
 
@@ -1105,6 +1268,7 @@ def get_remote_data_command(
         mirror_kill_chain: If the kill chain information from the alerts will be mirrored.
         reopen_incident: Indicates whether to reopen the corresponding XSOAR incident if the alert
             has been reopened on Sekoia's end.
+        sol_results_limit (int): Maximum number of SOL result rows mirrored for the alerts raised by a SOL rule.
     Returns:
         GetRemoteDataResponse: The Response containing the update alert to mirror and the entries
     """
@@ -1195,6 +1359,8 @@ def get_remote_data_command(
 
         if not alert.get("job_uuid"):
             # If the job uuid is not present, we will return the alert and the entries
+            if mirror_events and is_sol_alert(alert) and alert_status not in ["Closed", "Rejected"]:
+                add_sol_results_on_mirroring(client, alert, sol_results_limit)
             demisto.debug("#### Leaving MIRRORING IN - get_remote_data_command ####")
             return GetRemoteDataResponse(mirrored_object=alert, entries=entries)
         else:
@@ -1221,6 +1387,8 @@ def get_remote_data_command(
 
         cached_alert.pop("job_uuid", None)
         cached_alert.pop("events_job_attempts", None)
+        if mirror_events and is_sol_alert(cached_alert):
+            add_sol_results_on_mirroring(client, cached_alert, sol_results_limit)
         remove_from_mirroring_cache(cached_alert["short_id"])
 
         return GetRemoteDataResponse(mirrored_object=cached_alert, entries=alert_object["entries"])
@@ -1690,6 +1858,81 @@ def remove_key_asset_command(client: Client, args: dict[str, Any]) -> CommandRes
     return CommandResults(readable_output=readable_output)
 
 
+def get_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid = args["asset_uuid"]
+    asset = client.get_asset_v2(asset_uuid=asset_uuid)
+
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            f"Asset {asset_uuid} have the following information:",
+            asset,
+            headers=["name", "uuid", "type", "criticality", "description", "atoms", "props"],
+        ),
+        outputs_prefix="SekoiaXDR.AssetV2",
+        outputs_key_field="uuid",
+        outputs=asset,
+    )
+
+
+def list_assets_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    limit = arg_to_number(args.get("limit"), arg_name="limit")
+    limit = DEFAULT_ASSETS_LIMIT if limit is None else limit
+    if limit < 1:
+        raise DemistoException("limit should be greater than 0")
+    asset_type = ",".join(ASSET_TYPES_V1_TO_V2.get(name, name) for name in argToList(args.get("type")))
+
+    assets: list[dict[str, Any]] = []
+    total = 0
+    while len(assets) < limit:
+        page_size = min(limit - len(assets), MAX_ASSETS_PAGE_SIZE)
+        response = client.list_assets_v2(limit=page_size, offset=len(assets), asset_type=asset_type, search=args.get("search"))
+        items = response.get("items") or []
+        assets.extend(items)
+        total = response.get("total") or len(assets)
+        if len(items) < page_size:
+            break
+
+    return CommandResults(
+        readable_output=tableToMarkdown(
+            f"{len(assets)} of {total} assets found:", assets, headers=["name", "uuid", "type", "criticality", "description"]
+        ),
+        outputs_prefix="SekoiaXDR.AssetV2",
+        outputs_key_field="uuid",
+        outputs=assets,
+    )
+
+
+def add_attributes_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, name, value = args["asset_uuid"], args["name"], args["value"]
+    client.set_asset_attribute_v2(asset_uuid=asset_uuid, name=name, value=value)
+    return CommandResults(readable_output=f"The attribute {name} of the asset {asset_uuid} was set to: {value}")
+
+
+def remove_attribute_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, name = args["asset_uuid"], args["name"]
+    if client.remove_asset_attribute_v2(asset_uuid=asset_uuid, name=name):
+        return CommandResults(readable_output=f"The attribute {name} was removed from the asset {asset_uuid}.")
+    return CommandResults(readable_output=f"The asset {asset_uuid} has no attribute {name}, nothing was removed.")
+
+
+def add_keys_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, value = args["asset_uuid"], args["value"]
+    name = ASSET_KEYS_V1_TO_V2.get(args["name"], args["name"])
+    if client.attach_asset_key_v2(asset_uuid=asset_uuid, name=name, value=value):
+        return CommandResults(readable_output=f"The key {name} with the value {value} was added to the asset {asset_uuid}.")
+    return CommandResults(readable_output=f"The asset {asset_uuid} already has the key {name} with the value {value}.")
+
+
+def remove_key_asset_v2_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    asset_uuid, value = args["asset_uuid"], args["value"]
+    name = ASSET_KEYS_V1_TO_V2.get(args["name"], args["name"])
+    if client.detach_asset_key_v2(asset_uuid=asset_uuid, name=name, value=value):
+        return CommandResults(readable_output=f"The key {name} with the value {value} was removed from the asset {asset_uuid}.")
+    return CommandResults(
+        readable_output=f"The asset {asset_uuid} has no key {name} with the value {value}, nothing was removed."
+    )
+
+
 def get_kill_chain_command(client: Client, args: dict[str, Any]) -> CommandResults:
     """Parameters"""
     kill_chain_uuid = args["kill_chain_uuid"]
@@ -1831,6 +2074,36 @@ def download_query_result_command(client: Client, args: dict[str, Any]) -> dict[
     )
 
 
+def get_alert_sol_results_command(client: Client, args: dict[str, Any]) -> CommandResults:
+    alert_short_id = args["id"]
+    limit = arg_to_number(args.get("limit"), arg_name="limit")
+    offset = arg_to_number(args.get("offset"), arg_name="offset") or 0
+    limit = DEFAULT_SOL_RESULTS_LIMIT if limit is None else limit
+    if not 1 <= limit <= MAX_SOL_RESULTS_LIMIT:
+        raise DemistoException(f"limit should be between 1 and {MAX_SOL_RESULTS_LIMIT}")
+    if offset < 0:
+        raise DemistoException("offset should be greater than or equal to 0")
+
+    results = undot(json_data=client.get_alert_sol_results(alert_short_id=alert_short_id, limit=limit, offset=offset))
+    items = results["items"]
+    if items:
+        title = f"SOL results of alert {alert_short_id} (rows {offset + 1} to {offset + len(items)} of {results['total']}):"
+        readable_output = tableToMarkdown(title, items)
+    elif results.get("all_results_deleted"):
+        readable_output = f"The SOL results of alert {alert_short_id} have expired and are no longer available."
+    elif results["total"]:
+        readable_output = f"No more SOL results for alert {alert_short_id} ({results['total']} rows in total)."
+    else:
+        readable_output = f"No SOL results for alert {alert_short_id}. Only alerts raised by a SOL rule have some."
+
+    return CommandResults(
+        readable_output=readable_output,
+        outputs_prefix="SekoiaXDR.SOLResults",
+        outputs_key_field="alert_short_id",
+        outputs={"alert_short_id": alert_short_id, **results},
+    )
+
+
 @polling_function(name="sekoia-xdr-run-query", requires_polling_arg=False)
 def run_query_command(args: dict[str, Any], client: Client) -> PollResult:
     parent_uuid, parent_slug, parent_type = args.get("parent_uuid"), args.get("parent_slug"), args.get("parent_type")
@@ -1950,6 +2223,7 @@ def main() -> None:
 
     demisto.debug(f"Command being called is {command}")
     try:
+        sol_results_limit = get_sol_results_limit(params.get("sol_results_limit"))
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
@@ -1987,6 +2261,7 @@ def main() -> None:
                 mirror_direction=mirror_direction,
                 fetch_with_assets=fetch_with_assets,
                 fetch_with_kill_chain=fetch_with_kill_chain,
+                sol_results_limit=sol_results_limit,
             )
 
             # saves next_run for the time fetch-incidents is invoked
@@ -2042,6 +2317,20 @@ def main() -> None:
             return_results(download_query_result_command(client, args))
         elif command == "sekoia-xdr-run-query":
             return_results(run_query_command(args, client))
+        elif command == "sekoia-xdr-get-alert-sol-results":
+            return_results(get_alert_sol_results_command(client, args))
+        elif command == "sekoia-xdr-get-asset-v2":
+            return_results(get_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-list-assets-v2":
+            return_results(list_assets_v2_command(client, args))
+        elif command == "sekoia-xdr-add-attributes-asset-v2":
+            return_results(add_attributes_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-remove-attribute-asset-v2":
+            return_results(remove_attribute_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-add-keys-asset-v2":
+            return_results(add_keys_asset_v2_command(client, args))
+        elif command == "sekoia-xdr-remove-key-asset-v2":
+            return_results(remove_key_asset_v2_command(client, args))
         elif command == "get-remote-data":
             return_results(
                 get_remote_data_command(
@@ -2052,6 +2341,7 @@ def main() -> None:
                     mirror_events=demisto.params().get("mirror_events"),  # type: ignore
                     mirror_kill_chain=demisto.params().get("mirror_kill_chain"),  # type: ignore
                     reopen_incident=demisto.params().get("reopen_incident"),  # type: ignore
+                    sol_results_limit=sol_results_limit,
                 )
             )
         elif command == "get-modified-remote-data":

@@ -5,10 +5,10 @@ from CommonServerPython import *  # noqa: F401
 def get_assets_info(assets_ids: list):
     assets_infos = []
     for asset in assets_ids:
-        asset_infos = execute_command("sekoia-xdr-get-asset", {"asset_uuid": asset})
+        asset_infos = execute_command("sekoia-xdr-get-asset-v2", {"asset_uuid": asset})
         asset_dict = {
-            "name": asset_infos["name"],  # type: ignore
-            "description": asset_infos["description"],  # type: ignore
+            "name": asset_infos.get("name"),  # type: ignore
+            "description": asset_infos.get("description"),  # type: ignore
         }
         assets_infos.append(asset_dict)
     return assets_infos

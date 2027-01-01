@@ -137,6 +137,14 @@ configuration:
   - Fetch With All Events
   additionalinfo: If there's no max_fetch it will fetch 10 incidents by default.
 - section: Collect
+  advanced: true
+  display: Maximum SOL result rows per incident.
+  name: sol_results_limit
+  defaultvalue: "100"
+  type: 0
+  required: false
+  additionalinfo: 'Applies to alerts raised by a SOL rule, when "Fetch With All Events" or the mirroring of events is enabled. The most recent results are kept. Minimum: 1, maximum: 1000. Default: 100.'
+- section: Collect
   display: Replace "dots" in event field names with another character.
   name: replace_dots_event
   defaultvalue: _
@@ -947,7 +955,8 @@ script:
       description: The name of the asset.
     - contextPath: SekoiaXDR.Asset.uuid
       description: The UUID of the asset.
-    description: Get an asset by its UUID from Sekoia XDR.
+    deprecated: true
+    description: Deprecated. Use the sekoia-xdr-get-asset-v2 command instead.
   - name: get-remote-data
     arguments:
     - name: id
@@ -972,7 +981,8 @@ script:
       defaultValue: "10"
     - name: assets_type
       description: Type of assets to list (computer, network, etc).
-    description: Command to retrieve a list of Assets from Sekoia XDR.
+    deprecated: true
+    description: Deprecated. Use the sekoia-xdr-list-assets-v2 command instead.
     outputs:
     - contextPath: SekoiaXDR.Assets.total
       description: The total number of items in the response.
@@ -1122,7 +1132,8 @@ script:
     - name: value
       required: true
       description: The value of attributes.
-    description: Command to add attributes to an asset in Sekoia XDR.
+    deprecated: true
+    description: Deprecated. Use the sekoia-xdr-add-attributes-asset-v2 command instead.
   - name: sekoia-xdr-add-keys-asset
     arguments:
     - name: asset_uuid
@@ -1134,7 +1145,8 @@ script:
     - name: value
       required: true
       description: The value of the key to be added.
-    description: "Command to add keys to an asset in Sekoia XDR."
+    deprecated: true
+    description: Deprecated. Use the sekoia-xdr-add-keys-asset-v2 command instead.
   - name: sekoia-xdr-get-kill-chain
     arguments:
     - name: kill_chain_uuid
@@ -1162,7 +1174,8 @@ script:
     - name: attribute_uuid
       required: true
       description: "UUID of the attribute to delete. Note: use !sekoia-xdr-get-asset to find the attribute_uuid to delete."
-    description: "Command to remove an attribute from an asset in Sekoia XDR. Note: use !sekoia-xdr-get-asset to find the attribute_uuid to delete."
+    deprecated: true
+    description: Deprecated. Use the sekoia-xdr-remove-attribute-asset-v2 command instead.
   - name: sekoia-xdr-remove-key-asset
     arguments:
     - name: asset_uuid
@@ -1171,7 +1184,8 @@ script:
     - name: key_uuid
       required: true
       description: "UUID of the key to remove. Note: use !sekoia-xdr-get-asset to find the key_uuid to delete."
-    description: "Command to remove a key from an asset in Sekoia XDR. Note: use !sekoia-xdr-get-asset to find the key_uuid to delete."
+    deprecated: true
+    description: Deprecated. Use the sekoia-xdr-remove-key-asset-v2 command instead.
   - name: sekoia-xdr-http-request
     arguments:
     - name: method
@@ -1331,6 +1345,178 @@ script:
     - name: query_run_uuid
       description: The query run UUID to retrieve query results.
       hidden: true
+  - name: sekoia-xdr-get-alert-sol-results
+    description: Retrieves the results of the SOL query that raised an alert, most recent rule executions first.
+    arguments:
+    - name: id
+      required: true
+      description: 'The short_id of the alert. i.e: "ALUnyZCYZ9Ga".'
+    - name: limit
+      description: Maximum number of rows to return (1 to 1000).
+      defaultValue: "100"
+    - name: offset
+      description: Number of rows to skip, used for pagination.
+      defaultValue: "0"
+    outputs:
+    - contextPath: SekoiaXDR.SOLResults.alert_short_id
+      description: Short ID of the alert.
+      type: string
+    - contextPath: SekoiaXDR.SOLResults.total
+      description: Total number of result rows of the alert.
+      type: number
+    - contextPath: SekoiaXDR.SOLResults.fields
+      description: Names and types of the columns returned by the SOL query.
+      type: unknown
+    - contextPath: SekoiaXDR.SOLResults.items
+      description: Result rows. The columns depend on the SOL query of the rule.
+      type: unknown
+    - contextPath: SekoiaXDR.SOLResults.all_results_deleted
+      description: Whether the alert had results that are all past their retention period.
+      type: boolean
+  - name: sekoia-xdr-get-asset-v2
+    description: Retrieves an asset by its UUID.
+    arguments:
+    - name: asset_uuid
+      description: 'UUID of the asset.'
+      required: true
+    outputs:
+    - contextPath: SekoiaXDR.AssetV2.uuid
+      description: UUID of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.name
+      description: Name of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.type
+      description: Type of the asset (host, account or network).
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.criticality
+      description: Criticality of the asset, from 0 to 100.
+      type: number
+    - contextPath: SekoiaXDR.AssetV2.description
+      description: Description of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.props
+      description: Attributes of the asset.
+      type: unknown
+    - contextPath: SekoiaXDR.AssetV2.atoms
+      description: Keys of the asset, grouped by type.
+      type: unknown
+    - contextPath: SekoiaXDR.AssetV2.tags
+      description: Tags of the asset.
+      type: unknown
+    - contextPath: SekoiaXDR.AssetV2.community_uuid
+      description: UUID of the community of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.reviewed
+      description: Whether the asset was reviewed.
+      type: boolean
+    - contextPath: SekoiaXDR.AssetV2.revoked
+      description: Whether the asset is revoked.
+      type: boolean
+    - contextPath: SekoiaXDR.AssetV2.source
+      description: Source of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.created_at
+      description: Creation date of the asset.
+      type: date
+    - contextPath: SekoiaXDR.AssetV2.updated_at
+      description: Date of the last update of the asset.
+      type: date
+  - name: sekoia-xdr-list-assets-v2
+    description: Lists the assets, optionally filtered by type or name.
+    arguments:
+    - name: limit
+      description: 'Maximum number of assets to return.'
+      defaultValue: "20"
+    - name: type
+      description: 'Type of the assets: host, account or network. Several types can be separated by commas.'
+    - name: search
+      description: 'Only return the assets whose name matches this text.'
+    outputs:
+    - contextPath: SekoiaXDR.AssetV2.uuid
+      description: UUID of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.name
+      description: Name of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.type
+      description: Type of the asset (host, account or network).
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.criticality
+      description: Criticality of the asset, from 0 to 100.
+      type: number
+    - contextPath: SekoiaXDR.AssetV2.description
+      description: Description of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.props
+      description: Attributes of the asset.
+      type: unknown
+    - contextPath: SekoiaXDR.AssetV2.tags
+      description: Tags of the asset.
+      type: unknown
+    - contextPath: SekoiaXDR.AssetV2.community_uuid
+      description: UUID of the community of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.reviewed
+      description: Whether the asset was reviewed.
+      type: boolean
+    - contextPath: SekoiaXDR.AssetV2.revoked
+      description: Whether the asset is revoked.
+      type: boolean
+    - contextPath: SekoiaXDR.AssetV2.source
+      description: Source of the asset.
+      type: string
+    - contextPath: SekoiaXDR.AssetV2.created_at
+      description: Creation date of the asset.
+      type: date
+    - contextPath: SekoiaXDR.AssetV2.updated_at
+      description: Date of the last update of the asset.
+      type: date
+  - name: sekoia-xdr-add-attributes-asset-v2
+    description: Adds an attribute to an asset, or replaces its value if the asset already has it.
+    arguments:
+    - name: asset_uuid
+      description: 'UUID of the asset.'
+      required: true
+    - name: name
+      description: 'Name of the attribute.'
+      required: true
+    - name: value
+      description: 'Value of the attribute.'
+      required: true
+  - name: sekoia-xdr-remove-attribute-asset-v2
+    description: Removes an attribute from an asset.
+    arguments:
+    - name: asset_uuid
+      description: 'UUID of the asset.'
+      required: true
+    - name: name
+      description: 'Name of the attribute.'
+      required: true
+  - name: sekoia-xdr-add-keys-asset-v2
+    description: Adds a key to an asset, used to match the asset in events.
+    arguments:
+    - name: asset_uuid
+      description: 'UUID of the asset.'
+      required: true
+    - name: name
+      description: 'Type of the key. i.e: ipv4, ipv6, cidrv4, cidrv6, asn, hostname, fqdn, username. The names used by the API v1 (ip-v4, host...) are converted.'
+      required: true
+    - name: value
+      description: 'Value of the key.'
+      required: true
+  - name: sekoia-xdr-remove-key-asset-v2
+    description: Removes a key from an asset.
+    arguments:
+    - name: asset_uuid
+      description: 'UUID of the asset.'
+      required: true
+    - name: name
+      description: 'Type of the key. i.e: ipv4, ipv6, cidrv4, cidrv6, asn, hostname, fqdn, username. The names used by the API v1 (ip-v4, host...) are converted.'
+      required: true
+    - name: value
+      description: 'Value of the key to remove.'
+      required: true
   dockerimage: demisto/python3:3.12.15.14069087
   isfetch: true
   runonce: false

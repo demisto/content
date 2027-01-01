@@ -19,6 +19,7 @@ This integration was integrated and tested with version 1.0 of Sekoia XDR.
 | Alerts types. | Filter alerts to fetch by types. You can write and press enter to insert new types. | False |
 | Alerts urgency levels  ( "MINurgency,MAXurgency".  i.e: 80,100 ). | Filter alerts by their urgency levels. Use the format "MINurgency, MAXurgency" | False |
 | Fetch mode | If there's no max_fetch it will fetch 10 incidents by default. | True |
+| Maximum SOL result rows per incident. | Applies to alerts raised by a SOL rule, when "Fetch With All Events" or the mirroring of events is enabled. The most recent results are kept. Minimum: 1, maximum: 1000. Default: 100. | False |
 | Replace "dots" in event field names with another character. | Replacing dots in events will make names look pretty good for users | True |
 | Events fields to exclude from the events search result. | These are the names of the headers presented in the events table. If the header is not in the dropdown list write it and press enter. | False |
 | Include assets information in the alerts when fetching. | When selected, it includes the assets information in the alert when fetched from Sekoia.<br/>And also If there's no max_fetch it will fetch 10 incidents by default. | False |
@@ -482,7 +483,7 @@ Command to retrieve the cases related to an Alert from Sekoia XDR. If a case_id 
 ### sekoia-xdr-get-asset
 
 ***
-Get an asset by its UUID from Sekoia XDR.
+Deprecated. Use the sekoia-xdr-get-asset-v2 command instead.
 
 #### Base Command
 
@@ -583,7 +584,7 @@ There is no context output for this command.
 ### sekoia-xdr-list-assets
 
 ***
-Command to retrieve a list of Assets from Sekoia XDR.
+Deprecated. Use the sekoia-xdr-list-assets-v2 command instead.
 
 #### Base Command
 
@@ -689,7 +690,7 @@ Command to get information about a user in Sekoia XDR. Used also in the command 
 ### sekoia-xdr-add-attributes-asset
 
 ***
-Command to add attributes to an asset in Sekoia XDR.
+Deprecated. Use the sekoia-xdr-add-attributes-asset-v2 command instead.
 
 #### Base Command
 
@@ -710,7 +711,7 @@ There is no context output for this command.
 ### sekoia-xdr-add-keys-asset
 
 ***
-Command to add keys to an asset in Sekoia XDR.
+Deprecated. Use the sekoia-xdr-add-keys-asset-v2 command instead.
 
 #### Base Command
 
@@ -757,7 +758,7 @@ Command to retrieve the definition of a Cyber Kill Chain Step.
 ### sekoia-xdr-remove-attribute-asset
 
 ***
-Command to remove an attribute from an asset in Sekoia XDR. Note: use !sekoia-xdr-get-asset to find the attribute_uuid to delete.
+Deprecated. Use the sekoia-xdr-remove-attribute-asset-v2 command instead.
 
 #### Base Command
 
@@ -777,7 +778,7 @@ There is no context output for this command.
 ### sekoia-xdr-remove-key-asset
 
 ***
-Command to remove a key from an asset in Sekoia XDR. Note: use !sekoia-xdr-get-asset to find the key_uuid to delete.
+Deprecated. Use the sekoia-xdr-remove-key-asset-v2 command instead.
 
 #### Base Command
 
@@ -983,6 +984,220 @@ There is no context output for this command.
 #### Command example
 
 ```!sekoia-xdr-download-query-result query_run_uuid=8ff54bcf-210a-40e9-9241-9f179834e7aa result_format=csv```
+
+### sekoia-xdr-get-alert-sol-results
+
+***
+Retrieves the results of the SOL query that raised an alert, most recent rule executions first.
+
+#### Base Command
+
+`sekoia-xdr-get-alert-sol-results`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| id | The short_id of the alert. i.e: "ALUnyZCYZ9Ga". | Required |
+| limit | Maximum number of rows to return (1 to 1000). Default is 100. | Optional |
+| offset | Number of rows to skip, used for pagination. Default is 0. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| SekoiaXDR.SOLResults.alert_short_id | string | Short ID of the alert. |
+| SekoiaXDR.SOLResults.total | number | Total number of result rows of the alert. |
+| SekoiaXDR.SOLResults.fields | unknown | Names and types of the columns returned by the SOL query. |
+| SekoiaXDR.SOLResults.items | unknown | Result rows. The columns depend on the SOL query of the rule. |
+| SekoiaXDR.SOLResults.all_results_deleted | boolean | Whether the alert had results that are all past their retention period. |
+
+#### Command example
+
+```!sekoia-xdr-get-alert-sol-results id=ALUnyZCYZ9Ga limit=10```
+
+### sekoia-xdr-get-asset-v2
+
+***
+Retrieves an asset by its UUID.
+
+#### Base Command
+
+`sekoia-xdr-get-asset-v2`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| asset_uuid | UUID of the asset. | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| SekoiaXDR.AssetV2.uuid | string | UUID of the asset. |
+| SekoiaXDR.AssetV2.name | string | Name of the asset. |
+| SekoiaXDR.AssetV2.type | string | Type of the asset (host, account or network). |
+| SekoiaXDR.AssetV2.criticality | number | Criticality of the asset, from 0 to 100. |
+| SekoiaXDR.AssetV2.description | string | Description of the asset. |
+| SekoiaXDR.AssetV2.props | unknown | Attributes of the asset. |
+| SekoiaXDR.AssetV2.atoms | unknown | Keys of the asset, grouped by type. |
+| SekoiaXDR.AssetV2.tags | unknown | Tags of the asset. |
+| SekoiaXDR.AssetV2.community_uuid | string | UUID of the community of the asset. |
+| SekoiaXDR.AssetV2.reviewed | boolean | Whether the asset was reviewed. |
+| SekoiaXDR.AssetV2.revoked | boolean | Whether the asset is revoked. |
+| SekoiaXDR.AssetV2.source | string | Source of the asset. |
+| SekoiaXDR.AssetV2.created_at | date | Creation date of the asset. |
+| SekoiaXDR.AssetV2.updated_at | date | Date of the last update of the asset. |
+
+### sekoia-xdr-list-assets-v2
+
+***
+Lists the assets, optionally filtered by type or name.
+
+#### Base Command
+
+`sekoia-xdr-list-assets-v2`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| limit | Maximum number of assets to return. Default is 20. | Optional |
+| type | Type of the assets: host, account or network. Several types can be separated by commas. | Optional |
+| search | Only return the assets whose name matches this text. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| SekoiaXDR.AssetV2.uuid | string | UUID of the asset. |
+| SekoiaXDR.AssetV2.name | string | Name of the asset. |
+| SekoiaXDR.AssetV2.type | string | Type of the asset (host, account or network). |
+| SekoiaXDR.AssetV2.criticality | number | Criticality of the asset, from 0 to 100. |
+| SekoiaXDR.AssetV2.description | string | Description of the asset. |
+| SekoiaXDR.AssetV2.props | unknown | Attributes of the asset. |
+| SekoiaXDR.AssetV2.tags | unknown | Tags of the asset. |
+| SekoiaXDR.AssetV2.community_uuid | string | UUID of the community of the asset. |
+| SekoiaXDR.AssetV2.reviewed | boolean | Whether the asset was reviewed. |
+| SekoiaXDR.AssetV2.revoked | boolean | Whether the asset is revoked. |
+| SekoiaXDR.AssetV2.source | string | Source of the asset. |
+| SekoiaXDR.AssetV2.created_at | date | Creation date of the asset. |
+| SekoiaXDR.AssetV2.updated_at | date | Date of the last update of the asset. |
+
+### sekoia-xdr-add-attributes-asset-v2
+
+***
+Adds an attribute to an asset, or replaces its value if the asset already has it.
+
+#### Base Command
+
+`sekoia-xdr-add-attributes-asset-v2`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| asset_uuid | UUID of the asset. | Required |
+| name | Name of the attribute. | Required |
+| value | Value of the attribute. | Required |
+
+#### Context Output
+
+There is no context output for this command.
+
+### sekoia-xdr-remove-attribute-asset-v2
+
+***
+Removes an attribute from an asset.
+
+#### Base Command
+
+`sekoia-xdr-remove-attribute-asset-v2`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| asset_uuid | UUID of the asset. | Required |
+| name | Name of the attribute. | Required |
+
+#### Context Output
+
+There is no context output for this command.
+
+### sekoia-xdr-add-keys-asset-v2
+
+***
+Adds a key to an asset, used to match the asset in events.
+
+#### Base Command
+
+`sekoia-xdr-add-keys-asset-v2`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| asset_uuid | UUID of the asset. | Required |
+| name | Type of the key. i.e: ipv4, ipv6, cidrv4, cidrv6, asn, hostname, fqdn, username. The names used by the API v1 (ip-v4, host...) are converted. | Required |
+| value | Value of the key. | Required |
+
+#### Context Output
+
+There is no context output for this command.
+
+### sekoia-xdr-remove-key-asset-v2
+
+***
+Removes a key from an asset.
+
+#### Base Command
+
+`sekoia-xdr-remove-key-asset-v2`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| asset_uuid | UUID of the asset. | Required |
+| name | Type of the key. i.e: ipv4, ipv6, cidrv4, cidrv6, asn, hostname, fqdn, username. The names used by the API v1 (ip-v4, host...) are converted. | Required |
+| value | Value of the key to remove. | Required |
+
+#### Context Output
+
+There is no context output for this command.
+
+## Migrating the asset commands to the API v2
+
+The asset commands based on the asset management API v1 are deprecated. Sekoia no longer serves the API v1 routes that modify assets, so the commands adding or removing attributes and keys only work in their v2 version.
+
+| **Deprecated command** | **Replacement** | **What changes** |
+| --- | --- | --- |
+| sekoia-xdr-get-asset | sekoia-xdr-get-asset-v2 | The context path is `SekoiaXDR.AssetV2`. |
+| sekoia-xdr-list-assets | sekoia-xdr-list-assets-v2 | The context path is `SekoiaXDR.AssetV2`. The *assets_type* argument is now *type*. |
+| sekoia-xdr-add-attributes-asset | sekoia-xdr-add-attributes-asset-v2 | Same arguments. |
+| sekoia-xdr-remove-attribute-asset | sekoia-xdr-remove-attribute-asset-v2 | Use the *name* of the attribute instead of *attribute_uuid*. |
+| sekoia-xdr-add-keys-asset | sekoia-xdr-add-keys-asset-v2 | Same arguments. |
+| sekoia-xdr-remove-key-asset | sekoia-xdr-remove-key-asset-v2 | Use the *name* and *value* of the key instead of *key_uuid*. |
+
+In the context, these fields are renamed:
+
+| **API v1** | **API v2** |
+| --- | --- |
+| asset_type.name (computer, person, network) | type (host, account, network) |
+| criticity.value | criticality |
+| attributes (list of names and values) | props (object) |
+| keys (list of names and values) | atoms (object, values grouped by type) |
+
+## SOL detection rules
+
+The results of alerts raised by a SOL detection rule are stored in the *SekoiaXDR SOL Results* incident field:
+
+- **When fetching**, if *Fetch mode* is set to *Fetch With All Events*. Only the results available when the incident is created are included.
+- **When mirroring**, if *Include events in the mirroring of the alerts* is enabled. This is required to receive the results of the later executions of the rule on the same alert.
+
+If you use a custom mapper or layout, map `sol_results.items` to the *SekoiaXDR SOL Results* field and add the *SekoiaXDRPrintSolResults* script as a dynamic section.
 
 ## Incident Mirroring
 
