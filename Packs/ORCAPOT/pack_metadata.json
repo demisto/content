@@ -1,0 +1,38 @@
+{
+  "name": "ORCAPOT",
+  "description": "Ingest ORCAPOT trap-derived threat intelligence — the public AI-bot feed, your organisation's IOC feed, and STIX/TAXII 2.1 indicators — and enrich IPs with AI-bot / Tor / VPN / datacenter classification, ASN, verdict and per-trap context.",
+  "support": "community",
+  "currentVersion": "1.0.0",
+  "author": "ORCAPOT",
+  "url": "https://orcapot.com",
+  "email": "support@orcapot.com",
+  "created": "2027-01-01T00:00:00Z",
+  "categories": [
+    "Data Enrichment & Threat Intelligence"
+  ],
+  "tags": [
+    "Feed"
+  ],
+  "useCases": [],
+  "keywords": [
+    "orcapot",
+    "trap",
+    "deception",
+    "decoy",
+    "ai bot",
+    "ai agent",
+    "feed",
+    "threat intel",
+    "ioc",
+    "taxii",
+    "stix",
+    "ja4",
+    "scanner"
+  ],
+  "marketplaces": [
+    "xsoar",
+    "marketplacev2"
+  ],
+  "dependencies": {},
+  "githubUser": []
+}

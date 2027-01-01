@@ -1,0 +1,2 @@
+!ip ip=203.0.113.10
+!orcapot-get-indicators limit=20
