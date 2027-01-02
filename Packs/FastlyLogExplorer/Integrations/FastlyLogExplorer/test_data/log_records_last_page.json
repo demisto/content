@@ -1,0 +1,24 @@
+{
+    "data": [
+        {
+            "timestamp": "2026-01-01T00:00:04Z",
+            "service_id": "test-service-id",
+            "request_method": "GET",
+            "request_host": "www.example.com",
+            "request_path": "/about",
+            "response_status": 200,
+            "fastly_pop": "TST",
+            "client_country_code": "CA"
+        },
+        {
+            "timestamp": "2026-01-01T00:00:05Z",
+            "service_id": "test-service-id",
+            "request_method": "GET",
+            "request_host": "www.example.com",
+            "request_path": "/contact",
+            "response_status": 500,
+            "fastly_pop": "TST",
+            "client_country_code": "US"
+        }
+    ]
+}
